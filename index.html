@@ -243,6 +243,7 @@
             background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 222, 179, 0.25);
         }
         .wx-head { display: flex; justify-content: space-between; align-items: center; }
+        .wx-pick { display: flex; gap: 0.35rem; }
         .wx-head select {
             background: rgba(0,0,0,0.35); color: #F5DEB3; border: 1px solid rgba(245,222,179,0.35); border-radius: 999px;
             padding: 0.2rem 0.6rem; font: inherit; font-size: 0.85rem; color-scheme: dark; cursor: pointer;
@@ -398,7 +399,7 @@
             <div class="weather" id="weather" aria-label="天氣">
                 <div class="wx-head">
                     <span class="sw-title">天氣</span>
-                    <select id="wxCounty" aria-label="選擇縣市"></select>
+                    <span class="wx-pick"><select id="wxCounty" aria-label="選擇縣市"></select><select id="wxTown" aria-label="選擇鄉鎮市區"></select></span>
                 </div>
                 <div class="wx-main">
                     <div class="wx-temp"><span id="wxTemp">--</span><small>°C</small></div>
@@ -1104,50 +1105,53 @@
         requestAnimationFrame(frame);
     })();
 
-    // 首頁天氣：讀 data/weather.json（GitHub 每小時從中央氣象署更新），可選縣市，記住上次的選擇
+    // 首頁天氣：讀 data/weather.json（GitHub 每小時從中央氣象署更新），可選縣市和鄉鎮市區，記住上次的選擇
     (function () {
         const box = document.getElementById("weather");
         if (!box) return;
         const $ = id => document.getElementById(id);
-        const sel = $("wxCounty");
+        const selC = $("wxCounty"), selT = $("wxTown");
         const UV = [[11, "危險級"], [8, "過量級"], [6, "高量級"], [3, "中量級"], [0, "低量級"]];
         const uvLevel = v => (UV.find(([min]) => v >= min) || UV[UV.length - 1])[1];
-        const fmt = (v, unit, digits) => v === null || v === undefined ? "--" : (digits === undefined ? v : Number(v).toFixed(digits)) + (unit ? "<small>" + unit + "</small>" : "");
+        const has = v => v !== null && v !== undefined;
+        const fmt = (v, unit, digits) => !has(v) ? "--" : (digits === undefined ? v : Number(v).toFixed(digits)) + (unit ? "<small>" + unit + "</small>" : "");
         let data = null;
 
-        function pickForecast(list) {
-            const now = Date.now();
-            return list.find(f => new Date(f.end.replace(" ", "T") + "+08:00").getTime() > now) || list[0] || null;
+        function show() {
+            const c = data.counties[selC.value] || {};
+            const t = c[selT.value];
+            if (!t) return;
+            $("wxTemp").textContent = has(t.temp) ? Math.round(t.temp) : "--";
+            $("wxText").textContent = t.weather || "";
+            $("wxRange").textContent = (has(t.minT) && has(t.maxT) ? Math.round(t.minT) + "° ～ " + Math.round(t.maxT) + "°" : "") + (t.ci ? "　" + t.ci : "");
+            $("wxHum").innerHTML = fmt(t.humidity, "%");
+            $("wxPop").innerHTML = fmt(t.pop, "%");
+            $("wxRain").innerHTML = fmt(t.rain, "mm", has(t.rain) && t.rain % 1 ? 1 : 0);
+            $("wxUv").innerHTML = has(t.uv) ? Math.round(t.uv) + "<small>" + uvLevel(t.uv) + "</small>" : "--";
+            const d = t.obsTime ? new Date(t.obsTime) : new Date(data.updated);
+            const tt = !isNaN(d) ? new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(d) : "";
+            $("wxFoot").textContent = "資料來源：中央氣象署" + (t.station ? "　" + t.station + "測站實測" : "　鄉鎮預報") + (tt ? "　" + tt + " 更新" : "");
         }
-        function show(county) {
-            const c = data && data.counties[county];
-            if (!c) return;
-            const f = pickForecast(c.forecast || []);
-            $("wxTemp").textContent = c.temp === null ? "--" : Math.round(c.temp);
-            $("wxText").textContent = c.weather || (f && f.wx) || "";
-            const lo = f && f.minT !== null ? f.minT : c.low, hi = f && f.maxT !== null ? f.maxT : c.high;
-            $("wxRange").textContent = lo !== null && hi !== null && lo !== undefined && hi !== undefined ? Math.round(lo) + "° ～ " + Math.round(hi) + "°" + (f && f.ci ? "　" + f.ci : "") : "";
-            $("wxHum").innerHTML = fmt(c.humidity, "%");
-            $("wxPop").innerHTML = fmt(f ? f.pop : null, "%");
-            $("wxRain").innerHTML = fmt(c.rain, "mm", c.rain !== null && c.rain % 1 ? 1 : 0);
-            $("wxUv").innerHTML = c.uv === null ? "--" : Math.round(c.uv) + "<small>" + uvLevel(c.uv) + "</small>";
-            const t = c.obsTime ? new Date(c.obsTime) : null;
-            const tt = t && !isNaN(t) ? String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0") : "";
-            $("wxFoot").textContent = "資料來源：中央氣象署" + (c.station ? "　" + c.station + "測站" : "") + (tt ? "　" + tt + " 觀測" : "");
+        function fillTowns(keep) {
+            selT.innerHTML = "";
+            Object.keys(data.counties[selC.value] || {}).forEach(n => selT.add(new Option(n, n)));
+            if (keep && data.counties[selC.value][keep]) selT.value = keep;
         }
         fetch("data/weather.json", { cache: "no-cache" })
             .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(j => {
                 data = j;
-                const names = Object.keys(j.counties);
-                names.forEach(n => sel.add(new Option(n, n)));
-                let pick = localStorage.getItem("wxCounty");
-                if (!pick || !j.counties[pick]) pick = "臺北市";
-                sel.value = pick;
-                show(pick);
-                sel.addEventListener("change", () => { localStorage.setItem("wxCounty", sel.value); show(sel.value); });
+                Object.keys(j.counties).forEach(n => selC.add(new Option(n, n)));
+                let c = localStorage.getItem("wxCounty"), t = localStorage.getItem("wxTown");
+                if (!c || !j.counties[c]) { c = "臺北市"; t = "中正區"; }
+                selC.value = c;
+                fillTowns(t);
+                show();
+                const save = () => { localStorage.setItem("wxCounty", selC.value); localStorage.setItem("wxTown", selT.value); };
+                selC.addEventListener("change", () => { fillTowns(); save(); show(); });
+                selT.addEventListener("change", () => { save(); show(); });
             })
-            .catch(() => { $("wxText").textContent = "天氣資料準備中"; sel.hidden = true; });
+            .catch(() => { $("wxText").textContent = "天氣資料準備中"; selC.hidden = selT.hidden = true; });
     })();
 
     // 背景標語：逐漸浮現，停留一陣子後化為沙子飄散，不斷循環
