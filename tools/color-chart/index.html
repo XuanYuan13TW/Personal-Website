@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>色碼表 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/13.png" type="image/png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <style>
+    .toolbar { display: flex; gap: .7rem; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+    .toolbar input { flex: 1; min-width: 200px; }
+    .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--card2); border: 1px solid var(--border); }
+    .seg button { border: none; background: transparent; color: var(--muted); font: inherit; font-weight: 700; padding: .4rem .8rem; border-radius: 8px; cursor: pointer; }
+    .seg button.active { background: var(--accent); color: #0D1B2A; }
+    .group { margin-top: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+    .sw { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--card2); cursor: pointer; text-align: left; padding: 0; font: inherit; color: var(--text); transition: transform .15s, border-color .15s; }
+    .sw:hover { transform: translateY(-2px); border-color: rgba(245,222,179,.5); }
+    .sw .chip { height: 56px; }
+    .sw .lab { padding: 6px 8px 8px; }
+    .sw .nm { font-size: .82rem; font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sw .cd { font-size: .75rem; color: var(--muted); font-family: Consolas, Menlo, monospace; }
+    .scale { display: grid; grid-template-columns: 4.5em repeat(10, 1fr); gap: 4px; align-items: center; }
+    .scale .rowname { font-size: .8rem; color: var(--muted); }
+    .scale button { height: 38px; border: none; border-radius: 6px; cursor: pointer; position: relative; padding: 0; }
+    .scale button:hover { outline: 2px solid #fff; z-index: 1; }
+    .scale button:hover::after { content: attr(data-hex); position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); background: rgba(6,14,26,.95); color: #fff; font-size: .7rem; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+    .scale .head { font-size: .7rem; color: var(--muted); text-align: center; }
+    @media (max-width: 600px) { .scale { grid-template-columns: 3em repeat(10, 1fr); gap: 2px; } .scale button { height: 30px; } .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main class="wide">
+    <h1>色碼表</h1>
+    <p class="muted">點任何顏色就會複製色碼。能搜尋中文名、英文名或色碼。</p>
+    <div class="toolbar">
+      <input id="q" placeholder="搜尋，例如 紅、gold、#3498db">
+      <div class="seg" role="group" aria-label="複製格式">
+        <button type="button" data-f="hex" class="active">複製 HEX</button>
+        <button type="button" data-f="rgb">複製 RGB</button>
+      </div>
+      <a class="btn" href="../color-picker/index.html">從圖片取色 →</a>
+    </div>
+    <div class="group" id="g-site"><h2>宅宅仔十三網站配色</h2><div class="grid"></div></div>
+    <div class="group" id="g-basic"><h2>基本色</h2><div class="grid"></div></div>
+    <div class="group" id="g-scale"><h2>色階表</h2><p class="muted small" style="margin-bottom:8px">每一列同色相，由淺到深 10 階。滑鼠移上去會顯示色碼。</p><div class="scale"></div></div>
+    <div class="group" id="g-named"><h2>網頁命名色（CSS 色名）</h2><p class="muted small" style="margin-bottom:8px">這些英文名稱能直接寫在 CSS 或 HTML 裡，例如 color: tomato。</p><div class="grid"></div></div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    let fmt = "hex";
+    function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1300); }
+    const hexToRgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+    const out = h => fmt === "hex" ? h : "rgb(" + hexToRgb(h).join(", ") + ")";
+    const copy = h => navigator.clipboard.writeText(out(h)).then(() => toast("已複製 " + out(h)), () => toast("複製失敗"));
+    const toHex = c => { const x = document.createElement("canvas").getContext("2d"); x.fillStyle = "#000"; x.fillStyle = c; return x.fillStyle.toUpperCase(); };
+    function hsl(h, s, l) {
+      s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+      const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+      return "#" + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+    }
+    function card(box, name, hex, extra) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "sw";
+      b.dataset.search = (name + " " + (extra || "") + " " + hex).toLowerCase();
+      const c = document.createElement("div"); c.className = "chip"; c.style.background = hex;
+      const l = document.createElement("div"); l.className = "lab";
+      const n = document.createElement("span"); n.className = "nm"; n.textContent = name;
+      const d = document.createElement("span"); d.className = "cd"; d.textContent = hex;
+      l.append(n, d); b.append(c, l); b.onclick = () => copy(hex); box.append(b);
+    }
+    const SITE = [["深夜藍（背景）", "#0D1B2A"], ["卡片深藍", "#0A1628"], ["導覽列黑", "#030B13"], ["小麥金（主色）", "#F5DEB3"], ["假日黃", "#F1C40F"], ["亮藍", "#3498DB"], ["翠綠", "#2ECC71"], ["朱紅", "#E74C3C"], ["薄荷綠", "#9FE3B8"]];
+    const BASIC = [["黑", "#000000", "black"], ["白", "#FFFFFF", "white"], ["灰", "#808080", "gray"], ["銀", "#C0C0C0", "silver"], ["紅", "#FF0000", "red"], ["深紅（栗色）", "#800000", "maroon"], ["橘", "#FFA500", "orange"], ["金", "#FFD700", "gold"], ["黃", "#FFFF00", "yellow"], ["橄欖", "#808000", "olive"], ["萊姆綠", "#00FF00", "lime"], ["綠", "#008000", "green"], ["青（水藍）", "#00FFFF", "cyan aqua"], ["藍綠", "#008080", "teal"], ["天空藍", "#87CEEB", "skyblue"], ["藍", "#0000FF", "blue"], ["海軍藍", "#000080", "navy"], ["靛", "#4B0082", "indigo"], ["紫", "#800080", "purple"], ["紫羅蘭", "#EE82EE", "violet"], ["洋紅", "#FF00FF", "magenta fuchsia"], ["粉紅", "#FFC0CB", "pink"], ["棕", "#A52A2A", "brown"], ["巧克力", "#D2691E", "chocolate"]];
+    SITE.forEach(([n, h]) => card($("g-site").querySelector(".grid"), n, h));
+    BASIC.forEach(([n, h, e]) => card($("g-basic").querySelector(".grid"), n, h, e));
+    const HUES = [["紅", 0], ["橘", 28], ["黃", 50], ["黃綠", 85], ["綠", 130], ["青綠", 165], ["青", 188], ["天藍", 205], ["藍", 225], ["靛", 250], ["紫", 280], ["桃紅", 325]];
+    const LS = [95, 88, 78, 66, 55, 46, 38, 30, 22, 14];
+    const sc = $("g-scale").querySelector(".scale");
+    sc.append(Object.assign(document.createElement("span"), { className: "head" }));
+    LS.forEach((l, i) => sc.append(Object.assign(document.createElement("span"), { className: "head", textContent: (i + 1) * 100 })));
+    [...HUES.map(([n, h]) => [n, h, 80]), ["灰", 0, 0]].forEach(([n, h, s]) => {
+      sc.append(Object.assign(document.createElement("span"), { className: "rowname", textContent: n }));
+      LS.forEach(l => {
+        const hex = hsl(h, s, l), b = document.createElement("button");
+        b.type = "button"; b.style.background = hex; b.dataset.hex = hex; b.title = n + " " + hex; b.setAttribute("aria-label", n + " " + hex);
+        b.dataset.search = (n + " " + hex).toLowerCase(); b.onclick = () => copy(hex); sc.append(b);
+      });
+    });
+    const NAMED = ["aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond", "blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue", "cornsilk", "crimson", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkkhaki", "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen", "darkslateblue", "darkslategray", "darkturquoise", "darkviolet", "deeppink", "deepskyblue", "dimgray", "dodgerblue", "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod", "gray", "green", "greenyellow", "honeydew", "hotpink", "indianred", "indigo", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral", "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightpink", "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray", "lightsteelblue", "lightyellow", "lime", "limegreen", "linen", "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue", "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange", "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru", "pink", "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown", "salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray", "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "turquoise", "violet", "wheat", "white", "whitesmoke", "yellow", "yellowgreen"];
+    NAMED.forEach(n => card($("g-named").querySelector(".grid"), n, toHex(n)));
+    document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { fmt = b.dataset.f; document.querySelectorAll(".seg button").forEach(x => x.classList.toggle("active", x === b)); });
+    $("q").addEventListener("input", () => {
+      const q = $("q").value.trim().toLowerCase();
+      document.querySelectorAll(".group").forEach(g => {
+        let any = false;
+        g.querySelectorAll("[data-search]").forEach(el => { const m = !q || el.dataset.search.includes(q); el.style.visibility = m ? "" : "hidden"; if (g.id !== "g-scale") el.style.display = m ? "" : "none"; any = any || m; });
+        g.style.display = any ? "" : "none";
+      });
+    });
+  </script>
+  <div class="toast" id="toast"></div>
+  <script src="../../js/back-to-top.js"></script>
+</body>
+</html>

@@ -21,6 +21,12 @@
     .settle b { color: var(--gold); }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .pos { color: #9fe3b8; } .neg { color: #ff8a80; }
+    .tabs { display: flex; gap: .4rem; margin-top: 16px; padding: 4px; border-radius: 12px; background: var(--card2); border: 1px solid var(--border); }
+    .tabs button { flex: 1; border: none; background: transparent; color: var(--muted); font: inherit; font-weight: 700; padding: .55rem .4rem; border-radius: 9px; cursor: pointer; }
+    .tabs button.active { background: var(--accent); color: #0D1B2A; }
+    .big { font-size: 2rem; font-weight: 700; color: var(--gold); font-family: Consolas, Menlo, monospace; }
+    .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+    @media (max-width: 520px) { .quick-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -30,8 +36,33 @@
   </nav>
   <main>
     <h1>分帳計算機</h1>
-    <p class="muted">加入成員和每筆花費，自動算出誰該付給誰多少。資料只存在你的瀏覽器。</p>
+    <p class="muted">不想打名字，就用「快速均分」，只輸入總金額和人數；要記錄誰先墊錢，就用「詳細分帳」。資料只存在你的瀏覽器。</p>
+    <div class="tabs" role="tablist">
+      <button type="button" id="tabQuick" class="active">快速均分（只輸入人數）</button>
+      <button type="button" id="tabDetail">詳細分帳（輸入成員）</button>
+    </div>
 
+    <div id="quick">
+      <div class="quick-grid">
+        <div><label for="qTotal">總金額</label><input id="qTotal" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 3580"></div>
+        <div><label for="qPeople">人數</label><input id="qPeople" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="例如 6"></div>
+      </div>
+      <label for="qRound">金額取整</label>
+      <select id="qRound">
+        <option value="1-round">四捨五入到 1 元</option>
+        <option value="1-ceil">無條件進位到 1 元（不會少收）</option>
+        <option value="10-ceil">無條件進位到 10 元（好找錢）</option>
+        <option value="0.01">保留到小數 2 位</option>
+      </select>
+      <div class="result" id="qResult" hidden>
+        <div class="muted small">每人應付</div>
+        <div class="big" id="qEach"></div>
+        <p class="small" id="qNote" style="margin-top:6px"></p>
+        <div class="row" style="margin-top:12px"><button class="btn primary" id="qCopy" type="button">複製結果</button></div>
+      </div>
+    </div>
+
+    <div id="detail" hidden>
     <label for="newPerson">成員</label>
     <div class="row">
       <input id="newPerson" placeholder="輸入名字後按新增或 Enter">
@@ -53,6 +84,7 @@
       <div id="summary" class="muted">新增至少兩位成員和一筆花費就會開始計算。</div>
       <div class="row" style="margin-top:12px"><button class="btn primary" id="copy" type="button" hidden>複製結算結果</button></div>
     </section>
+    </div>
   </main>
   <script>
     const KEY = "bill-splitter-v1";
@@ -172,6 +204,39 @@
     $("clearAll").onclick = () => { if (confirm("確定清除所有成員和花費？")) { state = { people: [], expenses: [] }; renderAll(); } };
     $("copy").onclick = () => navigator.clipboard.writeText(summaryText).then(() => toast("已複製結算結果"), () => toast("複製失敗"));
     renderAll();
+
+    // 快速均分
+    function quick() {
+      const total = parseFloat($("qTotal").value), n = Math.floor(+$("qPeople").value);
+      const box = $("qResult");
+      if (!(total > 0) || !(n >= 1)) { box.hidden = true; return; }
+      const raw = total / n, mode = $("qRound").value;
+      let each;
+      if (mode === "1-round") each = Math.round(raw);
+      else if (mode === "1-ceil") each = Math.ceil(raw - 1e-9);
+      else if (mode === "10-ceil") each = Math.ceil(raw / 10 - 1e-9) * 10;
+      else each = Math.round(raw * 100) / 100;
+      const fmt = v => "$" + v.toLocaleString("zh-TW", { maximumFractionDigits: 2 });
+      const got = Math.round(each * n * 100) / 100, diff = Math.round((got - total) * 100) / 100;
+      $("qEach").textContent = fmt(each);
+      $("qNote").textContent = n + " 人 × " + fmt(each) + " = " + fmt(got) + (diff > 0 ? "，比總金額多收 " + fmt(diff) : diff < 0 ? "，比總金額少收 " + fmt(-diff) + "，記得有人要補" : "，剛好等於總金額");
+      box.hidden = false;
+      quickText = "【分帳結果】總金額 " + fmt(total) + "，" + n + " 人均分，每人 " + fmt(each);
+      try { localStorage.setItem("bill-quick", JSON.stringify({ t: $("qTotal").value, n: $("qPeople").value, r: mode })); } catch (e) {}
+    }
+    let quickText = "";
+    try { const q = JSON.parse(localStorage.getItem("bill-quick")); if (q) { $("qTotal").value = q.t; $("qPeople").value = q.n; $("qRound").value = q.r; } } catch (e) {}
+    ["qTotal", "qPeople", "qRound"].forEach(id => $(id).addEventListener("input", quick));
+    $("qCopy").onclick = () => navigator.clipboard.writeText(quickText).then(() => toast("已複製結果"), () => toast("複製失敗"));
+    function setTab(t) {
+      $("tabQuick").classList.toggle("active", t === "quick"); $("tabDetail").classList.toggle("active", t === "detail");
+      $("quick").hidden = t !== "quick"; $("detail").hidden = t !== "detail";
+      try { localStorage.setItem("bill-tab", t); } catch (e) {}
+    }
+    $("tabQuick").onclick = () => setTab("quick");
+    $("tabDetail").onclick = () => setTab("detail");
+    let startTab = "quick"; try { startTab = localStorage.getItem("bill-tab") || "quick"; } catch (e) {}
+    setTab(startTab); quick();
   </script>
   <div class="toast" id="toast"></div>
   <script src="../../js/back-to-top.js"></script>

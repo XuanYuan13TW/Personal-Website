@@ -279,7 +279,12 @@
         }
 
         @media (max-width: 480px) {
-            .toolkit-grid > .tool-card { flex-basis: 100%; }
+            .toolkit-grid { gap: 0.7rem; padding: 0 0.6rem; }
+            .toolkit-grid > .tool-card { flex-basis: calc((100% - 0.7rem) / 2); padding: 1rem 0.5rem; }
+            .tool-card .tool-icon { font-size: 1.8rem; }
+            .tool-card .tool-card-title { font-size: 0.85rem; letter-spacing: 0.02em; word-break: break-word; }
+            .tool-card .tool-card-tag { font-size: 0.65rem; padding: 0.15rem 0.5rem; }
+            .tool-card .tool-card-safe { font-size: 0.62rem; padding: 0.15rem 0.45rem; }
         }
     </style>
 </head>
@@ -381,6 +386,12 @@
             <a href="tools/color-picker/index.html" class="tool-card" data-keywords="色碼 取色 顏色 hex rgb hsl 配色 調色盤 設計">
                 <span class="tool-icon">🎨</span>
                 <div class="tool-card-title">色碼取色器</div>
+                <span class="tool-card-tag">設計工具</span>
+            </a>
+
+            <a href="tools/color-chart/index.html" class="tool-card" data-keywords="色碼表 色碼 顏色 hex rgb 色階 配色 css 色名 設計">
+                <span class="tool-icon">🌈</span>
+                <div class="tool-card-title">色碼表</div>
                 <span class="tool-card-tag">設計工具</span>
             </a>
 
