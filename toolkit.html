@@ -141,13 +141,18 @@
         }
 
         .toolkit-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
             gap: 1.2rem;
             max-width: 1000px;
             width: 100%;
+            margin: 0 auto;
+            box-sizing: border-box;
             padding: 0 1rem;
         }
+
+        .toolkit-grid > .tool-card { box-sizing: border-box; flex: 0 1 calc((100% - 3.6rem) / 4); min-width: 200px; }
 
         .tool-card {
             position: relative;
@@ -269,16 +274,12 @@
                 font-size: 1.8rem;
             }
 
-            .toolkit-grid {
-                grid-template-columns: 1fr 1fr;
-                gap: 1rem;
-            }
+            .toolkit-grid { gap: 1rem; }
+            .toolkit-grid > .tool-card { flex-basis: calc((100% - 1rem) / 2); min-width: 0; }
         }
 
         @media (max-width: 480px) {
-            .toolkit-grid {
-                grid-template-columns: 1fr;
-            }
+            .toolkit-grid > .tool-card { flex-basis: 100%; }
         }
     </style>
 </head>
