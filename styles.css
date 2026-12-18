@@ -104,7 +104,10 @@ html, body {
     .nav-links {
         display: none;
         flex-direction: column;
-        background: rgba(0, 0, 0, 0.5);
+        background: rgba(4, 9, 15, 0.96); /* 手機選單底色加深，蓋住後面的內容 */
+        border: 1px solid rgba(245, 222, 179, 0.18);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        z-index: 1001;
         position: absolute;
         top: 60px;
         right: 10px;
