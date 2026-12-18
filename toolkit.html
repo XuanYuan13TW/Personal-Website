@@ -133,9 +133,16 @@
             margin-top: 1rem;
         }
 
+        .toolkit-section { width: 100%; margin-bottom: 2.4rem; position: relative; z-index: 1; }
+        .toolkit-section-title {
+            font-size: 1.2rem; color: #F5DEB3; letter-spacing: 0.15em;
+            margin: 0 0 1rem 0; padding-bottom: 0.6rem;
+            border-bottom: 1px solid rgba(245, 222, 179, 0.25);
+        }
+
         .toolkit-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
             gap: 1.2rem;
             max-width: 1000px;
             width: 100%;
@@ -312,63 +319,72 @@
             <input type="text" id="toolSearch" placeholder="搜尋工具名稱或標籤…" oninput="filterTools()">
         </div>
 
-        <div class="toolkit-grid" id="toolGrid">
-            <a href="tools/discord-text-format/index.html" class="tool-card" data-keywords="discord 文字格式 編輯器 粗體 斜體 文字編輯">
-                <span class="tool-icon">💬</span>
-                <div class="tool-card-title">Discord 文字格式編輯器</div>
-                <span class="tool-card-tag">文字編輯</span>
-            </a>
+        <div class="toolkit-section" id="section-util">
+            <h3 class="toolkit-section-title">🧰 實用區</h3>
+            <div class="toolkit-grid">
+                <a href="tools/discord-text-format/index.html" class="tool-card" data-keywords="discord 文字格式 編輯器 粗體 斜體 文字編輯">
+                    <span class="tool-icon">💬</span>
+                    <div class="tool-card-title">Discord 文字格式編輯器</div>
+                    <span class="tool-card-tag">文字編輯</span>
+                </a>
 
-            <a href="tools/qr-code/index.html" class="tool-card" data-keywords="qr 碼 qrcode 產生 掃描 解析">
-                <span class="tool-icon">📱</span>
-                <div class="tool-card-title">QR CODE</div>
-                <span class="tool-card-tag">QR 碼</span>
-            </a>
+                <a href="tools/qr-code/index.html" class="tool-card" data-keywords="qr 碼 qrcode 產生 掃描 解析">
+                    <span class="tool-icon">📱</span>
+                    <div class="tool-card-title">QR CODE</div>
+                    <span class="tool-card-tag">QR 碼</span>
+                </a>
 
-            <a href="tools/text-converter/index.html" class="tool-card" data-keywords="簡繁 轉換 全形 半形 中文 文字轉換">
-                <span class="tool-icon">🔄</span>
-                <div class="tool-card-title">簡繁．全形半形轉換器</div>
-                <span class="tool-card-tag">文字轉換</span>
-            </a>
+                <a href="tools/text-converter/index.html" class="tool-card" data-keywords="簡繁 轉換 全形 半形 中文 文字轉換">
+                    <span class="tool-icon">🔄</span>
+                    <div class="tool-card-title">簡繁．全形半形轉換器</div>
+                    <span class="tool-card-tag">文字轉換</span>
+                </a>
 
-            <a href="tools/filename-chinese-convert/index.html" class="tool-card" data-keywords="檔名 檔案名稱 重新命名 簡繁 繁簡 批次 下載 zip 多檔">
-                <span class="tool-icon">📂</span>
-                <div class="tool-card-title">檔名簡繁轉換</div>
-                <span class="tool-card-tag">檔案工具</span>
-            </a>
+                <a href="tools/filename-chinese-convert/index.html" class="tool-card" data-keywords="檔名 檔案名稱 重新命名 簡繁 繁簡 批次 下載 zip 多檔">
+                    <span class="tool-icon">📂</span>
+                    <div class="tool-card-title">檔名簡繁轉換</div>
+                    <span class="tool-card-tag">檔案工具</span>
+                </a>
 
-            <a href="tools/WWM food-guide/index.html" class="tool-card" data-keywords="燕雲十六聲 美食 位置 圖鑑 料理 攻略 遊戲攻略">
-                <span class="tool-icon">🍜</span>
-                <div class="tool-card-title">燕雲十六聲 美食圖鑑</div>
-                <span class="tool-card-tag">遊戲攻略</span>
-            </a>
+                <a href="tools/image-subtitle-card/index.html" class="tool-card" data-keywords="圖片 字卡 字幕 文字編輯 字型 粗體 斜體 底線 刪除線 邊框 陰影 顏色">
+                    <span class="tool-icon">🖼️</span>
+                    <div class="tool-card-title">給圖片上字幕/字卡</div>
+                    <span class="tool-card-tag">圖片編輯</span>
+                </a>
 
-            <a href="tools/WWM qiansilin-guide/index.html" class="tool-card" data-keywords="燕雲十六聲 牽絲霖 攻略 奶媽 明川藥典 千香引魂蠱 技能 配置 派別">
-                <span class="tool-icon">⚔️</span>
-                <div class="tool-card-title">燕雲十六聲 牽絲霖攻略</div>
-                <span class="tool-card-tag">遊戲攻略</span>
-            </a>
+                <a href="https://drive.google.com/file/d/1KxxwxZohakCglXXXWLKzE4jI_tCVShsO/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="手機 清理 垃圾 安卓 android apk 下載 無毒 安全">
+                    <span class="tool-icon">📲</span>
+                    <div class="tool-card-title">手機清理工具（Android APK）</div>
+                    <span class="tool-card-tag">下載工具</span>
+                    <span class="tool-card-safe">✅ 無毒．安全下載</span>
+                </a>
 
-            <a href="tools/image-subtitle-card/index.html" class="tool-card" data-keywords="圖片 字卡 字幕 文字編輯 字型 粗體 斜體 底線 刪除線 邊框 陰影 顏色">
-                <span class="tool-icon">🖼️</span>
-                <div class="tool-card-title">給圖片上字幕/字卡</div>
-                <span class="tool-card-tag">圖片編輯</span>
-            </a>
-
-            <a href="https://drive.google.com/file/d/1KxxwxZohakCglXXXWLKzE4jI_tCVShsO/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="手機 清理 垃圾 安卓 android apk 下載 無毒 安全">
-                <span class="tool-icon">📲</span>
-                <div class="tool-card-title">手機清理工具（Android APK）</div>
-                <span class="tool-card-tag">下載工具</span>
-                <span class="tool-card-safe">✅ 無毒．安全下載</span>
-            </a>
-
-            <a href="https://drive.google.com/file/d/1ewi7q0wAKFhs9aiIHZKpavGZJSFkYWTi/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="電腦 垃圾 清理 windows exe 下載 無毒 安全">
-                <span class="tool-icon">🧹</span>
-                <div class="tool-card-title">電腦清理工具（Windows EXE）</div>
-                <span class="tool-card-tag">下載工具</span>
-                <span class="tool-card-safe">✅ 無毒．安全下載</span>
-            </a>
+                <a href="https://drive.google.com/file/d/1ewi7q0wAKFhs9aiIHZKpavGZJSFkYWTi/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="電腦 垃圾 清理 windows exe 下載 無毒 安全">
+                    <span class="tool-icon">🧹</span>
+                    <div class="tool-card-title">電腦清理工具（Windows EXE）</div>
+                    <span class="tool-card-tag">下載工具</span>
+                    <span class="tool-card-safe">✅ 無毒．安全下載</span>
+                </a>
+            </div>
         </div>
+
+        <div class="toolkit-section" id="section-game">
+            <h3 class="toolkit-section-title">🎮 遊戲區</h3>
+            <div class="toolkit-grid">
+                <a href="tools/WWM food-guide/index.html" class="tool-card" data-keywords="燕雲十六聲 美食 位置 圖鑑 料理 攻略 遊戲攻略">
+                    <span class="tool-icon">🍜</span>
+                    <div class="tool-card-title">燕雲十六聲 美食圖鑑</div>
+                    <span class="tool-card-tag">遊戲攻略</span>
+                </a>
+
+                <a href="tools/WWM qiansilin-guide/index.html" class="tool-card" data-keywords="燕雲十六聲 牽絲霖 攻略 奶媽 明川藥典 千香引魂蠱 技能 配置 派別">
+                    <span class="tool-icon">⚔️</span>
+                    <div class="tool-card-title">燕雲十六聲 牽絲霖攻略</div>
+                    <span class="tool-card-tag">遊戲攻略</span>
+                </a>
+            </div>
+        </div>
+
         <p class="no-result-msg" id="noResultMsg">找不到符合的工具</p>
 
         <a href="index.html" class="back-link">← 返回首頁</a>
@@ -450,6 +466,10 @@
                 const match = !query || title.includes(query) || tag.includes(query) || keywords.includes(query);
                 card.style.display = match ? '' : 'none';
                 if (match) visible++;
+            });
+            document.querySelectorAll('.toolkit-section').forEach(sec => {
+                const any = [...sec.querySelectorAll('.tool-card')].some(c => c.style.display !== 'none');
+                sec.style.display = any ? '' : 'none';
             });
             document.getElementById('noResultMsg').style.display = visible === 0 ? 'block' : 'none';
         }
