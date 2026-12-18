@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Discord 按鈕編輯文字格式 — 宅宅仔十三</title>
+    <title>文字計算/DC文字格式預覽 — 宅宅仔十三</title>
     <link rel="icon" type="image/png" href="../../images/13.png">
     <style>
         :root {
@@ -547,7 +547,8 @@
             border-radius: 4px;
             margin: 5px 0;
             display: flex;
-            gap: 20px;
+            gap: 6px 20px;
+            flex-wrap: wrap;
             justify-content: space-between;
             font-size: 0.9em;
             color: var(--muted);
@@ -749,7 +750,7 @@
         <a href="../../index.html">← 返回主站</a>
     </div>
 
-    <h1>Discord 按鈕編輯文字格式</h1>
+    <h1>文字計算/DC文字格式預覽</h1>
 
     <div class="time-tool-link">
         <a href="https://hammertime.cyou/zh-TW" target="_blank">
@@ -781,6 +782,8 @@
         <span>空白字元：<span id="whiteSpaceCount">0</span></span>
         <span>非空白字元：<span id="nonWhiteSpaceCount">0</span></span>
         <span>總字元數：<span id="totalCount">0</span></span>
+        <span>總行數：<span id="lineCount">0</span></span>
+        <span>有字的行數：<span id="textLineCount">0</span></span>
         <span class="reminder">記得先框選文字再按按鈕</span>
     </div>
 
@@ -1327,6 +1330,9 @@
             document.getElementById('whiteSpaceCount').textContent = (text.match(/\s/g) || []).length;
             document.getElementById('nonWhiteSpaceCount').textContent = text.replace(/\s/g, '').length;
             document.getElementById('totalCount').textContent = text.length;
+            const lines = text.length ? text.split(/\r\n|\r|\n/) : [];
+            document.getElementById('lineCount').textContent = lines.length;
+            document.getElementById('textLineCount').textContent = lines.filter(l => l.trim()).length;
             updatePreview();
         }
 
