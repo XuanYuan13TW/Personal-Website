@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>分帳計算機 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/13.png" type="image/png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <style>
+    .people { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+    .chip { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .4rem .3rem .8rem; border-radius: 999px; background: var(--accent-bg); border: 1px solid var(--border); }
+    .chip button { border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 .3rem; }
+    .chip button:hover { color: #ff8a80; }
+    .expense { padding: 12px; border: 1px solid var(--border); border-radius: 12px; margin-top: 12px; background: var(--card2); }
+    .expense .row input, .expense .row select { padding: 8px 10px; }
+    .expense .split { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .6rem; font-size: .85rem; color: var(--muted); }
+    .expense .split label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; cursor: pointer; }
+    .expense .split input { width: auto; }
+    .expense .del { color: #ff8a80; border-color: rgba(255,138,128,.4); }
+    .settle li { margin: .35rem 0; }
+    .settle b { color: var(--gold); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pos { color: #9fe3b8; } .neg { color: #ff8a80; }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>分帳計算機</h1>
+    <p class="muted">加入成員和每筆花費，自動算出誰該付給誰多少。資料只存在你的瀏覽器。</p>
+
+    <label for="newPerson">成員</label>
+    <div class="row">
+      <input id="newPerson" placeholder="輸入名字後按新增或 Enter">
+      <button class="btn" id="addPerson" type="button">新增</button>
+    </div>
+    <div class="people" id="people"></div>
+
+    <section>
+      <h2>花費</h2>
+      <div id="expenses"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="addExpense" type="button">＋ 新增一筆花費</button>
+        <button class="btn" id="clearAll" type="button" style="flex:0 0 auto;margin-left:auto">全部清除</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>結算</h2>
+      <div id="summary" class="muted">新增至少兩位成員和一筆花費就會開始計算。</div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="copy" type="button" hidden>複製結算結果</button></div>
+    </section>
+  </main>
+  <script>
+    const KEY = "bill-splitter-v1";
+    let state = { people: [], expenses: [] };
+    try { state = JSON.parse(localStorage.getItem(KEY)) || state; } catch (e) {}
+    const $ = id => document.getElementById(id);
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+    const money = v => "$" + Math.round(v).toLocaleString("zh-TW");
+    let summaryText = "";
+    function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1400); }
+
+    function addPerson() {
+      const n = $("newPerson").value.trim();
+      if (!n) return;
+      if (state.people.includes(n)) { toast("已經有 " + n + " 了"); return; }
+      state.people.push(n);
+      state.expenses.forEach(e => e.split.push(n));
+      $("newPerson").value = "";
+      renderAll();
+    }
+    function removePerson(n) {
+      state.people = state.people.filter(p => p !== n);
+      state.expenses.forEach(e => { e.split = e.split.filter(p => p !== n); if (e.payer === n) e.payer = state.people[0] || ""; });
+      renderAll();
+    }
+    function renderPeople() {
+      const box = $("people"); box.innerHTML = "";
+      state.people.forEach(n => {
+        const c = document.createElement("span"); c.className = "chip";
+        c.append(n);
+        const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "移除 " + n;
+        x.onclick = () => removePerson(n);
+        c.append(x); box.append(c);
+      });
+    }
+    function renderExpenses() {
+      const box = $("expenses"); box.innerHTML = "";
+      state.expenses.forEach((e, i) => {
+        const div = document.createElement("div"); div.className = "expense";
+        const row = document.createElement("div"); row.className = "row";
+        const desc = Object.assign(document.createElement("input"), { placeholder: "項目，例如晚餐", value: e.desc });
+        desc.oninput = () => { e.desc = desc.value; save(); calc(); };
+        const amt = Object.assign(document.createElement("input"), { type: "number", min: 0, step: "any", inputMode: "decimal", placeholder: "金額", value: e.amount || "" });
+        amt.oninput = () => { e.amount = parseFloat(amt.value) || 0; save(); calc(); };
+        const payer = document.createElement("select");
+        state.people.forEach(p => payer.add(new Option(p + " 先付", p)));
+        payer.value = e.payer; payer.onchange = () => { e.payer = payer.value; save(); calc(); };
+        const del = Object.assign(document.createElement("button"), { type: "button", className: "btn small del", textContent: "刪除" });
+        del.onclick = () => { state.expenses.splice(i, 1); renderAll(); };
+        row.append(desc, amt, payer, del);
+        const split = document.createElement("div"); split.className = "split";
+        split.append("分攤：");
+        state.people.forEach(p => {
+          const lb = document.createElement("label");
+          const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: e.split.includes(p) });
+          cb.onchange = () => { e.split = cb.checked ? [...new Set([...e.split, p])] : e.split.filter(x => x !== p); save(); calc(); };
+          lb.append(cb, p); split.append(lb);
+        });
+        div.append(row, split); box.append(div);
+      });
+    }
+    function calc() {
+      const out = $("summary"), copyBtn = $("copy");
+      const valid = state.expenses.filter(e => e.amount > 0 && e.split.length && state.people.includes(e.payer));
+      if (state.people.length < 2 || !valid.length) { out.className = "muted"; out.textContent = "新增至少兩位成員和一筆花費就會開始計算。"; copyBtn.hidden = true; return; }
+      const paid = {}, owe = {};
+      state.people.forEach(p => { paid[p] = 0; owe[p] = 0; });
+      let total = 0;
+      valid.forEach(e => {
+        total += e.amount; paid[e.payer] += e.amount;
+        const share = e.amount / e.split.length;
+        e.split.forEach(p => owe[p] += share);
+      });
+      const bal = state.people.map(p => ({ p, v: paid[p] - owe[p] }));
+      // 貪婪法配對：欠最多的人付給收最多的人，轉帳次數最少
+      const cred = bal.filter(b => b.v > 0.5).map(b => ({ ...b })).sort((a, b) => b.v - a.v);
+      const debt = bal.filter(b => b.v < -0.5).map(b => ({ p: b.p, v: -b.v })).sort((a, b) => b.v - a.v);
+      const moves = [];
+      let i = 0, j = 0;
+      while (i < debt.length && j < cred.length) {
+        const x = Math.min(debt[i].v, cred[j].v);
+        if (x >= 0.5) moves.push([debt[i].p, cred[j].p, x]);
+        debt[i].v -= x; cred[j].v -= x;
+        if (debt[i].v < 0.5) i++;
+        if (cred[j].v < 0.5) j++;
+      }
+      out.className = "";
+      let html = '<table><thead><tr><th>成員</th><th class="num">已付</th><th class="num">應分攤</th><th class="num">差額</th></tr></thead><tbody>';
+      bal.forEach(b => {
+        html += "<tr><td></td><td class=num>" + money(paid[b.p]) + "</td><td class=num>" + money(owe[b.p]) + '</td><td class="num ' + (b.v > 0.5 ? "pos" : b.v < -0.5 ? "neg" : "") + '">' + (b.v > 0.5 ? "+" : "") + money(b.v) + "</td></tr>";
+      });
+      html += "</tbody></table>";
+      html += '<p style="margin-top:12px">總花費 <b style="color:var(--accent)">' + money(total) + "</b>，共 " + valid.length + " 筆。</p>";
+      html += '<ul class="settle" style="padding-left:1.2rem;margin:.6rem 0 0">' + (moves.length ? moves.map(() => "<li></li>").join("") : "<li>大家剛好打平，不用轉帳。</li>") + "</ul>";
+      out.innerHTML = html;
+      // 名字用 textContent 填入，避免特殊字元出錯
+      out.querySelectorAll("tbody tr").forEach((tr, k) => tr.firstChild.textContent = bal[k].p);
+      out.querySelectorAll(".settle li").forEach((li, k) => {
+        if (!moves[k]) return;
+        const [a, b, x] = moves[k];
+        li.append(a + " 付給 " + b + " ");
+        const bb = document.createElement("b"); bb.textContent = money(x); li.append(bb);
+      });
+      summaryText = "【分帳結果】總花費 " + money(total) + "\n" + (moves.length ? moves.map(([a, b, x]) => a + " → " + b + "：" + money(x)).join("\n") : "大家剛好打平");
+      copyBtn.hidden = false;
+    }
+    function renderAll() { save(); renderPeople(); renderExpenses(); calc(); }
+
+    $("addPerson").onclick = addPerson;
+    $("newPerson").addEventListener("keydown", e => { if (e.key === "Enter") addPerson(); });
+    $("addExpense").onclick = () => {
+      if (!state.people.length) { toast("請先新增成員"); $("newPerson").focus(); return; }
+      state.expenses.push({ desc: "", amount: 0, payer: state.people[0], split: [...state.people] });
+      renderAll();
+      const descs = document.querySelectorAll(".expense .row input:first-child"); descs[descs.length - 1]?.focus();
+    };
+    $("clearAll").onclick = () => { if (confirm("確定清除所有成員和花費？")) { state = { people: [], expenses: [] }; renderAll(); } };
+    $("copy").onclick = () => navigator.clipboard.writeText(summaryText).then(() => toast("已複製結算結果"), () => toast("複製失敗"));
+    renderAll();
+  </script>
+  <div class="toast" id="toast"></div>
+  <script src="../../js/back-to-top.js"></script>
+</body>
+</html>

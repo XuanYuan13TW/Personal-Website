@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>匯率換算器 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/13.png" type="image/png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <style>
+    .amount-row { display: flex; gap: .6rem; }
+    .amount-row input { flex: 1; font-size: 1.3rem; font-weight: 700; }
+    .amount-row select { width: 9.5rem; flex: 0 0 auto; }
+    .rate-table td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: Consolas, Menlo, monospace; }
+    .rate-table tr { cursor: pointer; transition: background .15s; }
+    .rate-table tbody tr:hover { background: var(--accent-bg); }
+    .rate-table tr.is-base td { color: var(--gold); font-weight: 700; }
+    .rate-table .code { color: var(--muted); font-size: .8rem; margin-left: .35rem; }
+    .rate-table .per { display: block; color: var(--muted); font-size: .75rem; }
+    .status { margin-top: 10px; font-size: .8rem; color: var(--muted); }
+    .status.err { color: #ff8a80; }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>匯率換算器</h1>
+    <p class="muted">輸入金額，一次換算成各國貨幣。點表格任一列，就改用那個幣別當基準。</p>
+    <label for="amount">金額</label>
+    <div class="amount-row">
+      <input id="amount" type="number" inputmode="decimal" min="0" step="any" value="1000">
+      <select id="base" aria-label="基準幣別"></select>
+    </div>
+    <table class="rate-table" style="margin-top:18px">
+      <thead><tr><th>幣別</th><th style="text-align:right">換算金額</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="status" id="status">匯率載入中…</p>
+    <section>
+      <p class="muted small">匯率來源：<a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener" style="color:var(--accent)">ExchangeRate-API</a> 每日更新的市場中間價，適合估價參考。實際換匯請以銀行牌告為準，例如<a href="https://rate.bot.com.tw/xrt" target="_blank" rel="noopener" style="color:var(--accent)">台灣銀行牌告匯率</a>。</p>
+    </section>
+  </main>
+  <script>
+    const CUR = [
+      ["TWD","新台幣"],["USD","美元"],["JPY","日圓"],["KRW","韓元"],["CNY","人民幣"],["HKD","港幣"],
+      ["MOP","澳門幣"],["EUR","歐元"],["GBP","英鎊"],["VND","越南盾"],["THB","泰銖"],["SGD","新加坡幣"],
+      ["MYR","馬來西亞令吉"],["PHP","菲律賓披索"],["IDR","印尼盾"],["AUD","澳幣"],["NZD","紐西蘭幣"],["CAD","加幣"],["CHF","瑞士法郎"]
+    ];
+    const NAME = Object.fromEntries(CUR);
+    const amountEl = document.getElementById("amount"), baseEl = document.getElementById("base");
+    const rowsEl = document.getElementById("rows"), statusEl = document.getElementById("status");
+    let rates = null; // 以 TWD 為 1 的匯率表
+    CUR.forEach(([c, n]) => baseEl.add(new Option(n + " " + c, c)));
+    const nf = (v, c) => {
+      const dec = ["JPY","KRW","VND","IDR"].includes(c) ? 0 : 2;
+      return v.toLocaleString("zh-TW", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    };
+    function render() {
+      if (!rates) return;
+      const base = baseEl.value, amt = parseFloat(amountEl.value) || 0;
+      const inTWD = amt / rates[base];
+      rowsEl.innerHTML = "";
+      CUR.forEach(([c, n]) => {
+        if (!rates[c]) return;
+        const tr = document.createElement("tr");
+        if (c === base) tr.className = "is-base";
+        const one = rates[c] / rates[base];
+        const td1 = document.createElement("td");
+        td1.innerHTML = n + '<span class="code">' + c + '</span><span class="per">1 ' + base + ' ≈ ' + nf(one, c) + ' ' + c + '</span>';
+        const td2 = document.createElement("td"); td2.className = "num"; td2.textContent = nf(inTWD * rates[c], c);
+        tr.append(td1, td2);
+        tr.addEventListener("click", () => { amountEl.value = +(inTWD * rates[c]).toFixed(["JPY","KRW","VND","IDR"].includes(c) ? 0 : 2); baseEl.value = c; render(); });
+        rowsEl.appendChild(tr);
+      });
+    }
+    function use(data, cached) {
+      rates = data.rates;
+      const t = new Date(data.time_last_update_unix * 1000);
+      statusEl.className = "status";
+      statusEl.textContent = "匯率更新時間：" + t.toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false }) + (cached ? "（離線暫存）" : "");
+      render();
+    }
+    try { const c = JSON.parse(localStorage.getItem("fx-twd") || "null"); if (c) use(c, true); } catch (e) {}
+    fetch("https://open.er-api.com/v6/latest/TWD").then(r => r.json()).then(d => {
+      if (d.result !== "success") throw new Error(d["error-type"] || "error");
+      try { localStorage.setItem("fx-twd", JSON.stringify({ rates: d.rates, time_last_update_unix: d.time_last_update_unix })); } catch (e) {}
+      use(d, false);
+    }).catch(() => {
+      if (!rates) { statusEl.className = "status err"; statusEl.textContent = "匯率載入失敗，請檢查網路後重新整理。"; }
+    });
+    amountEl.addEventListener("input", render);
+    baseEl.addEventListener("change", render);
+  </script>
+  <div class="toast" id="toast"></div>
+  <script src="../../js/back-to-top.js"></script>
+</body>
+</html>
