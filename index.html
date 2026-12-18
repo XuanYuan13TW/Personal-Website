@@ -203,6 +203,8 @@
             border-radius: 50%; background: #f1c40f;
         }
         .cal-blank { height: 42px; }
+        /* 月曆固定保留 6 列，換月份時高度不變，背景就不會跟著伸縮 */
+        .cal-days { grid-auto-rows: 42px; min-height: 252px; align-content: start; }
         .cal-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; font-size: 0.8rem; color: rgba(255,255,255,0.6); }
         .cal-today {
             border: 1px solid rgba(245,222,179,0.35); background: transparent; color: #F5DEB3; border-radius: 999px;
