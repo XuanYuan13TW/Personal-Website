@@ -87,7 +87,7 @@
     <a href="../../toolkit.html">← 返回十三工具包</a>
     <a href="../../index.html">← 返回主站</a>
   </nav>
-  <main id="calculator">
+  <main>
     <h1>工作天計算器</h1>
     <p class="muted">今天是 <time id="today"></time></p>
 
@@ -211,12 +211,10 @@
       renderResult(customStart.valueAsDate, customDays, customResult, customEstimate);
     }
 
-
-
     days.addEventListener("input", updateToday);
     customStart.addEventListener("input", updateCustom);
     customDays.addEventListener("input", updateCustom);
-        window.addEventListener("focus", updateToday);
+    window.addEventListener("focus", updateToday);
     setInterval(updateToday, 30000);
     updateToday();
     updateCustom();
