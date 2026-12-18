@@ -139,32 +139,26 @@
             inset: 0;
             background: radial-gradient(ellipse at 50% 45%, rgba(13, 27, 42, 0.75) 0%, rgba(13, 27, 42, 0.25) 60%, rgba(13, 27, 42, 0) 100%);
         }
-        .crowd { position: absolute; inset: 0; }
+        .crowd { position: absolute; inset: 0; animation: crowdBreath 12s ease-in-out infinite; }
+        @keyframes crowdBreath {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.08; }
+        }
         .ghost {
             position: absolute;
             aspect-ratio: 200 / 520;
-            opacity: 0;
-            animation-name: ghostFlicker, ghostWalk;
-            animation-timing-function: ease-in-out, linear;
-            animation-iteration-count: infinite, infinite;
-            animation-direction: normal, alternate;
+            opacity: var(--peak);
+            transition: opacity 0.6s ease;
+            animation: ghostWalk linear infinite alternate;
         }
+        .ghost.is-away { opacity: 0; transition: opacity 0.35s ease; }
         .ghost svg { width: 100%; height: 100%; display: block; }
-        @keyframes ghostFlicker {
-            0%, 100% { opacity: 0; }
-            20% { opacity: calc(var(--peak) * 0.4); }
-            35% { opacity: var(--peak); }
-            39% { opacity: calc(var(--peak) * 0.45); }
-            43% { opacity: var(--peak); }
-            62% { opacity: calc(var(--peak) * 0.75); }
-            80% { opacity: calc(var(--peak) * 0.1); }
-        }
         @keyframes ghostWalk {
             from { transform: translateX(0); }
             to { transform: translateX(var(--walk)); }
         }
         @media (prefers-reduced-motion: reduce) {
-            .ghost { animation: none; opacity: calc(var(--peak) * 0.6); }
+            .crowd, .ghost { animation: none; }
         }
     </style>
 </head>
@@ -368,14 +362,38 @@
             el.style.left = (Math.random() * 96 - 4) + "%";
             el.style.bottom = (10 - depth * 10) + "%";
             el.style.zIndex = Math.round(depth * 10);
-            el.style.setProperty("--peak", (0.06 + depth * 0.14).toFixed(3));
+            el.style.setProperty("--peak", (0.08 + depth * 0.16).toFixed(3));
             el.style.setProperty("--walk", ((Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 160)) + "px");
-            el.style.animationDuration = (8 + Math.random() * 10).toFixed(1) + "s, " + (18 + Math.random() * 30).toFixed(1) + "s";
-            el.style.animationDelay = (-Math.random() * 18).toFixed(1) + "s, " + (-Math.random() * 30).toFixed(1) + "s";
+            el.style.animationDuration = (18 + Math.random() * 30).toFixed(1) + "s";
+            el.style.animationDelay = (-Math.random() * 30).toFixed(1) + "s";
             if (Math.random() < 0.5) el.style.scale = "-1 1";
             el.innerHTML = '<svg><use href="#' + shapes[i % 3] + '"/></svg>';
             crowd.appendChild(el);
         }
+
+        // 滑鼠靠近的人影會淡化消失，移開後再慢慢浮現
+        const ghosts = [...crowd.querySelectorAll(".ghost")];
+        const RADIUS = 110;
+        let px = -9999, py = -9999, pending = false;
+        function update() {
+            pending = false;
+            ghosts.forEach(g => {
+                const r = g.getBoundingClientRect();
+                const cx = Math.max(r.left, Math.min(px, r.right));
+                const cy = Math.max(r.top, Math.min(py, r.bottom));
+                const near = Math.hypot(px - cx, py - cy) < RADIUS * (r.height / 500 + 0.5);
+                g.classList.toggle("is-away", near);
+            });
+        }
+        function onMove(e) {
+            px = e.clientX; py = e.clientY;
+            if (!pending) { pending = true; requestAnimationFrame(update); }
+        }
+        window.addEventListener("pointermove", onMove, { passive: true });
+        window.addEventListener("pointerdown", onMove, { passive: true });
+        document.addEventListener("pointerleave", () => { px = py = -9999; update(); });
+        window.addEventListener("scroll", () => { if (!pending) { pending = true; requestAnimationFrame(update); } }, { passive: true });
+        setInterval(update, 500); // 人影走動時也重新判斷
     })();
 
     // 首頁時鐘（台灣時間，每秒更新）
