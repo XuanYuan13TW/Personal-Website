@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>抽籤轉盤 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/13.png" type="image/png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <style>
+    .layout { display: grid; grid-template-columns: 320px 1fr; gap: 1.4rem; margin-top: 14px; align-items: start; }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+    .names { display: grid; gap: 6px; margin-top: 10px; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+    .names .nrow { display: flex; align-items: center; gap: .5rem; }
+    .names .nrow span { width: 2em; text-align: right; color: var(--muted); font-size: .85rem; flex: 0 0 auto; }
+    .names input { padding: 8px 10px; }
+    .wheel-wrap { position: relative; width: min(100%, 520px); margin: 0 auto; aspect-ratio: 1; }
+    #wheel { width: 100%; height: 100%; display: block; }
+    .pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 16px solid transparent; border-right: 16px solid transparent; border-top: 30px solid #F5DEB3; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); z-index: 2; }
+    .spin {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 22%; aspect-ratio: 1; border-radius: 50%;
+      border: 3px solid #F5DEB3; background: #0D1B2A; color: #F5DEB3; font: inherit; font-weight: 700; font-size: clamp(.9rem, 2.6vw, 1.2rem); cursor: pointer; z-index: 2; box-shadow: 0 4px 14px rgba(0,0,0,.5);
+    }
+    .spin:hover:not(:disabled) { background: #F5DEB3; color: #0D1B2A; }
+    .spin:disabled { opacity: .6; cursor: default; }
+    .winner { text-align: center; margin-top: 14px; min-height: 3.2rem; }
+    .winner .lab { color: var(--muted); font-size: .85rem; }
+    .winner .val { font-size: 1.8rem; font-weight: 700; color: var(--gold); word-break: break-all; }
+    .opts { display: flex; flex-direction: column; gap: .3rem; margin-top: 12px; font-size: .88rem; }
+    .opts label { display: flex; gap: .4rem; align-items: center; margin: 0; font-weight: 400; cursor: pointer; }
+    .opts input { width: auto; }
+    .log { margin-top: 12px; font-size: .85rem; color: var(--muted); }
+    .log ol { margin: .3rem 0 0; padding-left: 1.4rem; }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main class="wide">
+    <h1>抽籤轉盤</h1>
+    <p class="muted">先決定有幾個項目，填好每個項目的名稱，再按中間的「轉」。</p>
+    <div class="layout">
+      <div>
+        <label for="count">項目數量</label>
+        <div class="row"><input id="count" type="number" min="2" max="60" value="6" inputmode="numeric"><button class="btn" id="apply" type="button">產生欄位</button></div>
+        <div class="names" id="names"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="shuffle" type="button">打亂順序</button>
+          <button class="btn" id="reset" type="button">清空名稱</button>
+        </div>
+        <div class="opts">
+          <label><input type="checkbox" id="removeWin"> 抽中的項目從轉盤移除（適合分組、排順序）</label>
+          <label><input type="checkbox" id="sound" checked> 轉動音效</label>
+        </div>
+      </div>
+      <div>
+        <div class="wheel-wrap">
+          <div class="pointer"></div>
+          <canvas id="wheel" width="1040" height="1040" aria-label="轉盤"></canvas>
+          <button class="spin" id="spin" type="button">轉</button>
+        </div>
+        <div class="winner" id="winner" aria-live="polite"></div>
+        <div class="log" id="log" hidden>抽中紀錄<ol id="logList"></ol></div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const KEY = "lucky-wheel-v1";
+    const COLORS = ["#e74c3c", "#3498db", "#2ecc71", "#f1c40f", "#9b59b6", "#e67e22", "#1abc9c", "#e84393", "#34495e", "#16a085", "#d35400", "#2980b9"];
+    const cv = $("wheel"), ctx = cv.getContext("2d");
+    let names = [], active = [], angle = 0, spinning = false;
+    function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1500); }
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.names) { names = s.names; $("count").value = names.length; } } catch (e) {}
+    if (!names.length) names = Array(6).fill("");
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ names })); } catch (e) {} };
+    const label = (n, i) => n.trim() || "項目 " + (i + 1);
+    function buildInputs() {
+      const box = $("names"); box.innerHTML = "";
+      names.forEach((n, i) => {
+        const row = document.createElement("div"); row.className = "nrow";
+        const sp = document.createElement("span"); sp.textContent = (i + 1) + ".";
+        const inp = Object.assign(document.createElement("input"), { value: n, placeholder: "項目 " + (i + 1) + " 的名稱", maxLength: 30 });
+        inp.oninput = () => { names[i] = inp.value; save(); resetActive(); };
+        inp.onkeydown = e => { if (e.key === "Enter") box.querySelectorAll("input")[i + 1]?.focus(); };
+        row.append(sp, inp); box.append(row);
+      });
+    }
+    function resetActive() { active = names.map((n, i) => label(n, i)); draw(); }
+    function draw() {
+      const W = cv.width, R = W / 2 - 8, cx = W / 2, cy = W / 2, n = active.length;
+      ctx.clearRect(0, 0, W, W);
+      if (!n) { ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill(); return; }
+      const seg = Math.PI * 2 / n;
+      for (let i = 0; i < n; i++) {
+        const a0 = angle + i * seg - Math.PI / 2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a0, a0 + seg); ctx.closePath();
+        ctx.fillStyle = COLORS[(n % COLORS.length === 1 && i === n - 1) ? 2 : i % COLORS.length]; ctx.fill();
+        ctx.strokeStyle = "rgba(13,27,42,.9)"; ctx.lineWidth = 3; ctx.stroke();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a0 + seg / 2);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        const fs = Math.max(18, Math.min(46, 900 / n + 8));
+        ctx.font = "700 " + fs + "px Arial, 'Microsoft JhengHei', sans-serif";
+        ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 4;
+        let t = active[i]; const maxW = R * 0.68;
+        while (ctx.measureText(t).width > maxW && t.length > 1) t = t.slice(0, -1);
+        if (t !== active[i]) t = t.slice(0, -1) + "…";
+        ctx.fillText(t, R - 24, 0);
+        ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.strokeStyle = "#F5DEB3"; ctx.lineWidth = 8; ctx.stroke();
+    }
+    let ac = null;
+    function tickSound() {
+      if (!$("sound").checked) return;
+      try {
+        ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = 1200;
+        g.gain.setValueAtTime(0.05, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.04);
+        o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.05);
+      } catch (e) {}
+    }
+    function spin() {
+      if (spinning) return;
+      if (active.length < 2) { toast(active.length ? "只剩一個項目：" + active[0] : "沒有項目了，請重新產生欄位"); return; }
+      spinning = true; $("spin").disabled = true; $("winner").innerHTML = "";
+      const n = active.length, seg = Math.PI * 2 / n;
+      const pick = Math.floor(Math.random() * n);
+      // 讓 pick 那一格的中間（加一點隨機偏移）停在正上方指針
+      const offset = (Math.random() - 0.5) * seg * 0.7;
+      const target = -(pick * seg + seg / 2 + offset);
+      const turns = 6 + Math.floor(Math.random() * 3);
+      const start = angle, norm = ((target - start) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const delta = turns * Math.PI * 2 + norm;
+      const dur = 4600 + Math.random() * 1200, t0 = performance.now();
+      let lastIdx = -1;
+      (function frame(now) {
+        const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 4);
+        angle = start + delta * e; draw();
+        const idx = Math.floor((((-angle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / seg);
+        if (idx !== lastIdx) { tickSound(); lastIdx = idx; }
+        if (p < 1) requestAnimationFrame(frame); else done(pick);
+      })(t0);
+    }
+    function done(pick) {
+      const win = active[pick];
+      const w = $("winner"); w.innerHTML = '<div class="lab">抽中了</div>';
+      const v = document.createElement("div"); v.className = "val"; v.textContent = win; w.append(v);
+      const li = document.createElement("li"); li.textContent = win; $("logList").prepend(li); $("log").hidden = false;
+      if ($("removeWin").checked) { setTimeout(() => { active.splice(pick, 1); angle = 0; draw(); }, 900); }
+      spinning = false; $("spin").disabled = false;
+    }
+    $("apply").onclick = () => {
+      const n = Math.min(60, Math.max(2, Math.round(+$("count").value || 2)));
+      $("count").value = n;
+      names = Array.from({ length: n }, (_, i) => names[i] || "");
+      save(); buildInputs(); resetActive();
+      $("names").querySelector("input")?.focus();
+    };
+    $("count").addEventListener("keydown", e => { if (e.key === "Enter") $("apply").click(); });
+    $("shuffle").onclick = () => { for (let i = active.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [active[i], active[j]] = [active[j], active[i]]; } draw(); };
+    $("reset").onclick = () => { names = names.map(() => ""); save(); buildInputs(); resetActive(); $("logList").innerHTML = ""; $("log").hidden = true; $("winner").innerHTML = ""; };
+    $("spin").onclick = spin;
+    buildInputs(); resetActive();
+  </script>
+  <div class="toast" id="toast"></div>
+  <script src="../../js/back-to-top.js"></script>
+</body>
+</html>
