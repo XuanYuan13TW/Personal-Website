@@ -5,6 +5,7 @@ Windows 桌面程式，開啟後直接載入 https://cyrus2222.github.io/Persona
 - 需要 Windows 10／11 內建的 Microsoft Edge WebView2 執行階段
 - 外部連結會用預設瀏覽器開啟
 - 沒網路時顯示「重新連線」畫面
+- 加上 `--widget` 參數會開「桌面精靈」（載入 widget.html），固定在螢幕右下角，可拖曳、置頂、收合，並能設定開機自動啟動
 
 建置（在 Linux 或 Windows 都行）：
 

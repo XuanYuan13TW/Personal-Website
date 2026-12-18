@@ -1,26 +1,85 @@
 // 宅宅仔十三 電腦版
 // 開啟時直接載入正式網站，內容永遠和網站同步。
+// 加上 --widget 參數會改開「桌面精靈」：右下角的小視窗，放時鐘、碼錶、倒數、行事曆。
 package main
 
 import (
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
+	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const (
 	siteURL    = "https://cyrus2222.github.io/Personal-Website/"
+	widgetURL  = siteURL + "widget.html"
 	siteOrigin = "https://cyrus2222.github.io"
 	sitePath   = "/Personal-Website/"
 	appTitle   = "宅宅仔十三"
+	widgetTtl  = "宅宅仔十三 桌面精靈"
+	runKey     = `Software\Microsoft\Windows\CurrentVersion\Run`
+	runName    = "ZhaiZhaiZai13Widget"
+
+	widgetW    = 300 // 以 96 DPI 計算的寬高，實際會依螢幕縮放
+	widgetH    = 480
+	widgetFold = 132
+	margin     = 12
 )
 
-// 每個頁面載入前注入：外部連結改用預設瀏覽器開啟，並隱藏網站上的「電腦版下載」
-const initScript = `
+var (
+	user32               = windows.NewLazySystemDLL("user32.dll")
+	dwmapi               = windows.NewLazySystemDLL("dwmapi.dll")
+	procGetWindowLongPtr = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtr = user32.NewProc("SetWindowLongPtrW")
+	procSetWindowPos     = user32.NewProc("SetWindowPos")
+	procShowWindow       = user32.NewProc("ShowWindow")
+	procReleaseCapture   = user32.NewProc("ReleaseCapture")
+	procSendMessage      = user32.NewProc("SendMessageW")
+	procSystemParamsInfo = user32.NewProc("SystemParametersInfoW")
+	procGetDpiForWindow  = user32.NewProc("GetDpiForWindow")
+	procGetWindowRect    = user32.NewProc("GetWindowRect")
+	procFindWindow       = user32.NewProc("FindWindowW")
+	procSetForeground    = user32.NewProc("SetForegroundWindow")
+	procFlashWindowEx    = user32.NewProc("FlashWindowEx")
+	procDwmSetWindowAttr = dwmapi.NewProc("DwmSetWindowAttribute")
+)
+
+const (
+	wsPopup         = 0x80000000
+	wsVisible       = 0x10000000
+	wsClipChildren  = 0x02000000
+	wsExToolWindow  = 0x00000080
+	wsExAppWindow   = 0x00040000
+	swpNoSize       = 0x0001
+	swpNoMove       = 0x0002
+	swpNoZOrder     = 0x0004
+	swpNoActivate   = 0x0010
+	swpFrameChanged = 0x0020
+	swHide          = 0
+	swShowNoActive  = 4
+	swRestore       = 9
+	wmNcLButtonDown = 0x00A1
+	htCaption       = 2
+	spiGetWorkArea  = 0x0030
+)
+
+var (
+	gwlStyle      = ^uintptr(15) // -16
+	gwlExStyle    = ^uintptr(19) // -20
+	hwndTopmost   = ^uintptr(0) // -1
+	hwndNoTopmost = ^uintptr(1) // -2
+)
+
+type rect struct{ Left, Top, Right, Bottom int32 }
+
+// 每個頁面載入前注入：外部連結改用預設瀏覽器開啟，電腦版裡隱藏「電腦版下載」
+const linkScript = `
 (function () {
   var ORIGIN = "` + siteOrigin + `", PATH = "` + sitePath + `";
   function inSite(u) { return u.origin === ORIGIN && u.pathname.indexOf(PATH) === 0; }
@@ -46,17 +105,41 @@ const initScript = `
 })();
 `
 
+// 主程式首頁左下角的「開啟桌面精靈」按鈕
+const widgetButtonScript = `
+(function () {
+  function add() {
+    var p = location.pathname;
+    if (!(p === "` + sitePath + `" || /\/index\.html$/.test(p))) return;
+    if (document.getElementById("openWidgetBtn")) return;
+    var b = document.createElement("button");
+    b.id = "openWidgetBtn"; b.type = "button"; b.textContent = "🧩 開啟桌面精靈";
+    b.title = "在桌面右下角開一個小視窗，放時鐘、碼錶、倒數和行事曆";
+    b.style.cssText = "position:fixed;left:20px;bottom:24px;z-index:9999;padding:10px 16px;border-radius:999px;" +
+      "border:1px solid rgba(245,222,179,.55);background:rgba(6,14,26,.88);color:#F5DEB3;font:700 14px Arial,'Microsoft JhengHei',sans-serif;" +
+      "letter-spacing:.06em;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.45)";
+    b.onmouseenter = function () { b.style.background = "#F5DEB3"; b.style.color = "#0D1B2A"; };
+    b.onmouseleave = function () { b.style.background = "rgba(6,14,26,.88)"; b.style.color = "#F5DEB3"; };
+    b.onclick = function () { window.openWidget(); };
+    document.body.appendChild(b);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add); else add();
+})();
+`
+
 const offlinePage = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><style>
 body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0D1B2A;color:#fff;
 font-family:Arial,"Microsoft JhengHei",sans-serif}
-.box{text-align:center;padding:40px 48px;border:1px solid rgba(245,222,179,.25);border-radius:18px;background:#0a1628}
-h1{color:#F5DEB3;letter-spacing:.1em;margin:0 0 12px;font-size:1.6rem}
-p{color:rgba(255,255,255,.65);margin:0 0 24px}
-button{background:#F5DEB3;color:#0D1B2A;border:none;border-radius:10px;padding:12px 30px;font-size:1rem;font-weight:700;cursor:pointer}
+.box{text-align:center;padding:28px 24px;max-width:460px}
+h1{color:#F5DEB3;letter-spacing:.1em;margin:0 0 12px;font-size:1.4rem}
+p{color:rgba(255,255,255,.65);margin:0 0 20px;font-size:.95rem}
+button{background:#F5DEB3;color:#0D1B2A;border:none;border-radius:10px;padding:10px 26px;font-size:1rem;font-weight:700;cursor:pointer;margin:4px}
 button:hover{background:#fff0cf}
 </style></head><body><div class="box"><h1>連不上網站</h1>
-<p>宅宅仔十三電腦版的內容都來自網站，請確認網路連線後再試一次。</p>
-<button onclick="this.textContent='連線中…';window.retry()">重新連線</button></div></body></html>`
+<p>宅宅仔十三的內容都來自網站，請確認網路連線後再試一次。</p>
+<button onclick="this.textContent='連線中…';window.retry()">重新連線</button>
+<button id="x" style="display:none" onclick="window.widgetClose()">關閉</button></div>
+<script>if(window.widgetClose)document.getElementById("x").style.display="inline-block";</script></body></html>`
 
 func online() bool {
 	c := &http.Client{Timeout: 8 * time.Second}
@@ -68,66 +151,229 @@ func online() bool {
 	return resp.StatusCode < 500
 }
 
+func utf16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
+
 func messageBox(text, title string, flags uint32) int32 {
-	t, _ := windows.UTF16PtrFromString(text)
-	c, _ := windows.UTF16PtrFromString(title)
-	r, _ := windows.MessageBox(0, t, c, flags)
+	r, _ := windows.MessageBox(0, utf16(text), utf16(title), flags)
 	return r
 }
 
 func openInBrowser(u string) {
-	verb, _ := windows.UTF16PtrFromString("open")
-	target, _ := windows.UTF16PtrFromString(u)
-	_ = windows.ShellExecute(0, verb, target, nil, nil, windows.SW_SHOWNORMAL)
+	_ = windows.ShellExecute(0, utf16("open"), utf16(u), nil, nil, windows.SW_SHOWNORMAL)
 }
 
-func main() {
-	dataDir := filepath.Join(os.Getenv("LOCALAPPDATA"), "ZhaiZhaiZai13")
-	_ = os.MkdirAll(dataDir, 0o755)
+func dataDir(sub string) string {
+	d := filepath.Join(os.Getenv("LOCALAPPDATA"), "ZhaiZhaiZai13", sub)
+	_ = os.MkdirAll(d, 0o755)
+	return d
+}
 
-	w := webview2.NewWithOptions(webview2.WebViewOptions{
-		Debug:     false,
+func newView(title string, w, h uint, sub string) webview2.WebView {
+	v := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
-		DataPath:  dataDir,
+		DataPath:  dataDir(sub),
 		WindowOptions: webview2.WindowOptions{
-			Title:  appTitle,
-			Width:  1366,
-			Height: 860,
+			Title: title, Width: w, Height: h,
 			IconId: 2, // rsrc：1 是 manifest，2 是圖示
 			Center: true,
 		},
 	})
-	if w == nil {
+	if v == nil {
 		r := messageBox("這台電腦缺少 Microsoft Edge WebView2 執行階段，所以無法開啟。\n\n按「確定」前往微軟官網下載安裝（免費），裝好後再開一次就可以了。",
 			appTitle, windows.MB_OKCANCEL|windows.MB_ICONWARNING)
 		if r == 1 {
 			openInBrowser("https://developer.microsoft.com/microsoft-edge/webview2/")
 		}
-		return
 	}
-	defer w.Destroy()
+	return v
+}
 
-	_ = w.Bind("openExternal", func(u string) {
-		openInBrowser(u)
-	})
-	_ = w.Bind("retry", func() {
+func load(v webview2.WebView, url string) {
+	_ = v.Bind("retry", func() {
 		go func() {
 			ok := online()
-			w.Dispatch(func() {
+			v.Dispatch(func() {
 				if ok {
-					w.Navigate(siteURL)
+					v.Navigate(url)
 				} else {
-					w.SetHtml(offlinePage)
+					v.SetHtml(offlinePage)
 				}
 			})
 		}()
 	})
-	w.Init(initScript)
-
 	if online() {
-		w.Navigate(siteURL)
+		v.Navigate(url)
 	} else {
-		w.SetHtml(offlinePage)
+		v.SetHtml(offlinePage)
 	}
-	w.Run()
+}
+
+func startWidgetProcess() {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	_ = exec.Command(exe, "--widget").Start()
+}
+
+// ---------- 主程式 ----------
+
+func runMain() {
+	v := newView(appTitle, 1366, 860, "")
+	if v == nil {
+		return
+	}
+	defer v.Destroy()
+	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
+	_ = v.Bind("openWidget", func() { startWidgetProcess() })
+	v.Init(linkScript)
+	v.Init(widgetButtonScript)
+	load(v, siteURL)
+	v.Run()
+}
+
+// ---------- 桌面精靈 ----------
+
+func scale(hwnd uintptr, px int) int32 {
+	dpi, _, _ := procGetDpiForWindow.Call(hwnd)
+	if dpi == 0 {
+		dpi = 96
+	}
+	return int32(px * int(dpi) / 96)
+}
+
+func workArea() rect {
+	var r rect
+	procSystemParamsInfo.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&r)), 0)
+	return r
+}
+
+func placeBottomRight(hwnd uintptr, h int) {
+	wa := workArea()
+	w, hh := scale(hwnd, widgetW), scale(hwnd, h)
+	m := scale(hwnd, margin)
+	procSetWindowPos.Call(hwnd, hwndTopmost, uintptr(wa.Right-w-m), uintptr(wa.Bottom-hh-m), uintptr(w), uintptr(hh), swpFrameChanged|swpNoActivate)
+}
+
+func styleWidget(hwnd uintptr) {
+	procShowWindow.Call(hwnd, swHide)
+	procSetWindowLongPtr.Call(hwnd, gwlStyle, wsPopup|wsVisible|wsClipChildren)
+	ex, _, _ := procGetWindowLongPtr.Call(hwnd, gwlExStyle)
+	ex = (ex | wsExToolWindow) &^ wsExAppWindow
+	procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex)
+	// Windows 11：圓角與淡金色邊框（舊版 Windows 會直接忽略）
+	corner := uint32(2)
+	procDwmSetWindowAttr.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
+	border := uint32(0x00506978)
+	procDwmSetWindowAttr.Call(hwnd, 34, uintptr(unsafe.Pointer(&border)), 4)
+	placeBottomRight(hwnd, widgetH)
+	procShowWindow.Call(hwnd, swShowNoActive)
+}
+
+func autoStartEnabled() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	_, _, err = k.GetStringValue(runName)
+	return err == nil
+}
+
+func setAutoStart(on bool) {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	if on {
+		exe, _ := os.Executable()
+		_ = k.SetStringValue(runName, `"`+exe+`" --widget`)
+	} else {
+		_ = k.DeleteValue(runName)
+	}
+}
+
+func runWidget() {
+	// 只開一個桌面精靈；已經開著就把它叫到前面
+	if _, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13WidgetMutex")); err == windows.ERROR_ALREADY_EXISTS {
+		if h, _, _ := procFindWindow.Call(0, uintptr(unsafe.Pointer(utf16(widgetTtl)))); h != 0 {
+			procShowWindow.Call(h, swRestore)
+			procSetForeground.Call(h)
+		}
+		return
+	}
+	v := newView(widgetTtl, widgetW, widgetH, "widget")
+	if v == nil {
+		return
+	}
+	defer v.Destroy()
+	hwnd := uintptr(v.Window())
+	styleWidget(hwnd)
+	topmost := true
+
+	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
+	_ = v.Bind("widgetClose", func() { v.Dispatch(func() { v.Terminate() }) })
+	_ = v.Bind("widgetDrag", func() {
+		v.Dispatch(func() {
+			procReleaseCapture.Call()
+			procSendMessage.Call(hwnd, wmNcLButtonDown, htCaption, 0)
+		})
+	})
+	_ = v.Bind("widgetTopmost", func(on bool) {
+		topmost = on
+		v.Dispatch(func() {
+			after := hwndNoTopmost
+			if on {
+				after = hwndTopmost
+			}
+			procSetWindowPos.Call(hwnd, after, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+		})
+	})
+	_ = v.Bind("widgetFold", func(folded bool) {
+		v.Dispatch(func() {
+			var r rect
+			procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+			h := scale(hwnd, widgetH)
+			if folded {
+				h = scale(hwnd, widgetFold)
+			}
+			// 保持下緣位置不動，往上展開或往下收合
+			procSetWindowPos.Call(hwnd, 0, uintptr(r.Left), uintptr(r.Bottom-h), uintptr(r.Right-r.Left), uintptr(h), swpNoZOrder|swpNoActivate)
+		})
+	})
+	_ = v.Bind("widgetAlert", func() {
+		v.Dispatch(func() {
+			// 時間到：暫時拉到最上層並閃爍提醒
+			procSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize)
+			if !topmost {
+				procSetWindowPos.Call(hwnd, hwndNoTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+			}
+			type flashInfo struct {
+				Size    uint32
+				Hwnd    uintptr
+				Flags   uint32
+				Count   uint32
+				Timeout uint32
+			}
+			fi := flashInfo{Hwnd: hwnd, Flags: 3, Count: 6}
+			fi.Size = uint32(unsafe.Sizeof(fi))
+			procFlashWindowEx.Call(uintptr(unsafe.Pointer(&fi)))
+		})
+	})
+	_ = v.Bind("widgetGetAutoStart", func() bool { return autoStartEnabled() })
+	_ = v.Bind("widgetSetAutoStart", func(on bool) { setAutoStart(on) })
+	v.Init(linkScript)
+	load(v, widgetURL)
+	v.Run()
+}
+
+func main() {
+	for _, a := range os.Args[1:] {
+		if a == "--widget" || a == "/widget" {
+			runWidget()
+			return
+		}
+	}
+	runMain()
 }
