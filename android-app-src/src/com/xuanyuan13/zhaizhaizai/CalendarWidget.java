@@ -1,0 +1,98 @@
+package com.xuanyuan13.zhaizhaizai;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.widget.RemoteViews;
+
+import java.util.Calendar;
+
+/** 月曆小工具：國曆、農曆、國定假日和週末標金色，今天加框，可以換月份。 */
+public class CalendarWidget extends AppWidgetProvider {
+    static final String P = "com.xuanyuan13.zhaizhaizai.CAL_";
+    static final String PREV = P + "PREV", NEXT = P + "NEXT", TODAY = P + "TODAY", MIDNIGHT = P + "MIDNIGHT";
+    static final int GOLD = 0xFFF1C40F, WHITE = 0xFFFFFFFF;
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) render(c, id);
+        W.scheduleMidnight(c, CalendarWidget.class, MIDNIGHT);
+    }
+
+    @Override
+    public void onReceive(Context c, Intent intent) {
+        super.onReceive(c, intent);
+        String a = intent.getAction();
+        if (a == null || !a.startsWith(P)) return;
+        if (MIDNIGHT.equals(a)) {
+            for (int id : W.ids(c, CalendarWidget.class)) render(c, id);
+            W.scheduleMidnight(c, CalendarWidget.class, MIDNIGHT);
+            return;
+        }
+        int id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
+        String k = "cal_off_" + id;
+        int off = W.prefs(c).getInt(k, 0);
+        off = PREV.equals(a) ? off - 1 : NEXT.equals(a) ? off + 1 : 0;
+        W.prefs(c).edit().putInt(k, off).apply();
+        render(c, id);
+    }
+
+    @Override
+    public void onDeleted(Context c, int[] ids) {
+        for (int id : ids) W.prefs(c).edit().remove("cal_off_" + id).apply();
+    }
+
+    static void render(Context c, int id) {
+        Holidays.load(c);
+        int off = W.prefs(c).getInt("cal_off_" + id, 0);
+        Calendar now = Calendar.getInstance(Holidays.TW);
+        int ty = now.get(Calendar.YEAR), tm = now.get(Calendar.MONTH) + 1, td = now.get(Calendar.DAY_OF_MONTH);
+        Calendar first = Holidays.day(ty, tm, 1);
+        first.add(Calendar.MONTH, off);
+        int y = first.get(Calendar.YEAR), m = first.get(Calendar.MONTH) + 1;
+        int lead = first.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY;
+        int days = first.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_calendar);
+        v.setTextViewText(R.id.cal_title, y + " 年 " + m + " 月" + (off != 0 ? "  ⟲" : ""));
+        v.setOnClickPendingIntent(R.id.cal_prev, W.action(c, CalendarWidget.class, PREV, id, 300));
+        v.setOnClickPendingIntent(R.id.cal_next, W.action(c, CalendarWidget.class, NEXT, id, 301));
+        v.setOnClickPendingIntent(R.id.cal_title, W.action(c, CalendarWidget.class, TODAY, id, 302));
+
+        android.app.PendingIntent openApp = W.open(c, 30, "");
+        for (int i = 0; i < 42; i++) {
+            int cell = c.getResources().getIdentifier("c" + i, "id", c.getPackageName());
+            int d = i - lead + 1;
+            if (d < 1 || d > days) {
+                v.setTextViewText(cell, "");
+                v.setInt(cell, "setBackgroundResource", 0);
+                continue;
+            }
+            Calendar day = Holidays.day(y, m, d);
+            boolean off2 = Holidays.isOff(day);
+            boolean named = Holidays.nameOf(day) != null;
+            String ln = W.lunar(day);
+            String num = String.valueOf(d);
+            SpannableString s = new SpannableString(ln.isEmpty() ? num : num + "\n" + ln);
+            int color = off2 ? GOLD : WHITE;
+            s.setSpan(new ForegroundColorSpan(color), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (off2) s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (!ln.isEmpty()) {
+                s.setSpan(new RelativeSizeSpan(0.58f), num.length() + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new ForegroundColorSpan(named ? 0xCCF1C40F : (off2 ? 0x8CF1C40F : 0x73FFFFFF)),
+                        num.length() + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            v.setTextViewText(cell, s);
+            boolean isToday = y == ty && m == tm && d == td;
+            v.setInt(cell, "setBackgroundResource", isToday ? R.drawable.cal_today : 0);
+            v.setOnClickPendingIntent(cell, openApp);
+        }
+        AppWidgetManager.getInstance(c).updateAppWidget(id, v);
+    }
+}

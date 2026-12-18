@@ -20,4 +20,23 @@
         <item name="android:textSize">11sp</item>
         <item name="android:lineSpacingExtra">1dp</item>
     </style>
+    <style name="WidgetChip">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/widget_btn</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">#F5DEB3</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="CalCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:lineSpacingMultiplier">0.9</item>
+        <item name="android:layout_margin">1dp</item>
+    </style>
 </resources>
