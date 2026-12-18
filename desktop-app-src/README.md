@@ -1,0 +1,15 @@
+# 宅宅仔十三 電腦版（原始碼）
+
+Windows 桌面程式，開啟後直接載入 https://cyrus2222.github.io/Personal-Website/ ，內容和網站同步。
+
+- 需要 Windows 10／11 內建的 Microsoft Edge WebView2 執行階段
+- 外部連結會用預設瀏覽器開啟
+- 沒網路時顯示「重新連線」畫面
+
+建置（在 Linux 或 Windows 都行）：
+
+    go install github.com/akavel/rsrc@latest
+    rsrc -manifest app.manifest -ico icon.ico -arch amd64 -o rsrc_windows_amd64.syso
+    GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o ZhaiZhaiZai13.exe .
+
+把產生的 ZhaiZhaiZai13.exe 放到 ../downloads/ 覆蓋即可。
