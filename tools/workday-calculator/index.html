@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工作天計算器 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/13.png" type="image/png">
+  <style>
+    :root {
+      --bg: #0D1B2A;
+      --card: #0a1628;
+      --card2: #060e1a;
+      --text: #fff;
+      --muted: rgba(255,255,255,0.6);
+      --accent: #F5DEB3;
+      --border: rgba(245,222,179,0.16);
+      --accent-bg: rgba(245,222,179,0.08);
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    main { scroll-margin-top: 80px; }
+    body {
+      margin: 0;
+      padding: 0 16px clamp(24px, 6vh, 60px);
+      background: var(--bg);
+      color: var(--text);
+      font: 1rem/1.6 Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      min-height: 100vh;
+    }
+    .top-nav {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(13,27,42,0.95); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border); padding: 10px 16px;
+      display: flex; gap: 10px; flex-wrap: wrap;
+      margin: 0 -16px clamp(20px, 5vh, 48px);
+    }
+    .top-nav a {
+      color: var(--accent); text-decoration: none; font-size: .84rem; letter-spacing: .09em;
+      padding: .4rem 1rem; border: 1px solid var(--border); border-radius: 999px; transition: all .25s;
+    }
+    .top-nav a:hover { background: var(--accent-bg); border-color: var(--accent); }
+    main {
+      max-width: 480px;
+      margin: auto;
+      padding: clamp(22px, 6vw, 40px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--card);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 4px; font-size: 1.75rem; color: var(--accent); letter-spacing: .08em; }
+    h2 { margin: 0; font-size: 1.15rem; color: var(--accent); letter-spacing: .05em; }
+    p { margin: 0; }
+    section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+    section label { margin-top: 12px; }
+    .muted { color: var(--muted); }
+    label { display: block; margin: 24px 0 6px; font-weight: 650; }
+    input {
+      display: block;
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--card2);
+      color: var(--text);
+      font: inherit;
+    }
+    input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    input::placeholder { color: rgba(255,255,255,0.35); }
+    output {
+      display: block;
+      margin: 18px 0;
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--accent-bg);
+      border: 1px solid var(--border);
+    }
+    output strong { display: block; font-size: clamp(1.15rem, 4vw, 1.55rem); color: var(--accent); }
+    .estimate:not(:empty) { display: block; margin-top: 5px; color: #f1c40f; }
+    footer { font-size: .875rem; }
+    footer p + p { margin-top: 4px; }
+    a { color: var(--accent); }
+    .action {
+      display: inline-block;
+      margin-top: 18px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #0D1B2A;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background .2s;
+    }
+    .action:hover { background: #fff0cf; }
+    #processing-dates { max-width: 720px; }
+    #processing-dates footer { margin-top: 16px; }
+    table { width: 100%; margin: 18px 0 0; border-collapse: collapse; }
+    caption { margin-bottom: 6px; text-align: left; font-weight: 700; color: var(--accent); }
+    th, td {
+      padding: 7px clamp(4px, 1.6vw, 12px);
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    thead { background: var(--accent-bg); color: var(--accent); }
+    td small { display: block; color: var(--muted); }
+    td time { display: block; font-weight: 650; }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main id="calculator">
+    <h1>工作天計算器</h1>
+    <p class="muted">今天是 <time id="today"></time></p>
+
+    <label for="days">幾個工作天後？</label>
+    <input id="days" type="number" min="0" max="10000" step="1" inputmode="numeric"
+      placeholder="例如 5" aria-describedby="rules">
+    <output for="days" aria-live="polite" aria-atomic="true">
+      <strong id="date">請輸入天數</strong>
+      <span id="estimate" class="estimate"></span>
+    </output>
+
+    <section aria-labelledby="custom-title">
+      <h2 id="custom-title">自訂起算日</h2>
+      <label for="custom-start">選擇日期</label>
+      <input id="custom-start" type="date" aria-describedby="rules">
+      <label for="custom-days">幾個工作天後？</label>
+      <input id="custom-days" type="number" min="0" max="10000" step="1" inputmode="numeric"
+        placeholder="例如 5" aria-describedby="rules">
+      <output for="custom-start custom-days" aria-live="polite" aria-atomic="true">
+        <strong id="custom-date">請選擇日期</strong>
+        <span id="custom-estimate" class="estimate"></span>
+      </output>
+    </section>
+
+    <footer id="rules" class="muted">
+      <p>從起算日的隔天開始計算，跳過週六、週日、國定假日與補假。</p>
+      <p>內建 2026、2027 年<a href="https://www.dgpa.gov.tw/informationlist?uid=30" target="_blank" rel="noopener">台灣政府辦公日曆</a>。</p>
+    </footer>
+    <a class="action" id="open-processing" href="#processing-dates" target="_blank" rel="noopener">
+      開啟辦件預計完成日
+    </a>
+  </main>
+  <main id="processing-dates" hidden>
+    <h1>辦件預計完成日</h1>
+    <p class="muted">今天是 <time id="processing-today"></time></p>
+    <table>
+      <caption>護照</caption>
+      <thead><tr><th scope="col">辦理項目</th><th scope="col">一般件</th><th scope="col">急件</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">過期重辦（含遺失且確定過期）</th><td data-days="15"></td><td data-days="6"></td></tr>
+        <tr><th scope="row">首次辦護照</th><td data-days="15"></td><td data-days="6"></td></tr>
+        <tr><th scope="row">未滿 14 歲辦護照</th><td data-days="15"></td><td data-days="6"></td></tr>
+        <tr><th scope="row">護照遺失重辦</th><td data-days="16"></td><td data-days="7"></td></tr>
+      </tbody>
+    </table>
+    <table>
+      <caption>台胞證</caption>
+      <thead><tr><th scope="col">辦理項目</th><th scope="col">一般件</th><th scope="col">急件</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">首次辦理</th><td data-days="8"></td><td data-days="5"></td></tr>
+        <tr><th scope="row">過期補辦</th><td data-days="8"></td><td data-days="5"></td></tr>
+        <tr><th scope="row">遺失補辦</th><td data-days="8"></td><td data-days="5"></td></tr>
+      </tbody>
+    </table>
+    <table>
+      <caption>越南簽證</caption>
+      <thead><tr><th scope="col">效期</th><th scope="col">一般件</th><th scope="col">急件</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">30 天單次</th><td data-days="9"></td><td data-days="5"></td></tr>
+        <tr><th scope="row">90 天多次</th><td data-days="9"></td><td data-days="5"></td></tr>
+        <tr><th scope="row">五年多次依親</th><td data-days="16"></td><td>無急件</td></tr>
+      </tbody>
+    </table>
+    <footer class="muted">
+      <p>從明天起算，扣除週末及 2026、2027 年台灣國定假日與補假。</p>
+      <p>護照遺失重辦已加計 1 個工作天。颱風停班與郵務延誤未計入。</p>
+      <p id="processing-estimate" class="estimate" hidden>標示「只扣週末」的日期超出內建辦公日曆。</p>
+    </footer>
+    <a class="action" href="#calculator">回工作天計算器</a>
+  </main>
+  <script>
+    // 只列平日放假日期。這兩年的政府辦公日曆沒有週末補班日。
+    const weekdayHolidays = {
+      2026: new Set([
+        "01-01", "02-16", "02-17", "02-18", "02-19", "02-20", "02-27",
+        "04-03", "04-06", "05-01", "06-19", "09-25", "09-28",
+        "10-09", "10-26", "12-25"
+      ]),
+      2027: new Set([
+        "01-01", "02-04", "02-05", "02-08", "02-09", "02-10", "03-01",
+        "04-05", "04-06", "04-30", "06-09", "09-15", "09-28",
+        "10-11", "10-25", "12-24", "12-31"
+      ])
+    };
+
+    const taipeiCalendar = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Taipei", year: "numeric", month: "numeric", day: "numeric"
+    });
+    const dateLabel = new Intl.DateTimeFormat("zh-TW", {
+      timeZone: "UTC", year: "numeric", month: "long", day: "numeric", weekday: "long"
+    });
+
+    function taipeiToday(now = new Date()) {
+      const parts = Object.fromEntries(taipeiCalendar.formatToParts(now)
+        .map(({ type, value }) => [type, value]));
+      // 以 UTC 表示台灣的年月日，讓逐日計算不受裝置時區影響。
+      return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+    }
+
+    function addWorkdays(start, count) {
+      const date = new Date(start);
+      const missingYears = new Set();
+
+      while (count > 0) {
+        date.setUTCDate(date.getUTCDate() + 1);
+        const weekday = date.getUTCDay();
+        if (weekday === 0 || weekday === 6) continue;
+
+        const year = date.getUTCFullYear();
+        const holidays = weekdayHolidays[year];
+        if (!holidays) missingYears.add(year);
+
+        if (!holidays?.has(date.toISOString().slice(5, 10))) count--;
+      }
+
+      return { date, missingYears: [...missingYears] };
+    }
+
+    const today = document.querySelector("#today");
+    const days = document.querySelector("#days");
+    const result = document.querySelector("#date");
+    const estimate = document.querySelector("#estimate");
+    const customStart = document.querySelector("#custom-start");
+    const customDays = document.querySelector("#custom-days");
+    const customResult = document.querySelector("#custom-date");
+    const customEstimate = document.querySelector("#custom-estimate");
+    const openProcessing = document.querySelector("#open-processing");
+    const processingView = document.querySelector("#processing-dates");
+    const calculatorView = document.querySelector("#calculator");
+    const processingToday = document.querySelector("#processing-today");
+    const processingEstimate = document.querySelector("#processing-estimate");
+    const processingCells = processingView.querySelectorAll("[data-days]");
+
+    function renderResult(start, input, dateOutput, estimateOutput) {
+      const count = input.valueAsNumber;
+      let label;
+      let estimateLabel = "";
+
+      if (!start) {
+        label = "請選擇日期";
+      } else if (input.validity.badInput || (input.value && !input.validity.valid)) {
+        label = "請輸入 0 至 10,000 的整數";
+      } else if (!input.value) {
+        label = "請輸入天數";
+      } else {
+        const { date, missingYears } = addWorkdays(start, count);
+        label = dateLabel.format(date);
+        if (missingYears.length) {
+          const first = missingYears[0];
+          const last = missingYears[missingYears.length - 1];
+          const range = first === last ? first : first + " 至 " + last;
+          estimateLabel = "預估日期。結果中的 " + range + " 年僅扣除週六、週日。";
+        }
+      }
+
+      if (dateOutput.textContent !== label) dateOutput.textContent = label;
+      if (estimateOutput.textContent !== estimateLabel) estimateOutput.textContent = estimateLabel;
+    }
+
+    function updateToday() {
+      const start = taipeiToday();
+      today.textContent = dateLabel.format(start);
+      today.dateTime = start.toISOString().slice(0, 10);
+      renderResult(start, days, result, estimate);
+    }
+
+    function updateCustom() {
+      renderResult(customStart.valueAsDate, customDays, customResult, customEstimate);
+    }
+
+    function updateProcessing(start) {
+      const todayKey = start.toISOString().slice(0, 10);
+      if (processingToday.dateTime === todayKey) return;
+
+      processingToday.dateTime = todayKey;
+      processingToday.textContent = dateLabel.format(start);
+      let hasEstimate = false;
+      for (const cell of processingCells) {
+        const count = Number(cell.dataset.days);
+        const { date, missingYears } = addWorkdays(start, count);
+        const calendarDate = document.createElement("time");
+        calendarDate.dateTime = date.toISOString().slice(0, 10);
+        calendarDate.textContent = dateLabel.format(date);
+        const detail = document.createElement("small");
+        const outsideCalendar = missingYears.length > 0;
+        detail.textContent = count + " 個工作天" + (outsideCalendar ? "，只扣週末" : "");
+        hasEstimate ||= outsideCalendar;
+        cell.replaceChildren(calendarDate, detail);
+      }
+      processingEstimate.hidden = !hasEstimate;
+    }
+
+    function refresh() {
+      const showProcessing = location.hash === "#processing-dates";
+      processingView.hidden = !showProcessing;
+      calculatorView.hidden = showProcessing;
+      document.title = (showProcessing ? "辦件預計完成日" : "工作天計算器") + " — 宅宅仔十三";
+      if (showProcessing) {
+        updateProcessing(taipeiToday());
+      } else {
+        updateToday();
+      }
+    }
+
+    openProcessing.addEventListener("click", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const popup = window.open(openProcessing.href, "_blank", "popup,width=740,height=860");
+      if (popup) {
+        popup.opener = null;
+        event.preventDefault();
+      }
+    });
+    days.addEventListener("input", updateToday);
+    customStart.addEventListener("input", updateCustom);
+    customDays.addEventListener("input", updateCustom);
+    window.addEventListener("hashchange", refresh);
+    window.addEventListener("focus", refresh);
+    setInterval(refresh, 30000);
+    refresh();
+    updateCustom();
+  </script>
+</body>
+</html>
