@@ -231,6 +231,10 @@
         @media (max-width: 480px) { .cal-day { width: 34px; height: 34px; } }
         .left-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 420px); }
         .left-col .stopwatch { width: 100%; }
+        /* 時鐘縮小，跟碼錶排在同一欄 */
+        .left-col .live-clock { margin-top: 0; width: 100%; box-sizing: border-box; padding: 0.8rem 1rem; }
+        .left-col #clockTime { font-size: clamp(2.4rem, 8vw, 3.4rem); }
+        .left-col .live-clock-date { font-size: 0.85rem; }
         .countdown {
             padding: 1rem 1.4rem 1.2rem; border-radius: 14px; box-sizing: border-box;
             background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 222, 179, 0.25); text-align: center; color: #fff;
@@ -334,12 +338,12 @@
             <div class="slogan-space" id="sloganSpace">
                 <h2 class="sr-only">時間不夠了，我們上吧</h2>
             </div>
+            <div class="widget-row">
+            <div class="left-col">
             <div class="live-clock" aria-label="目前時間">
                 <span id="clockTime">--:--:--</span>
                 <span id="clockDate" class="live-clock-date"></span>
             </div>
-            <div class="widget-row">
-            <div class="left-col">
             <div class="stopwatch" aria-label="碼錶">
                 <div class="sw-title">碼錶</div>
                 <div id="swTime" class="sw-time">00:00.00</div>
