@@ -227,6 +227,46 @@
         .cal-tip .tip-off { color: #f1c40f; font-weight: 700; }
         .cal-tip .tip-work { color: #fff; font-weight: 700; }
         @media (max-width: 480px) { .cal-day { width: 34px; height: 34px; } }
+        .pomodoro {
+            margin-top: 1.2rem; width: min(92vw, 490px); box-sizing: border-box;
+            padding: 1rem 1.4rem 1rem; border-radius: 14px;
+            background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 222, 179, 0.25);
+            text-align: center; position: relative; z-index: 1; color: #fff;
+        }
+        .pomo-modes { display: flex; justify-content: center; gap: 0.4rem; }
+        .pomo-mode {
+            border: none; background: transparent; color: rgba(255,255,255,0.55); font: inherit; font-size: 0.85rem;
+            letter-spacing: 0.1em; padding: 0.3rem 0.8rem; border-radius: 999px; cursor: pointer; transition: all 0.2s;
+        }
+        .pomo-mode:hover { color: #fff; }
+        .pomo-mode.active { background: rgba(245,222,179,0.15); color: #F5DEB3; font-weight: 700; }
+        .pomo-time {
+            font-family: "Consolas", "SFMono-Regular", "Menlo", monospace; font-variant-numeric: tabular-nums;
+            font-size: clamp(2.2rem, 8vw, 3rem); font-weight: 700; margin: 0.3rem 0 0.4rem; color: #fff;
+        }
+        .pomodoro.is-break .pomo-time { color: #9fe3b8; }
+        .pomo-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.1); overflow: hidden; margin-bottom: 0.8rem; }
+        .pomo-bar-fill { height: 100%; width: 0; background: #F5DEB3; transition: width 0.3s linear; }
+        .pomodoro.is-break .pomo-bar-fill { background: #9fe3b8; }
+        .pomo-buttons { display: flex; gap: 0.6rem; }
+        .pomo-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 0.9rem; margin-top: 0.8rem; font-size: 0.78rem; color: rgba(255,255,255,0.6); }
+        .pomo-foot b { color: #F5DEB3; }
+        .pomo-foot input {
+            width: 3.2em; padding: 0.15rem 0.3rem; border-radius: 6px; border: 1px solid rgba(245,222,179,0.25);
+            background: rgba(0,0,0,0.3); color: #fff; font: inherit; text-align: center; color-scheme: dark;
+        }
+        .cal-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 420px); }
+        .cal-col .mini-cal { width: 100%; }
+        .holiday-countdown {
+            padding: 0.9rem 1.2rem; border-radius: 14px; box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 222, 179, 0.25);
+            text-align: center; color: #fff;
+        }
+        .hc-label { font-size: 0.8rem; letter-spacing: 0.2em; color: rgba(255,255,255,0.6); }
+        .hc-name { font-size: 1.15rem; font-weight: 700; color: #f1c40f; margin-top: 0.2rem; }
+        .hc-days { font-size: 0.95rem; margin-top: 0.3rem; }
+        .hc-days b { font-family: "Consolas", "SFMono-Regular", "Menlo", monospace; font-size: 2rem; color: #fff; margin: 0 0.25rem; }
+        .hc-range { font-size: 0.8rem; color: rgba(255,255,255,0.55); margin-top: 0.2rem; }
     </style>
 </head>
 <body class="fade-in">
@@ -302,6 +342,26 @@
                 <span id="clockTime">--:--:--</span>
                 <span id="clockDate" class="live-clock-date"></span>
             </div>
+            <div class="pomodoro" aria-label="番茄鐘">
+                <div class="pomo-modes" role="tablist">
+                    <button type="button" class="pomo-mode active" data-mode="focus">專注</button>
+                    <button type="button" class="pomo-mode" data-mode="short">短休息</button>
+                    <button type="button" class="pomo-mode" data-mode="long">長休息</button>
+                </div>
+                <div id="pomoTime" class="pomo-time">25:00</div>
+                <div class="pomo-bar"><div id="pomoBar" class="pomo-bar-fill"></div></div>
+                <div class="pomo-buttons">
+                    <button type="button" id="pomoStart" class="sw-btn sw-primary">開始</button>
+                    <button type="button" id="pomoReset" class="sw-btn">重設</button>
+                    <button type="button" id="pomoSkip" class="sw-btn">跳過</button>
+                </div>
+                <div class="pomo-foot">
+                    <span>已完成 <b id="pomoCount">0</b> 個番茄</span>
+                    <label>專注 <input type="number" id="pomoFocusMin" min="1" max="180" value="25"> 分</label>
+                    <label>短 <input type="number" id="pomoShortMin" min="1" max="60" value="5"></label>
+                    <label>長 <input type="number" id="pomoLongMin" min="1" max="90" value="15"></label>
+                </div>
+            </div>
             <div class="widget-row">
             <div class="stopwatch" aria-label="碼錶">
                 <div class="sw-title">碼錶</div>
@@ -313,6 +373,7 @@
                 </div>
                 <ol id="swLaps" class="sw-laps"></ol>
             </div>
+            <div class="cal-col">
             <div class="mini-cal" aria-label="行事曆">
                 <div class="cal-head">
                     <button type="button" class="cal-nav" id="calPrev" aria-label="上個月">‹</button>
@@ -330,6 +391,13 @@
                 </div>
                 <p class="cal-note" id="calNote"></p>
                 <div class="cal-tip" id="calTip" role="status" hidden></div>
+            </div>
+            <div class="holiday-countdown" aria-label="連假倒數">
+                <div class="hc-label" id="hcLabel">下一個連假</div>
+                <div id="hcName" class="hc-name">計算中…</div>
+                <div id="hcDays" class="hc-days"></div>
+                <div id="hcRange" class="hc-range"></div>
+            </div>
             </div>
             </div>
         </section>
@@ -572,6 +640,7 @@
             "2027-12-31": "開國紀念日補假（117年元旦）"
         };
         const DATA_YEARS = [2026, 2027];
+        window.TW_HOLIDAYS = HOLIDAYS; window.TW_HOLIDAY_YEARS = DATA_YEARS;
         const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
         const daysEl = document.getElementById("calDays");
         const yearSel = document.getElementById("calYear");
@@ -649,6 +718,116 @@
         yearSel.addEventListener("change", () => { vy = +yearSel.value; render(); });
         monSel.addEventListener("change", () => { vm = +monSel.value; render(); });
         render();
+    })();
+
+    // 連假倒數：從行事曆的國定假日資料找出下一個 3 天以上連假
+    (function () {
+        const H = window.TW_HOLIDAYS || {}, YEARS = window.TW_HOLIDAY_YEARS || [];
+        const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+        const nameEl = document.getElementById("hcName"), daysEl = document.getElementById("hcDays"), rangeEl = document.getElementById("hcRange");
+        const p2 = n => String(n).padStart(2, "0");
+        const key = d => d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate());
+        const tpe = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
+        const isOff = d => !!H[key(d)] || d.getUTCDay() === 0 || d.getUTCDay() === 6;
+        const fmt = d => (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "（" + WEEK[d.getUTCDay()] + "）";
+        function blockName(names) {
+            const all = names.join(" ");
+            if (/春節|除夕|小年夜|初一|初二/.test(all)) return "春節連假";
+            if (/兒童節|清明/.test(all)) return "兒童節及清明節連假";
+            if (/中秋/.test(all) && /教師節/.test(all)) return "中秋節及教師節連假";
+            const main = names.find(n => !/補假/.test(n)) || names[0];
+            return main.replace(/（.*?）/g, "").replace(/補假/, "") + "連假";
+        }
+        function update() {
+            const [y, m, dd] = tpe.format(new Date()).split("-").map(Number);
+            const today = new Date(Date.UTC(y, m - 1, dd));
+            const end = new Date(Date.UTC(YEARS[YEARS.length - 1] + 1, 0, 7));
+            // 從今天往前退到目前這段假期的開頭
+            let cur = new Date(today);
+            while (isOff(cur)) { const prev = new Date(cur); prev.setUTCDate(prev.getUTCDate() - 1); if (!isOff(prev)) break; cur = prev; }
+            while (cur < end) {
+                if (!isOff(cur)) { cur.setUTCDate(cur.getUTCDate() + 1); continue; }
+                const start = new Date(cur), names = [];
+                while (isOff(cur)) { if (H[key(cur)]) names.push(H[key(cur)]); cur.setUTCDate(cur.getUTCDate() + 1); }
+                const last = new Date(cur); last.setUTCDate(last.getUTCDate() - 1);
+                const len = Math.round((last - start) / 86400000) + 1;
+                if (len >= 3 && names.length && last >= today) {
+                    nameEl.textContent = blockName(names);
+                    rangeEl.textContent = start.getUTCFullYear() + "/" + fmt(start) + " ～ " + fmt(last) + "，共 " + len + " 天";
+                    document.getElementById("hcLabel").textContent = start <= today ? "目前連假" : "下一個連假";
+                    if (start <= today) {
+                        const left = Math.round((last - today) / 86400000) + 1;
+                        daysEl.innerHTML = "連假中，還剩<b>" + left + "</b>天";
+                    } else {
+                        const wait = Math.round((start - today) / 86400000);
+                        daysEl.innerHTML = "還有<b>" + wait + "</b>天";
+                    }
+                    return;
+                }
+            }
+            nameEl.textContent = "尚未公告";
+            daysEl.textContent = "";
+            rangeEl.textContent = (YEARS[YEARS.length - 1] + 1) + " 年的辦公日曆表公告後就會更新";
+        }
+        update();
+        setInterval(update, 60000);
+    })();
+
+    // 番茄鐘：專注／短休息／長休息，時間到會響鈴並自動切換
+    (function () {
+        const box = document.querySelector(".pomodoro");
+        const timeEl = document.getElementById("pomoTime"), bar = document.getElementById("pomoBar");
+        const startBtn = document.getElementById("pomoStart"), countEl = document.getElementById("pomoCount");
+        const inputs = { focus: document.getElementById("pomoFocusMin"), short: document.getElementById("pomoShortMin"), long: document.getElementById("pomoLongMin") };
+        const modeBtns = [...document.querySelectorAll(".pomo-mode")];
+        let mode = "focus", total = 0, remain = 0, running = false, endAt = 0, timer = 0, done = 0;
+        const baseTitle = document.title;
+        const minutes = m => Math.min(+inputs[m].max, Math.max(1, Math.round(+inputs[m].value || 1)));
+        const fmt = ms => { const s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+        function draw() {
+            timeEl.textContent = fmt(remain);
+            bar.style.width = (total ? (1 - remain / total) * 100 : 0) + "%";
+            document.title = running ? fmt(remain) + "｜" + (mode === "focus" ? "專注中" : "休息中") : baseTitle;
+        }
+        function setMode(m) {
+            stop(); mode = m;
+            modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === m));
+            box.classList.toggle("is-break", m !== "focus");
+            total = remain = minutes(m) * 60000;
+            startBtn.textContent = "開始";
+            draw();
+        }
+        function beep() {
+            try {
+                const ac = new (window.AudioContext || window.webkitAudioContext)();
+                [0, 0.35, 0.7].forEach(t => {
+                    const o = ac.createOscillator(), g = ac.createGain();
+                    o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
+                    g.gain.setValueAtTime(0.0001, ac.currentTime + t);
+                    g.gain.exponentialRampToValueAtTime(0.3, ac.currentTime + t + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.3);
+                    o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.32);
+                });
+            } catch (e) {}
+        }
+        function tick() {
+            remain = Math.max(0, endAt - Date.now());
+            draw();
+            if (remain <= 0) finish();
+        }
+        function finish() {
+            stop(); beep();
+            if (mode === "focus") { done++; countEl.textContent = done; setMode(done % 4 === 0 ? "long" : "short"); }
+            else setMode("focus");
+        }
+        function start() { running = true; endAt = Date.now() + remain; timer = setInterval(tick, 250); startBtn.textContent = "暫停"; draw(); }
+        function stop() { running = false; clearInterval(timer); startBtn.textContent = remain < total ? "繼續" : "開始"; draw(); }
+        startBtn.addEventListener("click", () => running ? stop() : start());
+        document.getElementById("pomoReset").addEventListener("click", () => setMode(mode));
+        document.getElementById("pomoSkip").addEventListener("click", () => { remain = 0; finish(); });
+        modeBtns.forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+        Object.entries(inputs).forEach(([m, el]) => el.addEventListener("change", () => { if (m === mode && !running) setMode(m); }));
+        setMode("focus");
     })();
 
     // 首頁打字效果
