@@ -57,6 +57,7 @@
       const dec = ["JPY","KRW","VND","IDR"].includes(c) ? 0 : 2;
       return v.toLocaleString("zh-TW", { minimumFractionDigits: dec, maximumFractionDigits: dec });
     };
+    const perFmt = v => v >= 100 ? v.toLocaleString("zh-TW", { maximumFractionDigits: 2 }) : v.toLocaleString("zh-TW", { maximumSignificantDigits: 4 });
     function render() {
       if (!rates) return;
       const base = baseEl.value, amt = parseFloat(amountEl.value) || 0;
@@ -68,7 +69,7 @@
         if (c === base) tr.className = "is-base";
         const one = rates[c] / rates[base];
         const td1 = document.createElement("td");
-        td1.innerHTML = n + '<span class="code">' + c + '</span><span class="per">1 ' + base + ' ≈ ' + nf(one, c) + ' ' + c + '</span>';
+        td1.innerHTML = n + '<span class="code">' + c + '</span><span class="per">1 ' + base + ' ≈ ' + perFmt(one) + ' ' + c + '</span>';
         const td2 = document.createElement("td"); td2.className = "num"; td2.textContent = nf(inTWD * rates[c], c);
         tr.append(td1, td2);
         tr.addEventListener("click", () => { amountEl.value = +(inTWD * rates[c]).toFixed(["JPY","KRW","VND","IDR"].includes(c) ? 0 : 2); baseEl.value = c; render(); });
