@@ -766,3 +766,9 @@ width: 100%;    /* 讓標題占滿整行 */
     100% { transform: translate(0); }
 }
 
+
+/* 內容少的專區：側欄不再強制撐滿一整個螢幕高，頁尾跟著往上，盡量一頁看完 */
+@media (min-width: 769px) {
+    .container > .sidebar { margin-top: 30px !important; min-height: calc(100vh - 188px) !important; }
+    .container > .sidebar ~ .main-content { margin-top: 0 !important; }
+}
