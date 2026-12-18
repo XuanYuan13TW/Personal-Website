@@ -114,36 +114,57 @@
             letter-spacing: 0.12em;
             color: rgba(255, 255, 255, 0.6);
         }
-        .ghost-figure {
+        /* 都市街景與人海 */
+        .city-scene {
             position: absolute;
-            right: 12%;
-            bottom: 0;
-            height: 82%;
-            aspect-ratio: 200 / 520;
+            inset: 0;
             z-index: 0;
             pointer-events: none;
-            opacity: 0;
-            animation: ghostFlicker 11s ease-in-out infinite, ghostDrift 23s ease-in-out infinite;
+            overflow: hidden;
         }
-        .ghost-figure svg { width: 100%; height: 100%; display: block; }
+        .city-skyline {
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            width: 100%;
+            height: 70%;
+        }
+        .city-street {
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            height: 14%;
+            background: linear-gradient(to bottom, rgba(20, 34, 52, 0.0), rgba(6, 12, 20, 0.85));
+        }
+        .city-haze {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at 50% 45%, rgba(13, 27, 42, 0.75) 0%, rgba(13, 27, 42, 0.25) 60%, rgba(13, 27, 42, 0) 100%);
+        }
+        .crowd { position: absolute; inset: 0; }
+        .ghost {
+            position: absolute;
+            aspect-ratio: 200 / 520;
+            opacity: 0;
+            animation-name: ghostFlicker, ghostWalk;
+            animation-timing-function: ease-in-out, linear;
+            animation-iteration-count: infinite, infinite;
+            animation-direction: normal, alternate;
+        }
+        .ghost svg { width: 100%; height: 100%; display: block; }
         @keyframes ghostFlicker {
             0%, 100% { opacity: 0; }
-            18% { opacity: 0.05; }
-            32% { opacity: 0.16; }
-            36% { opacity: 0.07; }
-            40% { opacity: 0.17; }
-            58% { opacity: 0.12; }
-            75% { opacity: 0.02; }
+            20% { opacity: calc(var(--peak) * 0.4); }
+            35% { opacity: var(--peak); }
+            39% { opacity: calc(var(--peak) * 0.45); }
+            43% { opacity: var(--peak); }
+            62% { opacity: calc(var(--peak) * 0.75); }
+            80% { opacity: calc(var(--peak) * 0.1); }
         }
-        @keyframes ghostDrift {
-            0%, 100% { transform: translateX(0); }
-            50% { transform: translateX(-60px); }
-        }
-        @media (max-width: 768px) {
-            .ghost-figure { right: 2%; height: 60%; }
+        @keyframes ghostWalk {
+            from { transform: translateX(0); }
+            to { transform: translateX(var(--walk)); }
         }
         @media (prefers-reduced-motion: reduce) {
-            .ghost-figure { animation: none; opacity: 0.08; }
+            .ghost { animation: none; opacity: calc(var(--peak) * 0.6); }
         }
     </style>
 </head>
@@ -163,6 +184,7 @@
                 <li><a href="art.html">繪圖專區</a></li>
                 <li><a href="videos.html">影音專區</a></li>
                 <li><a href="toolkit.html">十三工具包</a></li>
+                <li><a href="game-guides.html">遊戲攻略專區</a></li>
                 <li><a href="recommend-sites.html">大推網站</a></li>
                 <li><a href="recommend-software.html">大推軟體</a></li>
                 <li><a href="top-shopping-picks.html">大推購物</a></li>
@@ -175,28 +197,45 @@
             <div class="animated-bg">
                 <canvas id="bgCanvas"></canvas>
             </div>
-            <div class="ghost-figure" aria-hidden="true">
-                <svg viewBox="0 0 200 520" xmlns="http://www.w3.org/2000/svg">
-                    <defs>
-                        <linearGradient id="ghostFade" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0" stop-color="#cfe3ff" stop-opacity="0.95"/>
-                            <stop offset="0.55" stop-color="#9fb8d8" stop-opacity="0.7"/>
-                            <stop offset="1" stop-color="#9fb8d8" stop-opacity="0"/>
-                        </linearGradient>
-                        <filter id="ghostBlur" x="-30%" y="-10%" width="160%" height="120%">
-                            <feGaussianBlur stdDeviation="3.5"/>
-                        </filter>
-                    </defs>
-                    <g fill="url(#ghostFade)" filter="url(#ghostBlur)">
-                        <ellipse cx="100" cy="62" rx="30" ry="36"/>
-                        <path d="M88 94 L112 94 L114 112 L86 112 Z"/>
-                        <path d="M58 118 Q100 104 142 118 Q160 126 164 150 L172 262 Q174 280 162 282 L150 280 L144 190 L140 300 L146 500 L112 500 L104 330 L96 330 L88 500 L54 500 L60 300 L56 190 L50 280 L38 282 Q26 280 28 262 L36 150 Q40 126 58 118 Z"/>
-                    </g>
-                </svg>
+            <div class="city-scene" aria-hidden="true">
+                <svg class="city-skyline" id="citySkyline" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"></svg>
+                <div class="city-street"></div>
+                <div class="crowd" id="crowd"></div>
+                <div class="city-haze"></div>
             </div>
+            <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+                <defs>
+                    <linearGradient id="ghostFade" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#cfe3ff" stop-opacity="0.95"/>
+                        <stop offset="0.55" stop-color="#9fb8d8" stop-opacity="0.7"/>
+                        <stop offset="1" stop-color="#9fb8d8" stop-opacity="0"/>
+                    </linearGradient>
+                    <filter id="ghostBlur" x="-30%" y="-10%" width="160%" height="120%">
+                        <feGaussianBlur stdDeviation="3.5"/>
+                    </filter>
+                    <symbol id="ghostShape" viewBox="0 0 200 520">
+                        <g fill="url(#ghostFade)" filter="url(#ghostBlur)">
+                            <ellipse cx="100" cy="62" rx="30" ry="36"/>
+                            <path d="M88 94 L112 94 L114 112 L86 112 Z"/>
+                            <path d="M58 118 Q100 104 142 118 Q160 126 164 150 L172 262 Q174 280 162 282 L150 280 L144 190 L140 300 L146 500 L112 500 L104 330 L96 330 L88 500 L54 500 L60 300 L56 190 L50 280 L38 282 Q26 280 28 262 L36 150 Q40 126 58 118 Z"/>
+                        </g>
+                    </symbol>
+                    <symbol id="ghostShape2" viewBox="0 0 200 520">
+                        <g fill="url(#ghostFade)" filter="url(#ghostBlur)">
+                            <ellipse cx="100" cy="66" rx="28" ry="34"/>
+                            <path d="M62 112 Q100 100 138 112 Q156 122 158 146 L164 250 Q165 268 154 270 L146 268 L140 186 L150 330 L132 330 L136 500 L108 500 L102 340 L98 340 L92 500 L64 500 L68 330 L50 330 L60 186 L54 268 L46 270 Q35 268 36 250 L42 146 Q44 122 62 112 Z"/>
+                        </g>
+                    </symbol>
+                    <symbol id="ghostShape3" viewBox="0 0 200 520">
+                        <g fill="url(#ghostFade)" filter="url(#ghostBlur)">
+                            <ellipse cx="96" cy="62" rx="29" ry="35"/>
+                            <path d="M60 116 Q98 104 136 116 Q152 126 154 150 L150 250 L176 300 Q180 312 170 314 L140 262 L138 300 L150 500 L116 500 L102 336 L96 336 L80 500 L48 500 L62 300 L58 190 L50 290 L38 292 Q28 290 30 274 L40 150 Q42 126 60 116 Z"/>
+                        </g>
+                    </symbol>
+                </defs>
+            </svg>
             <div class="hero-content">
                 <h2 id="typing-text"></h2>
-                <p id="typing-subtext"></p>
             </div>
             <div class="live-clock" aria-label="目前時間">
                 <span id="clockTime">--:--:--</span>
@@ -228,6 +267,7 @@
                     <a href="art.html">繪圖專區</a><span class="footer-map-sep">·</span>
                     <a href="videos.html">影音專區</a><span class="footer-map-sep">·</span>
                     <a href="toolkit.html">十三工具包</a><span class="footer-map-sep">·</span>
+                    <a href="game-guides.html">遊戲攻略專區</a><span class="footer-map-sep">·</span>
                     <a href="recommend-sites.html">大推網站</a><span class="footer-map-sep">·</span>
                     <a href="recommend-software.html">大推軟體</a><span class="footer-map-sep">·</span>
                     <a href="top-shopping-picks.html">大推購物</a><span class="footer-map-sep">·</span>
@@ -271,6 +311,72 @@
         }
         window.addEventListener("resize", paintBg);
         paintBg();
+
+    // 都市街景：用固定亂數種子畫兩層大樓與窗戶燈光
+    (function () {
+        const svg = document.getElementById("citySkyline");
+        const NS = "http://www.w3.org/2000/svg";
+        let seed = 13;
+        const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        function layer(color, minH, maxH, minW, maxW, winAlpha) {
+            const g = document.createElementNS(NS, "g");
+            let x = -20;
+            while (x < 1620) {
+                const w = minW + rand() * (maxW - minW);
+                const h = minH + rand() * (maxH - minH);
+                const b = document.createElementNS(NS, "rect");
+                b.setAttribute("x", x); b.setAttribute("y", 500 - h);
+                b.setAttribute("width", w); b.setAttribute("height", h);
+                b.setAttribute("fill", color);
+                g.appendChild(b);
+                if (rand() < 0.35) {
+                    const ant = document.createElementNS(NS, "rect");
+                    ant.setAttribute("x", x + w / 2 - 1.5); ant.setAttribute("y", 500 - h - 24);
+                    ant.setAttribute("width", 3); ant.setAttribute("height", 24); ant.setAttribute("fill", color);
+                    g.appendChild(ant);
+                }
+                for (let wy = 500 - h + 12; wy < 490; wy += 16) {
+                    for (let wx = x + 7; wx < x + w - 8; wx += 12) {
+                        if (rand() < 0.22) {
+                            const win = document.createElementNS(NS, "rect");
+                            win.setAttribute("x", wx); win.setAttribute("y", wy);
+                            win.setAttribute("width", 5); win.setAttribute("height", 7);
+                            win.setAttribute("fill", rand() < 0.75 ? "rgba(245,222,179," + winAlpha + ")" : "rgba(160,200,255," + winAlpha + ")");
+                            g.appendChild(win);
+                        }
+                    }
+                }
+                x += w + rand() * 6;
+            }
+            svg.appendChild(g);
+        }
+        layer("#14263b", 160, 380, 50, 120, 0.18);
+        layer("#0b1726", 80, 240, 60, 150, 0.32);
+    })();
+
+    // 茫茫人海：隨機產生遠近不同的人影，忽隱忽現、緩慢走動
+    (function () {
+        const crowd = document.getElementById("crowd");
+        const shapes = ["ghostShape", "ghostShape2", "ghostShape3"];
+        const count = window.innerWidth < 768 ? 9 : 18;
+        for (let i = 0; i < count; i++) {
+            const depth = Math.random();               // 0 = 遠，1 = 近
+            const el = document.createElement("div");
+            el.className = "ghost";
+            const h = 22 + depth * 55;                 // 高度百分比
+            el.style.height = h + "%";
+            el.style.left = (Math.random() * 96 - 4) + "%";
+            el.style.bottom = (10 - depth * 10) + "%";
+            el.style.zIndex = Math.round(depth * 10);
+            el.style.setProperty("--peak", (0.06 + depth * 0.14).toFixed(3));
+            el.style.setProperty("--walk", ((Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 160)) + "px");
+            el.style.animationDuration = (8 + Math.random() * 10).toFixed(1) + "s, " + (18 + Math.random() * 30).toFixed(1) + "s";
+            el.style.animationDelay = (-Math.random() * 18).toFixed(1) + "s, " + (-Math.random() * 30).toFixed(1) + "s";
+            if (Math.random() < 0.5) el.style.scale = "-1 1";
+            el.innerHTML = '<svg><use href="#' + shapes[i % 3] + '"/></svg>';
+            crowd.appendChild(el);
+        }
+    })();
 
     // 首頁時鐘（台灣時間，每秒更新）
     (function () {
@@ -335,28 +441,15 @@
 
     // 首頁打字效果
     document.addEventListener("DOMContentLoaded", function () {
-    const text1 = "哈囉，我是十三"; // 第一行文字
-    const text2 = "一個充滿想像力的人"; // 第二行文字
+    const text1 = "時間不夠了，我們上吧"; // 第一行文字
     const typingText = document.getElementById("typing-text");
-    const typingSubtext = document.getElementById("typing-subtext");
     let index1 = 0;
-    let index2 = 0;
 
     function typeFirstText() {
         if (index1 < text1.length) {
             typingText.innerHTML += text1.charAt(index1);
             index1++;
             setTimeout(typeFirstText, 150); // 調整打字速度
-        } else {
-            setTimeout(typeSecondText, 500); // 第一行結束後，延遲 500ms 再開始第二行
-        }
-    }
-
-    function typeSecondText() {
-        if (index2 < text2.length) {
-            typingSubtext.innerHTML += text2.charAt(index2);
-            index2++;
-            setTimeout(typeSecondText, 150); // 調整打字速度
         }
     }
 
