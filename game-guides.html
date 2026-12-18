@@ -279,7 +279,12 @@
         }
 
         @media (max-width: 480px) {
-            .toolkit-grid > .tool-card { flex-basis: 100%; }
+            .toolkit-grid { gap: 0.7rem; padding: 0 0.6rem; }
+            .toolkit-grid > .tool-card { flex-basis: calc((100% - 0.7rem) / 2); padding: 1rem 0.5rem; }
+            .tool-card .tool-icon { font-size: 1.8rem; }
+            .tool-card .tool-card-title { font-size: 0.85rem; letter-spacing: 0.02em; word-break: break-word; }
+            .tool-card .tool-card-tag { font-size: 0.65rem; padding: 0.15rem 0.5rem; }
+            .tool-card .tool-card-safe { font-size: 0.62rem; padding: 0.15rem 0.45rem; }
         }
         .toolkit-grid { margin-bottom: 1.4rem !important; }
         .game-jump { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; margin: 0 0 2rem; position: relative; z-index: 1; }
