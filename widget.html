@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宅宅仔十三 桌面精靈</title>
+<link rel="icon" href="images/13.png" type="image/png">
+<style>
+  :root { --bg: #0D1B2A; --card: #0a1628; --card2: #060e1a; --accent: #F5DEB3; --gold: #f1c40f; --muted: rgba(255,255,255,.55); --border: rgba(245,222,179,.18); color-scheme: dark; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: var(--bg); color: #fff; font: 14px/1.5 Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif; user-select: none; display: flex; flex-direction: column; }
+  .mono { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-variant-numeric: tabular-nums; }
+
+  /* 標題列：按住這裡拖曳視窗 */
+  .bar { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 6px 0 10px; background: #030b13; border-bottom: 1px solid var(--border); cursor: move; flex: 0 0 auto; }
+  .bar img { width: 18px; height: 18px; }
+  .bar .ttl { flex: 1; color: var(--accent); font-size: 12px; letter-spacing: .1em; font-weight: 700; white-space: nowrap; }
+  .bar button { width: 26px; height: 24px; border: none; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; }
+  .bar button:hover { background: rgba(245,222,179,.14); color: #fff; }
+  .bar button.on { color: var(--gold); }
+  .bar #wClose:hover { background: #c0392b; color: #fff; }
+  body:not(.in-app) .bar .app-only { display: none; }
+
+  .clock { text-align: center; padding: 10px 10px 8px; flex: 0 0 auto; }
+  .clock .t { font-size: 40px; font-weight: 700; letter-spacing: .04em; line-height: 1.1; }
+  .clock .d { color: var(--muted); font-size: 12px; letter-spacing: .08em; }
+  .hol { margin: 0 10px 8px; padding: 6px 10px; border-radius: 10px; background: rgba(241,196,15,.08); border: 1px solid rgba(241,196,15,.25); font-size: 12px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .hol b { color: var(--gold); }
+  .hol .n { font-size: 18px; font-weight: 700; color: #fff; }
+
+  .tabs { display: flex; margin: 0 10px; border-radius: 10px; background: var(--card2); padding: 3px; border: 1px solid var(--border); flex: 0 0 auto; }
+  .tabs button { flex: 1; border: none; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; padding: 5px 0; border-radius: 7px; cursor: pointer; }
+  .tabs button.active { background: var(--accent); color: #0D1B2A; }
+  .panel { flex: 1; overflow-y: auto; padding: 10px; }
+  body.collapsed .tabs, body.collapsed .panel, body.collapsed .hol { display: none; }
+
+  .big { text-align: center; font-size: 32px; font-weight: 700; margin: 4px 0 10px; }
+  .btns { display: flex; gap: 6px; }
+  .btns button { flex: 1; padding: 7px 0; border-radius: 8px; border: 1px solid rgba(245,222,179,.35); background: transparent; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+  .btns button:hover:not(:disabled) { background: rgba(245,222,179,.12); }
+  .btns button:disabled { opacity: .35; cursor: default; }
+  .btns .pri { background: var(--accent); color: #0D1B2A; border-color: var(--accent); }
+  .btns .pri:hover:not(:disabled) { background: #fff0cf; }
+  .laps { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; }
+  .laps li { display: flex; justify-content: space-between; padding: 4px 2px; border-top: 1px solid var(--border); }
+  .laps li span:first-child { color: var(--muted); }
+
+  .cd-in { display: flex; justify-content: center; gap: 6px; margin: 6px 0 10px; }
+  .cd-in label { display: flex; align-items: baseline; gap: 3px; color: var(--muted); font-size: 12px; }
+  .cd-in input { width: 52px; padding: 4px 2px; border-radius: 8px; border: 1px solid rgba(245,222,179,.3); background: rgba(0,0,0,.35); color: #fff; text-align: center; font: 700 22px Consolas, Menlo, monospace; }
+  .done .big { color: var(--gold); animation: blink .6s steps(2) 6; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  .cal-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .cal-h b { color: var(--accent); font-size: 14px; }
+  .cal-h button { width: 26px; height: 26px; border-radius: 50%; border: none; background: transparent; color: var(--accent); font-size: 18px; cursor: pointer; }
+  .cal-h button:hover { background: rgba(245,222,179,.12); }
+  .wk, .days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+  .wk span { font-size: 11px; color: var(--muted); }
+  .wk span.we { color: rgba(241,196,15,.7); }
+  .days button { margin: 1px auto; width: 30px; height: 30px; border-radius: 50%; border: none; background: transparent; color: #fff; font: inherit; font-size: 13px; cursor: pointer; position: relative; }
+  .days button.off { color: var(--gold); font-weight: 700; }
+  .days button.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .days button.named::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--gold); }
+  .days button:hover, .days button.pick { background: rgba(245,222,179,.14); }
+  .days span { height: 32px; }
+  .info { margin-top: 6px; min-height: 20px; text-align: center; font-size: 12px; }
+  .info .off { color: var(--gold); font-weight: 700; }
+  .set { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .set input { margin: 0; }
+  body:not(.in-app) .set { display: none; }
+</style>
+</head>
+<body>
+  <div class="bar" id="bar">
+    <img src="images/13.png" alt="">
+    <span class="ttl">宅宅仔十三</span>
+    <button type="button" class="app-only on" id="wPin" title="一直顯示在最上層">📌</button>
+    <button type="button" id="wFold" title="收合／展開">—</button>
+    <button type="button" class="app-only" id="wClose" title="關閉桌面精靈">✕</button>
+  </div>
+
+  <div class="clock">
+    <div class="t mono" id="t">--:--:--</div>
+    <div class="d" id="d"></div>
+  </div>
+  <div class="hol" id="hol"><span><span id="holLab">下一個連假</span>　<b id="holName"></b></span><span id="holDays"></span></div>
+
+  <div class="tabs">
+    <button type="button" data-p="sw" class="active">碼錶</button>
+    <button type="button" data-p="cd">倒數</button>
+    <button type="button" data-p="cal">行事曆</button>
+  </div>
+
+  <div class="panel" id="p-sw">
+    <div class="big mono" id="swT">00:00.00</div>
+    <div class="btns">
+      <button type="button" class="pri" id="swGo">開始</button>
+      <button type="button" id="swLap" disabled>紀錄</button>
+      <button type="button" id="swStop" disabled>停止</button>
+    </div>
+    <ol class="laps mono" id="swLaps"></ol>
+  </div>
+
+  <div class="panel" id="p-cd" hidden>
+    <div class="cd-in" id="cdIn">
+      <label><input type="number" id="cdH" min="0" max="99" value="0">時</label>
+      <label><input type="number" id="cdM" min="0" max="59" value="5">分</label>
+      <label><input type="number" id="cdS" min="0" max="59" value="0">秒</label>
+    </div>
+    <div class="big mono" id="cdT" hidden>00:05:00</div>
+    <div class="btns">
+      <button type="button" class="pri" id="cdGo">開始</button>
+      <button type="button" id="cdReset" disabled>重設</button>
+    </div>
+  </div>
+
+  <div class="panel" id="p-cal" hidden>
+    <div class="cal-h"><button type="button" id="calPrev" aria-label="上個月">‹</button><b id="calTitle"></b><button type="button" id="calNext" aria-label="下個月">›</button></div>
+    <div class="wk"><span class="we">日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span></div>
+    <div class="days" id="calDays"></div>
+    <div class="info" id="calInfo">點日期看是什麼日子</div>
+    <label class="set"><input type="checkbox" id="autoStart"> 開機時自動開啟桌面精靈</label>
+  </div>
+
+<script src="js/tw-holidays.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const p2 = n => String(n).padStart(2, "0");
+  // 在電腦版程式裡執行時，程式會提供 window.widgetClose 等函式
+  const inApp = typeof window.widgetClose === "function";
+  if (inApp) document.body.classList.add("in-app");
+
+  // 標題列：拖曳、置頂、收合、關閉
+  $("bar").addEventListener("mousedown", e => { if (e.button === 0 && !e.target.closest("button") && inApp) window.widgetDrag(); });
+  $("wClose").onclick = () => inApp && window.widgetClose();
+  $("wPin").onclick = () => { const on = !$("wPin").classList.contains("on"); $("wPin").classList.toggle("on", on); if (inApp) window.widgetTopmost(on); };
+  $("wFold").onclick = () => {
+    const c = document.body.classList.toggle("collapsed");
+    $("wFold").textContent = c ? "▢" : "—";
+    if (inApp) window.widgetFold(c);
+  };
+
+  // 時鐘
+  const tf = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const df = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" });
+  (function tick() { const n = new Date(); $("t").textContent = tf.format(n); $("d").textContent = df.format(n); setTimeout(tick, 1000 - n.getMilliseconds()); })();
+
+  // 連假倒數
+  function hol() {
+    const h = window.twNextLongHoliday && window.twNextLongHoliday();
+    if (!h) { $("holName").textContent = "尚未公告"; $("holDays").textContent = ""; return; }
+    $("holLab").textContent = h.inProgress ? "目前連假" : "下一個連假";
+    $("holName").textContent = h.name;
+    $("holDays").innerHTML = h.inProgress ? "還剩 <span class='n mono'>" + h.days + "</span> 天" : "還有 <span class='n mono'>" + h.days + "</span> 天";
+  }
+  hol(); setInterval(hol, 60000);
+
+  // 分頁
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("active", x === b));
+    ["sw", "cd", "cal"].forEach(k => $("p-" + k).hidden = k !== b.dataset.p);
+  });
+
+  // 碼錶
+  (function () {
+    let run = false, st = 0, el = 0, last = 0, n = 0, raf = 0;
+    const fmt = ms => { const h = Math.floor(ms / 3600000); return (h ? h + ":" : "") + p2(Math.floor(ms / 60000) % 60) + ":" + p2(Math.floor(ms / 1000) % 60) + "." + p2(Math.floor(ms / 10) % 100); };
+    const now = () => run ? el + performance.now() - st : el;
+    const draw = () => { $("swT").textContent = fmt(now()); if (run) raf = requestAnimationFrame(draw); };
+    $("swGo").onclick = () => {
+      if (run) { el = now(); run = false; cancelAnimationFrame(raf); $("swGo").textContent = "繼續"; $("swLap").disabled = true; }
+      else { st = performance.now(); run = true; $("swGo").textContent = "暫停"; $("swLap").disabled = false; $("swStop").disabled = false; draw(); }
+    };
+    $("swLap").onclick = () => { const t = now(); n++; const li = document.createElement("li"); li.innerHTML = "<span>第 " + n + " 段</span><span>" + fmt(t - last) + "</span><span>" + fmt(t) + "</span>"; $("swLaps").prepend(li); last = t; };
+    $("swStop").onclick = () => { run = false; cancelAnimationFrame(raf); el = last = n = 0; $("swT").textContent = fmt(0); $("swLaps").innerHTML = ""; $("swGo").textContent = "開始"; $("swLap").disabled = $("swStop").disabled = true; };
+  })();
+
+  // 倒數計時
+  (function () {
+    let total = 0, remain = 0, end = 0, timer = 0, run = false;
+    const fmt = ms => { const t = Math.ceil(ms / 1000); return p2(Math.floor(t / 3600)) + ":" + p2(Math.floor(t / 60) % 60) + ":" + p2(t % 60); };
+    const cl = (id, m) => Math.min(m, Math.max(0, Math.floor(+$(id).value || 0)));
+    function beep() {
+      try { const ac = new AudioContext(); for (let k = 0; k < 4; k++) [0, .18].forEach(t => { const at = ac.currentTime + k * .8 + t, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 988; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.35, at + .02); g.gain.exponentialRampToValueAtTime(.0001, at + .15); o.start(at); o.stop(at + .16); }); } catch (e) {}
+    }
+    function tick() {
+      remain = Math.max(0, end - Date.now()); $("cdT").textContent = fmt(remain);
+      if (remain <= 0) {
+        clearInterval(timer); run = false; $("p-cd").classList.add("done"); beep();
+        $("cdGo").textContent = "開始"; $("cdGo").disabled = true;
+        // 時間到時，收合狀態會自動展開並切到倒數分頁
+        if (document.body.classList.contains("collapsed")) $("wFold").click();
+        document.querySelector('.tabs button[data-p="cd"]').click();
+        if (inApp && window.widgetAlert) window.widgetAlert();
+      }
+    }
+    $("cdGo").onclick = () => {
+      if (run) { clearInterval(timer); run = false; remain = Math.max(0, end - Date.now()); $("cdGo").textContent = "繼續"; return; }
+      if (!total) { total = remain = (cl("cdH", 99) * 3600 + cl("cdM", 59) * 60 + cl("cdS", 59)) * 1000; if (!total) return; $("cdIn").hidden = true; $("cdT").hidden = false; $("cdReset").disabled = false; }
+      $("p-cd").classList.remove("done"); run = true; end = Date.now() + remain; timer = setInterval(tick, 200); $("cdGo").textContent = "暫停"; tick();
+    };
+    $("cdReset").onclick = () => { clearInterval(timer); run = false; total = remain = 0; $("p-cd").classList.remove("done"); $("cdIn").hidden = false; $("cdT").hidden = true; $("cdGo").textContent = "開始"; $("cdGo").disabled = false; $("cdReset").disabled = true; };
+    $("cdIn").addEventListener("keydown", e => { if (e.key === "Enter") $("cdGo").click(); });
+  })();
+
+  // 行事曆
+  (function () {
+    const H = window.TW_HOLIDAYS || {}, W = ["日", "一", "二", "三", "四", "五", "六"];
+    const tk = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    let [y, m] = tk().split("-").map(Number);
+    function render() {
+      $("calTitle").textContent = y + " 年 " + m + " 月"; $("calInfo").textContent = "點日期看是什麼日子";
+      const box = $("calDays"); box.innerHTML = "";
+      const first = new Date(y, m - 1, 1).getDay(), total = new Date(y, m, 0).getDate(), today = tk();
+      for (let i = 0; i < first; i++) box.append(document.createElement("span"));
+      for (let d = 1; d <= total; d++) {
+        const k = y + "-" + p2(m) + "-" + p2(d), wd = new Date(y, m - 1, d).getDay(), nm = H[k], off = !!nm || wd === 0 || wd === 6;
+        const b = document.createElement("button"); b.type = "button"; b.textContent = d;
+        b.className = (off ? "off" : "") + (nm ? " named" : "") + (k === today ? " today" : "");
+        b.onclick = () => {
+          box.querySelectorAll(".pick").forEach(x => x.classList.remove("pick")); b.classList.add("pick");
+          const s = document.createElement("span"); s.className = off ? "off" : ""; s.textContent = nm || (off ? "週末假日" : "平日");
+          $("calInfo").textContent = m + "/" + d + "（" + W[wd] + "）　"; $("calInfo").append(s);
+        };
+        box.append(b);
+      }
+    }
+    $("calPrev").onclick = () => { if (--m < 1) { m = 12; y--; } render(); };
+    $("calNext").onclick = () => { if (++m > 12) { m = 1; y++; } render(); };
+    render();
+  })();
+
+  // 開機自動啟動（只有電腦版程式能設定）
+  if (inApp && window.widgetGetAutoStart) {
+    window.widgetGetAutoStart().then(v => $("autoStart").checked = !!v);
+    $("autoStart").onchange = () => window.widgetSetAutoStart($("autoStart").checked);
+  }
+</script>
+</body>
+</html>
