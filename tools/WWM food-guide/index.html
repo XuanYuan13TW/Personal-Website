@@ -189,7 +189,6 @@
     </div>
 </div>
 
-<button class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="返回頂部">↑</button>
 
 <!-- Lightbox -->
 <div class="lightbox" id="lightbox" onclick="closeLightbox()">
@@ -208,7 +207,7 @@ function closeLightbox() {
     document.getElementById('lightbox').classList.remove('active');
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
-window.addEventListener('scroll', () => { const b = document.getElementById('backToTop'); if (window.scrollY > 300) b.classList.add('show'); else b.classList.remove('show'); });
+
 
 let currentFilter = 'all';
 
@@ -244,5 +243,6 @@ function filterTable() {
     });
 }
 </script>
+<script src="../../js/back-to-top.js"></script>
 </body>
 </html>

@@ -881,12 +881,8 @@
         <p style="margin-top:8px;">&copy; 2026 宅宅仔十三</p>
     </div>
 
-    <button class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="返回頂部">↑</button>
 
-    <script>
-        window.addEventListener('scroll', () => { const b = document.getElementById('backToTop'); if (window.scrollY > 300) b.classList.add('show'); else b.classList.remove('show'); });
-    </script>
-    <script>
+        <script>
         let textArea = document.getElementById('textArea');
         let linkModal = document.getElementById('linkInput');
         let selectedText = '';
@@ -1437,5 +1433,6 @@
             updateSelectionState(); saveState(); textArea.focus();
         }
     </script>
+<script src="../../js/back-to-top.js"></script>
 </body>
 </html>
