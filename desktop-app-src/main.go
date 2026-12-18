@@ -18,9 +18,9 @@ import (
 )
 
 const (
-	siteURL    = "https://cyrus2222.github.io/Personal-Website/"
+	siteURL    = "https://xuanyuan13tw.github.io/Personal-Website/"
 	widgetURL  = siteURL + "widget.html"
-	siteOrigin = "https://cyrus2222.github.io"
+	siteOrigin = "https://xuanyuan13tw.github.io"
 	sitePath   = "/Personal-Website/"
 	appTitle   = "宅宅仔十三"
 	widgetTtl  = "宅宅仔十三 桌面精靈"

@@ -1,6 +1,6 @@
 # 宅宅仔十三 電腦版（原始碼）
 
-Windows 桌面程式，開啟後直接載入 https://cyrus2222.github.io/Personal-Website/ ，內容和網站同步。
+Windows 桌面程式，開啟後直接載入 https://xuanyuan13tw.github.io/Personal-Website/ ，內容和網站同步。
 
 - 需要 Windows 10／11 內建的 Microsoft Edge WebView2 執行階段
 - 外部連結會用預設瀏覽器開啟
