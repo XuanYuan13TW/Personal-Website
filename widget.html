@@ -68,15 +68,21 @@
   .days span { height: 32px; }
   .info { margin-top: 6px; min-height: 20px; text-align: center; font-size: 12px; }
   .info .off { color: var(--gold); font-weight: 700; }
-  .set { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-  .set input { margin: 0; }
-  body:not(.in-app) .set { display: none; }
+  .set-row { margin-bottom: 12px; }
+  .set-lab { font-size: 13px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .set-lab b { color: var(--accent); }
+  #opacity { width: 100%; accent-color: #F5DEB3; }
+  .set-check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 8px 0; cursor: pointer; }
+  .set-check input { margin: 0; width: 15px; height: 15px; accent-color: #F5DEB3; }
+  .set-note { margin: -2px 0 8px 23px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+  body.setting .tabs, body.setting .hol { display: none; }
 </style>
 </head>
 <body>
   <div class="bar" id="bar">
     <img src="images/13.png" alt="">
     <span class="ttl">宅宅仔十三</span>
+    <button type="button" class="app-only" id="wSet" title="設定">⚙</button>
     <button type="button" class="app-only on" id="wPin" title="一直顯示在最上層">📌</button>
     <button type="button" id="wFold" title="收合／展開">—</button>
     <button type="button" class="app-only" id="wClose" title="關閉桌面精靈">✕</button>
@@ -122,7 +128,18 @@
     <div class="wk"><span class="we">日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span></div>
     <div class="days" id="calDays"></div>
     <div class="info" id="calInfo">點日期看是什麼日子</div>
-    <label class="set"><input type="checkbox" id="autoStart"> 開機時自動開啟桌面精靈</label>
+  </div>
+
+  <div class="panel" id="p-set" hidden>
+    <div class="set-row">
+      <div class="set-lab">不透明度 <b id="opVal">100%</b></div>
+      <input type="range" id="opacity" min="30" max="100" step="5" value="100">
+    </div>
+    <label class="set-check"><input type="checkbox" id="locked"> 鎖定（滑鼠穿透，點不到）</label>
+    <p class="set-note">鎖定後，滑鼠會直接穿過桌面精靈，點到後面的視窗。要解鎖，請按螢幕右下角通知區的宅宅仔十三圖示，或在圖示上按兩下。</p>
+    <label class="set-check"><input type="checkbox" id="topmost" checked> 一直顯示在最上層</label>
+    <label class="set-check"><input type="checkbox" id="autoStart"> 開機時自動開啟桌面精靈</label>
+    <div class="btns" style="margin-top:12px"><button type="button" id="setDone" class="pri">完成</button></div>
   </div>
 
 <script src="js/tw-holidays.js"></script>
@@ -136,7 +153,7 @@
   // 標題列：拖曳、置頂、收合、關閉
   $("bar").addEventListener("mousedown", e => { if (e.button === 0 && !e.target.closest("button") && inApp) window.widgetDrag(); });
   $("wClose").onclick = () => inApp && window.widgetClose();
-  $("wPin").onclick = () => { const on = !$("wPin").classList.contains("on"); $("wPin").classList.toggle("on", on); if (inApp) window.widgetTopmost(on); };
+  $("wPin").onclick = () => { const on = !$("wPin").classList.contains("on"); $("wPin").classList.toggle("on", on); $("topmost").checked = on; if (inApp) window.widgetTopmost(on); };
   $("wFold").onclick = () => {
     const c = document.body.classList.toggle("collapsed");
     $("wFold").textContent = c ? "▢" : "—";
@@ -162,6 +179,7 @@
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
     document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("active", x === b));
     ["sw", "cd", "cal"].forEach(k => $("p-" + k).hidden = k !== b.dataset.p);
+    $("p-set").hidden = true; document.body.classList.remove("setting");
   });
 
   // 碼錶
@@ -233,9 +251,32 @@
     render();
   })();
 
-  // 開機自動啟動（只有電腦版程式能設定）
-  if (inApp && window.widgetGetAutoStart) {
-    window.widgetGetAutoStart().then(v => $("autoStart").checked = !!v);
+  // 設定（只有電腦版程式能設定）
+  let lastTab = "sw";
+  function openSettings(on) {
+    document.body.classList.toggle("setting", on);
+    if (on) {
+      if (document.body.classList.contains("collapsed")) $("wFold").click();
+      lastTab = document.querySelector(".tabs button.active").dataset.p;
+      ["sw", "cd", "cal"].forEach(k => $("p-" + k).hidden = true);
+      $("p-set").hidden = false;
+    } else {
+      $("p-set").hidden = true; $("p-" + lastTab).hidden = false;
+    }
+  }
+  $("wSet").onclick = () => openSettings($("p-set").hidden);
+  $("setDone").onclick = () => openSettings(false);
+  window.onWidgetSettings = st => {
+    $("opacity").value = st.opacity; $("opVal").textContent = st.opacity + "%";
+    $("locked").checked = st.locked; $("topmost").checked = st.topmost; $("autoStart").checked = st.autostart;
+    $("wPin").classList.toggle("on", st.topmost);
+  };
+  window.onWidgetHome = () => {};
+  if (inApp && window.widgetGetSettings) {
+    window.widgetGetSettings().then(st => st && window.onWidgetSettings(st));
+    $("opacity").oninput = () => { $("opVal").textContent = $("opacity").value + "%"; window.widgetSetOpacity(+$("opacity").value); };
+    $("locked").onchange = () => window.widgetSetLocked($("locked").checked);
+    $("topmost").onchange = () => { $("wPin").classList.toggle("on", $("topmost").checked); window.widgetTopmost($("topmost").checked); };
     $("autoStart").onchange = () => window.widgetSetAutoStart($("autoStart").checked);
   }
 </script>
