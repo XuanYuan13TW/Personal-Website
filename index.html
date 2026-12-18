@@ -261,6 +261,7 @@
         .hc-days { font-size: 0.95rem; margin-top: 0.3rem; }
         .hc-days b { font-family: "Consolas", "SFMono-Regular", "Menlo", monospace; font-size: 2rem; color: #fff; margin: 0 0.25rem; }
         .hc-range { font-size: 0.8rem; color: rgba(255,255,255,0.55); margin-top: 0.2rem; }
+        .hero .animated-bg { background: rgba(13, 27, 42, 0.95); } /* 首頁背景純色，不用 canvas 畫 */
         .reaper-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
         .slogan-canvas { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
         .slogan-space { height: clamp(90px, 14vh, 150px); width: 100%; position: relative; z-index: 1; }
@@ -293,9 +294,7 @@
         </nav>
 
         <section class="hero homepage-content">
-            <div class="animated-bg">
-                <canvas id="bgCanvas"></canvas>
-            </div>
+            <div class="animated-bg"></div>
             <div class="city-scene" aria-hidden="true">
                 <svg class="city-skyline" id="citySkyline" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"></svg>
                 <canvas id="reaperCanvas" class="reaper-canvas"></canvas>
@@ -422,40 +421,13 @@
             </div>
         </footer>
     </div>
-    <script type="module" src="/src/main.tsx"></script>
     <script src="js/tw-holidays.js"></script>
+    <script src="js/site.js"></script>
     <script>
-        const menuToggle = document.querySelector('.menu-toggle');
-        const navLinks = document.querySelector('.nav-links');
-        menuToggle.addEventListener('click', () => {
-            navLinks.classList.toggle('active');
-        });
-
         window.addEventListener("load", function () {
             document.body.classList.add("fade-in-active");
         });
 
-        // 幾何背景動畫 - 限制範圍只在 .hero 內
-        const canvas = document.getElementById("bgCanvas");
-        const ctx = canvas.getContext("2d");
-
-        function resizeCanvas() {
-            const heroSection = document.querySelector(".hero");
-            if (heroSection) {
-                canvas.width = window.innerWidth;
-                canvas.height = heroSection.offsetHeight;
-            }
-        }
-        window.addEventListener("resize", resizeCanvas);
-        resizeCanvas();
-
-        // 背景只留純色，不再有飄動圓圈
-        function paintBg() {
-            ctx.fillStyle = "rgba(13, 27, 42, 0.95)";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-        }
-        window.addEventListener("resize", paintBg);
-        paintBg();
 
     // 都市街景：用固定亂數種子畫兩層大樓與窗戶燈光
     (function () {

@@ -6,91 +6,7 @@
     <title>宅宅仔十三－小說失落的信仰 序章</title>
     <link rel="stylesheet" href="styles.css">
     <link rel="icon" href="images/13.png" type="image/png">
-    <style>
-        .container {
-            display: flex;
-        }
-        .sidebar {
-            width: 250px;
-            background: rgba(0, 0, 0, 0.5);
-            padding: 1rem;
-            min-height: 100vh;
-        }
-        .sidebar h2 {
-            color: #F5DEB3;
-            text-align: center;
-            border-bottom: 2px solid #F5DEB3;
-            padding-bottom: 10px;
-        }
-        .sidebar ul {
-            list-style: none;
-            padding: 0;
-        }
-        .sidebar li {
-            padding: 10px;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .sidebar a {
-            color: #F5DEB3;
-            text-decoration: none;
-            flex-grow: 1;
-        }
-        .main-content {
-            flex: 1;
-            padding: 2rem;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: flex-start; /* 讓內容靠上對齊 */
-        }
-        .main-title {
-            font-size: 2rem;
-            text-align: center;
-            margin-bottom: 1rem;
-        }
-        .synopsis {
-            max-width: 600px;
-            text-align: left;
-            line-height: 1.6;
-        }
-        .chapter-list {
-            display: none;
-            padding-left: 20px;
-        }
-        .chapter-list li {
-            padding: 5px 0;
-            height: 30px; /* 固定高度 */
-            display: flex;
-            align-items: center;
-        }
-        .chapter-list a {
-            font-size: 0.9rem;
-            text-align: center;
-            display: block;
-            width: 100%;
-            line-height: 1.2;
-        }
-        .novel-title {
-            display: flex;
-            align-items: center;
-            padding: 5px 0;
-            height: 30px; /* 固定高度 */
-        }
-        .toggle-button {
-            cursor: pointer;
-            color: #F5DEB3;
-            font-size: 1rem;
-            border: none;
-            background: none;
-            padding: 0 5px;
-            height: 30px; /* 固定高度 */
-            display: flex;
-            align-items: center;
-        }
-    </style>
+    <link rel="stylesheet" href="css/writing.css">
 </head>
 <body>
     <nav class="navbar">
@@ -215,34 +131,8 @@
         </div>
     </footer>
     
+    <script src="js/site.js"></script>
     <script>
-        const menuToggle = document.querySelector('.menu-toggle');
-        const navLinks = document.querySelector('.nav-links');
-        menuToggle.addEventListener('click', () => {
-            navLinks.classList.toggle('active');
-        });
-
-        document.querySelectorAll(".toggle-button").forEach(button => {
-            button.addEventListener("click", () => {
-                const chapterList = button.closest(".novel-item").querySelector(".chapter-list");
-                if (chapterList.style.display === "block") {
-                    chapterList.style.display = "none";
-                    button.textContent = "▶";
-                } else {
-                    chapterList.style.display = "block";
-                    button.textContent = "▼";
-                }
-            });
-        });
-        document.addEventListener("DOMContentLoaded", function() {
-        const sidebar = document.getElementById("sidebar");
-        const sidebarToggle = document.getElementById("sidebar-toggle");
-
-        sidebarToggle.addEventListener("click", () => {
-            sidebar.classList.toggle("show");
-        });
-        });
-
         document.addEventListener("DOMContentLoaded", function () {
             const synopsisElement = document.querySelector(".synopsis");
             const wordCountElement = document.getElementById("word-count");
