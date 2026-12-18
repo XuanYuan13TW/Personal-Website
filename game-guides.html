@@ -281,6 +281,37 @@
         @media (max-width: 480px) {
             .toolkit-grid > .tool-card { flex-basis: 100%; }
         }
+        .toolkit-grid { margin-bottom: 1.4rem !important; }
+        .game-jump { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; margin: 0 0 2rem; position: relative; z-index: 1; }
+        .game-jump a {
+            color: #F5DEB3; text-decoration: none; padding: 0.5rem 1.3rem; border-radius: 999px;
+            border: 1px solid rgba(245,222,179,0.3); background: rgba(3,11,19,0.6); letter-spacing: 0.1em; transition: all 0.25s;
+        }
+        .game-jump a:hover { background: rgba(245,222,179,0.12); border-color: #F5DEB3; }
+        .game-section { width: 100%; max-width: 1100px; margin: 0 auto 3rem; padding: 0 1rem; box-sizing: border-box; position: relative; z-index: 1; scroll-margin-top: 90px; }
+        .game-section-title {
+            font-size: 1.4rem; color: #F5DEB3; letter-spacing: 0.15em; text-align: center;
+            margin: 0 0 1.2rem; padding-bottom: 0.7rem; border-bottom: 1px solid rgba(245,222,179,0.25);
+        }
+        .game-section-title small { font-size: 0.8rem; color: rgba(255,255,255,0.5); letter-spacing: 0.05em; margin-left: 0.4rem; }
+        .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.1rem; }
+        .video-card {
+            display: flex; flex-direction: column; text-decoration: none; color: #fff;
+            background: linear-gradient(135deg, rgba(3,11,19,0.9), rgba(22,27,34,0.95));
+            border: 1px solid rgba(245,222,179,0.15); border-radius: 10px; overflow: hidden; transition: transform 0.25s, border-color 0.25s;
+        }
+        .video-card:hover { transform: translateY(-4px); border-color: rgba(245,222,179,0.5); }
+        .video-thumb { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+        .video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .video-thumb.is-short img { object-fit: contain; }
+        .video-play {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem; color: #fff; background: rgba(0,0,0,0.25); opacity: 0; transition: opacity 0.25s;
+        }
+        .video-card:hover .video-play { opacity: 1; }
+        .video-info { text-align: left; padding: 0.75rem 0.9rem 0.9rem; display: flex; flex-direction: column; gap: 0.45rem; flex: 1; }
+        .video-title { font-size: 0.92rem; line-height: 1.45; color: #F5DEB3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .video-date { margin-top: auto; font-size: 0.78rem; color: rgba(255,255,255,0.55); letter-spacing: 0.05em; }
     </style>
 </head>
 <body>
@@ -320,22 +351,426 @@
         </div>
 
         <div class="toolkit-search">
-            <input type="text" id="toolSearch" placeholder="搜尋遊戲或攻略名稱…" oninput="filterTools()">
+            <input type="text" id="toolSearch" placeholder="搜尋遊戲、影片標題或日期…" oninput="filterTools()">
         </div>
 
-        <div class="toolkit-grid" id="toolGrid">
-            <a href="tools/WWM food-guide/index.html" class="tool-card" data-keywords="燕雲十六聲 美食 位置 圖鑑 料理 攻略 遊戲攻略">
-                <span class="tool-icon">🍜</span>
-                <div class="tool-card-title">燕雲十六聲 美食圖鑑</div>
-                <span class="tool-card-tag">遊戲攻略</span>
-            </a>
-
-            <a href="tools/WWM qiansilin-guide/index.html" class="tool-card" data-keywords="燕雲十六聲 牽絲霖 攻略 奶媽 明川藥典 千香引魂蠱 技能 配置 派別">
-                <span class="tool-icon">⚔️</span>
-                <div class="tool-card-title">燕雲十六聲 牽絲霖攻略</div>
-                <span class="tool-card-tag">遊戲攻略</span>
-            </a>
-        </div>
+        <nav class="game-jump">
+            <a href="#nishuihan">🗡️ 逆水寒</a>
+            <a href="#wherewindsmeet">🌙 燕雲十六聲</a>
+            <a href="#overwatch">🎯 鬥陣特攻</a>
+        </nav>
+        <section class="game-section" id="nishuihan">
+            <h3 class="game-section-title"><span>🗡️</span> 逆水寒 <small>36 部影片</small></h3>
+            <div class="toolkit-grid">
+                <a href="https://drive.google.com/file/d/12xS0UnolPVtWPTT7FH1Y5QPF16zBg5qg/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="逆水寒 3.1.1 pve 素心 配置 圖">
+                    <span class="tool-icon">🖼️</span>
+                    <div class="tool-card-title">3.1.1 PVE 素心配置圖</div>
+                    <span class="tool-card-tag">圖片．Google 雲端</span>
+                </a>
+            </div>
+            <div class="video-grid">
+                <a href="https://www.youtube.com/watch?v=YSS5s8ylSb0" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】3.1.1 鐵衣「吞天」特質到底給多少！項鍊打造要裝千機提升上限！ 2026-12-15">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/YSS5s8ylSb0/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】3.1.1 鐵衣「吞天」特質到底給多少！項鍊打造要裝千機提升上限！</div>
+                        <div class="video-date">發片日期：2026/12/15</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=w3_aktG6vCY" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】3.1.1 鐵衣燃心刷怪技能組｜感受巨人的威能吧！ 2026-12-07">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/w3_aktG6vCY/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】3.1.1 鐵衣燃心刷怪技能組｜感受巨人的威能吧！</div>
+                        <div class="video-date">發片日期：2026/12/07</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=6gzQqDe9WGo" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】六道冥途苦海老三｜兄妹拉在一起打｜十三 2026-12-06">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/6gzQqDe9WGo/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】六道冥途苦海老三｜兄妹拉在一起打｜十三</div>
+                        <div class="video-date">發片日期：2026/12/06</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=CYY-hTs1_OE" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】六道冥途苦海禦鐵衣紀錄片｜十三 2026-12-04">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/CYY-hTs1_OE/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】六道冥途苦海禦鐵衣紀錄片｜十三</div>
+                        <div class="video-date">發片日期：2026/12/04</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=M9wH2AkQCBs" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】3.1.1 PVE禦鐵衣配置｜馬上看完馬上抄 2026-12-03">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/M9wH2AkQCBs/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】3.1.1 PVE禦鐵衣配置｜馬上看完馬上抄</div>
+                        <div class="video-date">發片日期：2026/12/03</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=u_uoEhqx4f0" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】不動禪心能覆蓋團隊的證據 2026-11-17">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/u_uoEhqx4f0/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】不動禪心能覆蓋團隊的證據</div>
+                        <div class="video-date">發片日期：2026/11/17</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=rCHaNA9J1wM" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 牢逆了｜南海亂墟史詩老六夜瓏｜通關紀錄片，辛苦指揮了 2026-11-16">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/rCHaNA9J1wM/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">牢逆了｜南海亂墟史詩老六夜瓏｜通關紀錄片，辛苦指揮了</div>
+                        <div class="video-date">發片日期：2026/11/16</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=Lddg2--noj4" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】鐵衣半坦配置&amp;英雄南海老六實戰 2026-10-17">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/Lddg2--noj4/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】鐵衣半坦配置&amp;英雄南海老六實戰</div>
+                        <div class="video-date">發片日期：2026/10/17</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=w9NuLcE3Oe0" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】禦鐵技能與仇恨解說，新禦鐵都來聽！｜2.3.3版本｜新手向 2026-10-16">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/w9NuLcE3Oe0/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】禦鐵技能與仇恨解說，新禦鐵都來聽！｜2.3.3版本｜新手向</div>
+                        <div class="video-date">發片日期：2026/10/16</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=9G2COl1mU4Y" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒】2.3.3英雄深海老四老五｜全坦視角 2026-10-11">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/9G2COl1mU4Y/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒】2.3.3英雄深海老四老五｜全坦視角</div>
+                        <div class="video-date">發片日期：2026/10/11</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=fEdq_9diQuU" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 2.2.2版本鐵衣秘境套｜【十三與逆水寒手遊】 2026-05-04">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/fEdq_9diQuU/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">2.2.2版本鐵衣秘境套｜【十三與逆水寒手遊】</div>
+                        <div class="video-date">發片日期：2026/05/04</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=tCoe7IZfy9Y" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 十二鐵衣打九光寒林｜好漢從不坐牢｜【十三與逆水寒手遊】 2026-05-02">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/tCoe7IZfy9Y/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">十二鐵衣打九光寒林｜好漢從不坐牢｜【十三與逆水寒手遊】</div>
+                        <div class="video-date">發片日期：2026/05/02</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=FY-J-ZjxuDM" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 2.2.2 九光寒林老六扛傷技巧｜PVE全坦配置｜【十三與逆水寒手遊】 2026-04-30">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/FY-J-ZjxuDM/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">2.2.2 九光寒林老六扛傷技巧｜PVE全坦配置｜【十三與逆水寒手遊】</div>
+                        <div class="video-date">發片日期：2026/04/30</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=jMNHT6b0a3s" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【十三與逆水寒手遊】1.3.3 如封卡怪技巧 2025-11-10">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/jMNHT6b0a3s/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【十三與逆水寒手遊】1.3.3 如封卡怪技巧</div>
+                        <div class="video-date">發片日期：2025/11/10</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=9lSCp33bQbQ" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【十三與逆水寒手遊】1.3.3 英雄永夜老五混沌｜單坦扛傷技巧 2025-11-06">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/9lSCp33bQbQ/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【十三與逆水寒手遊】1.3.3 英雄永夜老五混沌｜單坦扛傷技巧</div>
+                        <div class="video-date">發片日期：2025/11/06</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=4AaLpd_mDJc" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【十三與逆水寒手遊】1.3.3 PVE禦鐵衣全坦｜一鍵配置｜記得看說明 2025-11-03">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/4AaLpd_mDJc/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【十三與逆水寒手遊】1.3.3 PVE禦鐵衣全坦｜一鍵配置｜記得看說明</div>
+                        <div class="video-date">發片日期：2025/11/03</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=B1Lg5GqVbFI" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【十三與逆水寒手遊】1.3.2 PVE奶媽配置、刷水、一鍵｜新手向 (記得看說明) 2025-10-11">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/B1Lg5GqVbFI/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【十三與逆水寒手遊】1.3.2 PVE奶媽配置、刷水、一鍵｜新手向 (記得看說明)</div>
+                        <div class="video-date">發片日期：2025/10/11</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=kEhxyVDqJ7U" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【十三與逆水寒手遊】紙傘和畫卷圖案自訂｜擺攤秀圖掛機教學 2025-10-04">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/kEhxyVDqJ7U/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【十三與逆水寒手遊】紙傘和畫卷圖案自訂｜擺攤秀圖掛機教學</div>
+                        <div class="video-date">發片日期：2025/10/04</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=gt3Dx7a-eik" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【十三與逆水寒手遊】1.3.2 PVE鐵衣一鍵配置與開場手搓｜一鍵黨來看看？ 2025-09-26">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/gt3Dx7a-eik/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【十三與逆水寒手遊】1.3.2 PVE鐵衣一鍵配置與開場手搓｜一鍵黨來看看？</div>
+                        <div class="video-date">發片日期：2025/09/26</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=kVbhCV_oya0" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【十三與逆水寒手遊】1.3.1 PVE坦配置講解｜小芽坦和剛轉的坦都來看看？ 2025-09-23">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/kVbhCV_oya0/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【十三與逆水寒手遊】1.3.1 PVE坦配置講解｜小芽坦和剛轉的坦都來看看？</div>
+                        <div class="video-date">發片日期：2025/09/23</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=YIxXDm_CqMs" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 逆水寒手遊◆台服｜鏡天閣五王拉小怪示範，按鍵偵測顯示沒感應到=.= 2025-08-07">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/YIxXDm_CqMs/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">逆水寒手遊◆台服｜鏡天閣五王拉小怪示範，按鍵偵測顯示沒感應到=.=</div>
+                        <div class="video-date">發片日期：2025/08/07</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=BZ-CUEpLDZ4" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 逆水寒手遊◆台服｜普通鏡天閣六王｜奶媽視角｜眼神團+一鍵奶 2025-06-05">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/BZ-CUEpLDZ4/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">逆水寒手遊◆台服｜普通鏡天閣六王｜奶媽視角｜眼神團+一鍵奶</div>
+                        <div class="video-date">發片日期：2025/06/05</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=u2nxA8PRUSA" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 逆水寒手遊◆台服｜普通鏡天閣六王｜坦克視角｜不動+約定躲白圈｜沒睡飽，注意力不集中，見諒 2025-05-24">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/u2nxA8PRUSA/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">逆水寒手遊◆台服｜普通鏡天閣六王｜坦克視角｜不動+約定躲白圈｜沒睡飽，注意力不集中，見諒</div>
+                        <div class="video-date">發片日期：2025/05/24</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=Q7jS2aKLYWM" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 逆水寒手遊◆台服｜普通鏡天閣四五王｜坦克＆神杖視角 2025-05-24">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/Q7jS2aKLYWM/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">逆水寒手遊◆台服｜普通鏡天閣四五王｜坦克＆神杖視角</div>
+                        <div class="video-date">發片日期：2025/05/24</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=SXGdAOLM5jo" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】台服｜普通鏡天閣外閣｜第三周情況 2025-05-15">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/SXGdAOLM5jo/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】台服｜普通鏡天閣外閣｜第三周情況</div>
+                        <div class="video-date">發片日期：2025/05/15</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=2fMP-iC5z-o" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】白猿公醉拳躲避技巧，狂按承影 (電腦是F)，可以躲掉石頭的紅圈｜非原創技巧，純分享 2025-04-30">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/2fMP-iC5z-o/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】白猿公醉拳躲避技巧，狂按承影 (電腦是F)，可以躲掉石頭的紅圈｜非原創技巧，純分享</div>
+                        <div class="video-date">發片日期：2025/04/30</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=ToER28XdXAw" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】170點卡活動教學 2025-04-05">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/ToER28XdXAw/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】170點卡活動教學</div>
+                        <div class="video-date">發片日期：2025/04/05</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=ee2NBNXW1ww" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】副本Vlog｜講話會結巴的你來試試看用語音包指揮｜主坦視角 2025-03-03">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/ee2NBNXW1ww/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】副本Vlog｜講話會結巴的你來試試看用語音包指揮｜主坦視角</div>
+                        <div class="video-date">發片日期：2025/03/03</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=P9WK9SP7-NA" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】給某人看的舞陽五六王紀錄片。不化羽、不撿譜 2025-02-27">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/P9WK9SP7-NA/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】給某人看的舞陽五六王紀錄片。不化羽、不撿譜</div>
+                        <div class="video-date">發片日期：2025/02/27</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=QZR9GTs_g0Q" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】鐵衣拉牧野彌紀錄。時而手放，時而一鍵 2025-02-19">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/QZR9GTs_g0Q/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】鐵衣拉牧野彌紀錄。時而手放，時而一鍵</div>
+                        <div class="video-date">發片日期：2025/02/19</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=9cD8UYYJYPA" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】鐵衣舉盾扛牧野彌扇形 2025-02-17">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/9cD8UYYJYPA/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】鐵衣舉盾扛牧野彌扇形</div>
+                        <div class="video-date">發片日期：2025/02/17</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=AxDOzFxl1o8" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】覺得舞陽城二王小怪太多，打得好累？快來學這招造福隊友❗❗更多細節看影片說明 2025-02-08">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/AxDOzFxl1o8/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】覺得舞陽城二王小怪太多，打得好累？快來學這招造福隊友❗❗更多細節看影片說明</div>
+                        <div class="video-date">發片日期：2025/02/08</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=yh_UPDQUoyM" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】舞陽城六王牧野彌 坦克視角紀錄 2025-01-25">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/yh_UPDQUoyM/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】舞陽城六王牧野彌 坦克視角紀錄</div>
+                        <div class="video-date">發片日期：2025/01/25</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=FhtjmYdRrdQ" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】不動禪心擋渾天伏龍震 2024-12-24">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/FhtjmYdRrdQ/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】不動禪心擋渾天伏龍震</div>
+                        <div class="video-date">發片日期：2024/12/24</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=GuBXXHwdoF0" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】百業卷離線獎勵／新手提升評分／自訂介面設定好，電腦玩家沒煩惱❗❗ 2024-12-12">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/GuBXXHwdoF0/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】百業卷離線獎勵／新手提升評分／自訂介面設定好，電腦玩家沒煩惱❗❗</div>
+                        <div class="video-date">發片日期：2024/12/12</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=4tWBwhbpn4U" class="video-card" target="_blank" rel="noopener" data-keywords="逆水寒 【逆水寒手遊】測秒傷／一鍵連招教學❗(記得看影片說明) 2024-12-08">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/4tWBwhbpn4U/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【逆水寒手遊】測秒傷／一鍵連招教學❗(記得看影片說明)</div>
+                        <div class="video-date">發片日期：2024/12/08</div>
+                    </div>
+                </a>
+            </div>
+        </section>
+        <section class="game-section" id="wherewindsmeet">
+            <h3 class="game-section-title"><span>🌙</span> 燕雲十六聲 <small>17 部影片</small></h3>
+            <div class="toolkit-grid">
+                <a href="tools/WWM food-guide/index.html" class="tool-card" data-keywords="燕雲十六聲 美食 位置 圖鑑 料理 攻略 遊戲攻略">
+                    <span class="tool-icon">🍜</span>
+                    <div class="tool-card-title">燕雲十六聲 美食圖鑑</div>
+                    <span class="tool-card-tag">網頁攻略</span>
+                </a>
+                <a href="tools/WWM qiansilin-guide/index.html" class="tool-card" data-keywords="燕雲十六聲 牽絲霖 攻略 奶媽 明川藥典 千香引魂蠱 技能 配置 派別">
+                    <span class="tool-icon">⚔️</span>
+                    <div class="tool-card-title">燕雲十六聲 牽絲霖攻略</div>
+                    <span class="tool-card-tag">網頁攻略</span>
+                </a>
+            </div>
+            <div class="video-grid">
+                <a href="https://www.youtube.com/watch?v=H4Djs-jYBWU" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】從零開始帶你入門建造 2026-02-07">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/H4Djs-jYBWU/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】從零開始帶你入門建造</div>
+                        <div class="video-date">發片日期：2026/02/07</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=jt4R5LFrRps" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】大跳「破陣樂」 2026-02-06">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/jt4R5LFrRps/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】大跳「破陣樂」</div>
+                        <div class="video-date">發片日期：2026/02/06</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=lffM02IR2tY" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】明川藥典兩種重擊手法的差異 2025-12-18">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/lffM02IR2tY/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】明川藥典兩種重擊手法的差異</div>
+                        <div class="video-date">發片日期：2025/12/18</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=FpBof8tGNQE" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】流派指引資源必拿 2025-12-17">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/FpBof8tGNQE/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】流派指引資源必拿</div>
+                        <div class="video-date">發片日期：2025/12/17</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=JmPw3eD1lIY" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】新手引導◆江湖行挑戰各用途 2025-12-16">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/JmPw3eD1lIY/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】新手引導◆江湖行挑戰各用途</div>
+                        <div class="video-date">發片日期：2025/12/16</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=Qs6DaG3HlAI" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】試劍講解｜無相皇 葉萬山 小十七｜留言區有補充 2025-12-13">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/Qs6DaG3HlAI/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】試劍講解｜無相皇 葉萬山 小十七｜留言區有補充</div>
+                        <div class="video-date">發片日期：2025/12/13</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=29BSKMpAVAw" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】技能照技巧｜來一起拍炎之呼吸！ 2025-12-10">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/29BSKMpAVAw/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】技能照技巧｜來一起拍炎之呼吸！</div>
+                        <div class="video-date">發片日期：2025/12/10</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=ab26xhXwjDM" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】裂石威教學＆奶媽攻擊裝選擇 2025-12-06">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/ab26xhXwjDM/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】裂石威教學＆奶媽攻擊裝選擇</div>
+                        <div class="video-date">發片日期：2025/12/06</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=H5_RcHqh7hU" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】心法整理和運用組隊系統 2025-11-28">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/H5_RcHqh7hU/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】心法整理和運用組隊系統</div>
+                        <div class="video-date">發片日期：2025/11/28</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=I7OsbvYAEx0" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】原木和粗曠石超快獲取方式 2025-11-27">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/I7OsbvYAEx0/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】原木和粗曠石超快獲取方式</div>
+                        <div class="video-date">發片日期：2025/11/27</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=6CDHXgXC5To" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】奶媽技巧、心法、裝備解說｜看完後看影片說明 2025-11-19">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/6CDHXgXC5To/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】奶媽技巧、心法、裝備解說｜看完後看影片說明</div>
+                        <div class="video-date">發片日期：2025/11/19</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=aaOeniRFALs" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】超實用高跳版韋陀正法，快來一起打出從天而降的掌法！！ 2025-11-17">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/aaOeniRFALs/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】超實用高跳版韋陀正法，快來一起打出從天而降的掌法！！</div>
+                        <div class="video-date">發片日期：2025/11/17</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=Gz9nZtwylNc" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】裝備套裝獲取＆裝備清理 2025-11-17">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/Gz9nZtwylNc/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】裝備套裝獲取＆裝備清理</div>
+                        <div class="video-date">發片日期：2025/11/17</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=a-4Gyv9wkSs" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】奇術杳無形&amp;凌虛一指刷小怪技巧／刷據點技巧 2025-11-15">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/a-4Gyv9wkSs/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】奇術杳無形&amp;凌虛一指刷小怪技巧／刷據點技巧</div>
+                        <div class="video-date">發片日期：2025/11/15</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=dumr4NdMhE4" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】奶媽介紹｜明川藥典＆千香引魂蠱 2025-11-13">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/dumr4NdMhE4/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】奶媽介紹｜明川藥典＆千香引魂蠱</div>
+                        <div class="video-date">發片日期：2025/11/13</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=9GatULHX-X0" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】隱霧林北 綉金所據點｜刷材料技巧（松節膏） 2025-01-25">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/9GatULHX-X0/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】隱霧林北 綉金所據點｜刷材料技巧（松節膏）</div>
+                        <div class="video-date">發片日期：2025/01/25</div>
+                    </div>
+                </a>
+                <a href="https://www.youtube.com/watch?v=gaXk1duNRRM" class="video-card" target="_blank" rel="noopener" data-keywords="燕雲十六聲 【燕雲十六聲】鷹愁岭 賀刀寨據點｜刷材料技巧（青石鎖） 2025-01-25">
+                    <div class="video-thumb"><img src="https://i.ytimg.com/vi/gaXk1duNRRM/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【燕雲十六聲】鷹愁岭 賀刀寨據點｜刷材料技巧（青石鎖）</div>
+                        <div class="video-date">發片日期：2025/01/25</div>
+                    </div>
+                </a>
+            </div>
+        </section>
+        <section class="game-section" id="overwatch">
+            <h3 class="game-section-title"><span>🎯</span> 鬥陣特攻 <small>1 部影片</small></h3>
+            <div class="video-grid">
+                <a href="https://www.youtube.com/shorts/GJ0hWhrijlg" class="video-card" target="_blank" rel="noopener" data-keywords="鬥陣特攻 overwatch 【鬥陣特攻Overwatch】慈悲還要教喔 2026-03-22">
+                    <div class="video-thumb is-short"><img src="https://i.ytimg.com/vi/GJ0hWhrijlg/mqdefault.jpg" alt="" loading="lazy"><span class="video-play">▶</span></div>
+                    <div class="video-info">
+                        <div class="video-title">【鬥陣特攻Overwatch】慈悲還要教喔</div>
+                        <div class="video-date">發片日期：2026/03/22</div>
+                    </div>
+                </a>
+            </div>
+        </section>
         <p class="no-result-msg" id="noResultMsg">找不到符合的攻略</p>
 
         <a href="index.html" class="back-link">← 返回首頁</a>
@@ -408,19 +843,20 @@
 
         function filterTools() {
             const query = document.getElementById('toolSearch').value.trim().toLowerCase();
-            const cards = document.querySelectorAll('.tool-card');
             let visible = 0;
-            cards.forEach(card => {
-                const title = card.querySelector('.tool-card-title').textContent.toLowerCase();
-                const tag = card.querySelector('.tool-card-tag').textContent.toLowerCase();
-                const keywords = (card.dataset.keywords || '').toLowerCase();
-                const match = !query || title.includes(query) || tag.includes(query) || keywords.includes(query);
+            document.querySelectorAll('.tool-card, .video-card').forEach(card => {
+                const text = (card.textContent + ' ' + (card.dataset.keywords || '')).toLowerCase();
+                const match = !query || text.includes(query);
                 card.style.display = match ? '' : 'none';
                 if (match) visible++;
             });
-            document.querySelectorAll('.toolkit-section').forEach(sec => {
-                const any = [...sec.querySelectorAll('.tool-card')].some(c => c.style.display !== 'none');
+            document.querySelectorAll('.game-section').forEach(sec => {
+                const any = [...sec.querySelectorAll('.tool-card, .video-card')].some(c => c.style.display !== 'none');
                 sec.style.display = any ? '' : 'none';
+            });
+            document.querySelectorAll('.game-section .toolkit-grid').forEach(g => {
+                const any = [...g.querySelectorAll('.tool-card')].some(c => c.style.display !== 'none');
+                g.style.display = any ? '' : 'none';
             });
             document.getElementById('noResultMsg').style.display = visible === 0 ? 'block' : 'none';
         }
