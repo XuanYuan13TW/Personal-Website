@@ -31,7 +31,65 @@
             cursor: pointer;
             font-size: 1.2em;
         }
-        .hero .hero-content, .live-clock { position: relative; z-index: 1; }
+        .hero .hero-content, .live-clock, .stopwatch { position: relative; z-index: 1; }
+        .stopwatch {
+            margin-top: 1.2rem;
+            width: min(92vw, 420px);
+            padding: 1rem 1.4rem 1.2rem;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(245, 222, 179, 0.25);
+            text-align: center;
+        }
+        .sw-title { font-size: 0.85rem; letter-spacing: 0.2em; color: rgba(255,255,255,0.6); }
+        .sw-time {
+            font-family: "Consolas", "SFMono-Regular", "Menlo", monospace;
+            font-size: clamp(2rem, 7vw, 2.8rem);
+            font-weight: 700;
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+            margin: 0.3rem 0 0.8rem;
+        }
+        .sw-buttons { display: flex; gap: 0.6rem; justify-content: center; }
+        .sw-btn {
+            flex: 1;
+            padding: 0.55rem 0;
+            border-radius: 8px;
+            border: 1px solid rgba(245, 222, 179, 0.35);
+            background: transparent;
+            color: #F5DEB3;
+            font: inherit;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            cursor: pointer;
+            transition: background 0.2s, opacity 0.2s;
+        }
+        .sw-btn:hover:not(:disabled) { background: rgba(245, 222, 179, 0.12); }
+        .sw-btn:disabled { opacity: 0.35; cursor: default; }
+        .sw-primary { background: #F5DEB3; color: #0D1B2A; border-color: #F5DEB3; }
+        .sw-primary:hover:not(:disabled) { background: #fff0cf; }
+        .sw-laps {
+            list-style: none;
+            margin: 0.9rem 0 0;
+            padding: 0;
+            max-height: 220px;
+            overflow-y: auto;
+            text-align: left;
+        }
+        .sw-laps:empty { display: none; }
+        .sw-laps li {
+            display: grid;
+            grid-template-columns: 4.5rem 1fr 1fr;
+            gap: 0.5rem;
+            padding: 0.4rem 0.2rem;
+            border-top: 1px solid rgba(245, 222, 179, 0.15);
+            font-family: "Consolas", "SFMono-Regular", "Menlo", monospace;
+            font-variant-numeric: tabular-nums;
+            font-size: 0.95rem;
+            color: #fff;
+        }
+        .sw-laps li span:first-child { color: rgba(255,255,255,0.6); font-family: inherit; }
+        .sw-laps li span:last-child { text-align: right; color: rgba(255,255,255,0.6); }
         .live-clock {
             margin-top: 2rem;
             padding: 1rem 2.2rem;
@@ -39,7 +97,6 @@
             background: rgba(0, 0, 0, 0.35);
             border: 1px solid rgba(245, 222, 179, 0.25);
             text-align: center;
-            box-shadow: 0 0 24px rgba(245, 222, 179, 0.08);
         }
         #clockTime {
             display: block;
@@ -47,8 +104,7 @@
             font-size: clamp(2.6rem, 9vw, 4.8rem);
             font-weight: 700;
             letter-spacing: 0.08em;
-            color: #F5DEB3;
-            text-shadow: 0 0 18px rgba(245, 222, 179, 0.45);
+            color: #fff;
             font-variant-numeric: tabular-nums;
         }
         .live-clock-date {
@@ -146,6 +202,16 @@
                 <span id="clockTime">--:--:--</span>
                 <span id="clockDate" class="live-clock-date"></span>
             </div>
+            <div class="stopwatch" aria-label="碼錶">
+                <div class="sw-title">碼錶</div>
+                <div id="swTime" class="sw-time">00:00.00</div>
+                <div class="sw-buttons">
+                    <button type="button" id="swStart" class="sw-btn sw-primary">開始</button>
+                    <button type="button" id="swLap" class="sw-btn" disabled>紀錄</button>
+                    <button type="button" id="swStop" class="sw-btn" disabled>停止</button>
+                </div>
+                <ol id="swLaps" class="sw-laps"></ol>
+            </div>
         </section>
 
         <footer class="footer">
@@ -198,39 +264,13 @@
         window.addEventListener("resize", resizeCanvas);
         resizeCanvas();
 
-        const shapes = [];
-        for (let i = 0; i < 50; i++) {
-            let r = Math.floor(Math.random() * 80) + 30;
-            let g = Math.floor(Math.random() * 80) + 30;
-            let b = Math.floor(Math.random() * 80) + 30;
-            shapes.push({
-                x: Math.random() * canvas.width,
-                y: Math.random() * canvas.height,
-                size: Math.random() * 40 + 10,
-                dx: Math.random() * 1.5 - 0.75,
-                dy: Math.random() * 1.5 - 0.75,
-                color: `rgba(${r}, ${g}, ${b}, 0.5)`
-            });
-        }
-
-       
-        function animate() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // 背景只留純色，不再有飄動圓圈
+        function paintBg() {
             ctx.fillStyle = "rgba(13, 27, 42, 0.95)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            shapes.forEach(shape => {
-                ctx.fillStyle = shape.color;
-                ctx.beginPath();
-                ctx.arc(shape.x, shape.y, shape.size, 0, Math.PI * 2);
-                ctx.fill();
-                shape.x += shape.dx;
-                shape.y += shape.dy;
-                if (shape.x <= 0 || shape.x >= canvas.width) shape.dx *= -1;
-                if (shape.y <= 0 || shape.y >= canvas.height) shape.dy *= -1;
-            });
-            requestAnimationFrame(animate);
         }
-        animate();
+        window.addEventListener("resize", paintBg);
+        paintBg();
 
     // 首頁時鐘（台灣時間，每秒更新）
     (function () {
@@ -245,6 +285,52 @@
             setTimeout(tick, 1000 - (now.getMilliseconds()));
         }
         tick();
+    })();
+
+    // 碼錶：開始／暫停、紀錄節點、停止歸零
+    (function () {
+        const display = document.getElementById("swTime");
+        const startBtn = document.getElementById("swStart");
+        const lapBtn = document.getElementById("swLap");
+        const stopBtn = document.getElementById("swStop");
+        const lapList = document.getElementById("swLaps");
+        let running = false, startAt = 0, elapsed = 0, lastLap = 0, lapCount = 0, raf = 0;
+
+        function fmt(ms) {
+            const cs = Math.floor(ms / 10) % 100;
+            const sec = Math.floor(ms / 1000) % 60;
+            const min = Math.floor(ms / 60000) % 60;
+            const hr = Math.floor(ms / 3600000);
+            const p = n => String(n).padStart(2, "0");
+            return (hr ? hr + ":" + p(min) : p(min)) + ":" + p(sec) + "." + p(cs);
+        }
+        function now() { return running ? elapsed + (performance.now() - startAt) : elapsed; }
+        function draw() { display.textContent = fmt(now()); if (running) raf = requestAnimationFrame(draw); }
+
+        startBtn.addEventListener("click", () => {
+            if (running) {
+                elapsed = now(); running = false; cancelAnimationFrame(raf);
+                startBtn.textContent = "繼續"; lapBtn.disabled = true;
+            } else {
+                startAt = performance.now(); running = true;
+                startBtn.textContent = "暫停"; lapBtn.disabled = false; stopBtn.disabled = false;
+                draw();
+            }
+        });
+        lapBtn.addEventListener("click", () => {
+            const total = now();
+            lapCount++;
+            const li = document.createElement("li");
+            li.innerHTML = "<span>第 " + lapCount + " 段</span><span>" + fmt(total - lastLap) + "</span><span>" + fmt(total) + "</span>";
+            lapList.prepend(li);
+            lastLap = total;
+        });
+        stopBtn.addEventListener("click", () => {
+            running = false; cancelAnimationFrame(raf);
+            elapsed = 0; lastLap = 0; lapCount = 0;
+            display.textContent = fmt(0); lapList.innerHTML = "";
+            startBtn.textContent = "開始"; lapBtn.disabled = true; stopBtn.disabled = true;
+        });
     })();
 
     // 首頁打字效果
