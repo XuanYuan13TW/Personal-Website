@@ -255,6 +255,9 @@
         .hc-days { font-size: 0.95rem; margin-top: 0.3rem; }
         .hc-days b { font-family: "Consolas", "SFMono-Regular", "Menlo", monospace; font-size: 2rem; color: #fff; margin: 0 0.25rem; }
         .hc-range { font-size: 0.8rem; color: rgba(255,255,255,0.55); margin-top: 0.2rem; }
+        .slogan-canvas { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+        .slogan-space { height: clamp(90px, 14vh, 150px); width: 100%; position: relative; z-index: 1; }
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
 </head>
 <body class="fade-in">
@@ -323,8 +326,9 @@
                     </symbol>
                 </defs>
             </svg>
-            <div class="hero-content">
-                <h2 id="typing-text"></h2>
+            <canvas id="sloganCanvas" class="slogan-canvas" aria-hidden="true"></canvas>
+            <div class="slogan-space" id="sloganSpace">
+                <h2 class="sr-only">時間不夠了，我們上吧</h2>
             </div>
             <div class="live-clock" aria-label="目前時間">
                 <span id="clockTime">--:--:--</span>
@@ -806,24 +810,86 @@
         inputs.addEventListener("keydown", e => { if (e.key === "Enter") startBtn.click(); });
     })();
 
-    // 首頁打字效果
-    document.addEventListener("DOMContentLoaded", function () {
-    const text1 = "時間不夠了，我們上吧"; // 第一行文字
-    const typingText = document.getElementById("typing-text");
-    let index1 = 0;
+    // 背景標語：逐漸浮現，停留一陣子後化為沙子飄散，不斷循環
+    (function () {
+        const TEXT = "時間不夠了，我們上吧";
+        const hero = document.querySelector(".hero"), space = document.getElementById("sloganSpace");
+        const cv = document.getElementById("sloganCanvas"), ctx = cv.getContext("2d");
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const FADE = 2200, HOLD = 3200, SAND = 4200, REST = 1000, CYCLE = FADE + HOLD + SAND + REST;
+        let W = 0, H = 0, dpr = 1, textCanvas = null, parts = [], box = null, t0 = performance.now();
 
-    function typeFirstText() {
-        if (index1 < text1.length) {
-            typingText.innerHTML += text1.charAt(index1);
-            index1++;
-            setTimeout(typeFirstText, 150); // 調整打字速度
+        function layout() {
+            dpr = Math.min(2, window.devicePixelRatio || 1);
+            W = hero.clientWidth; H = hero.clientHeight;
+            cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+            cv.style.width = W + "px"; cv.style.height = H + "px";
+            const hr = hero.getBoundingClientRect(), sr = space.getBoundingClientRect();
+            const cy = sr.top - hr.top + sr.height / 2;
+            let fs = Math.min(110, W * 0.075);
+            const off = document.createElement("canvas"), o = off.getContext("2d");
+            const font = s => "900 " + s + 'px "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif';
+            o.font = font(fs);
+            const maxW = W * 0.92;
+            if (o.measureText(TEXT).width > maxW) fs *= maxW / o.measureText(TEXT).width;
+            const tw = o.measureText(TEXT).width;
+            box = { x: (W - tw) / 2, y: cy - fs * 0.62, w: tw, h: fs * 1.3, fs };
+            // 畫出文字，再取樣成沙粒
+            off.width = Math.ceil(tw * dpr) + 4; off.height = Math.ceil(box.h * dpr) + 4;
+            o.scale(dpr, dpr); o.font = font(fs); o.textBaseline = "middle"; o.fillStyle = "#F5DEB3";
+            o.shadowColor = "rgba(245,222,179,0.35)"; o.shadowBlur = fs * 0.12;
+            o.fillText(TEXT, 1, box.h / 2 + 1);
+            textCanvas = off;
+            const data = o.getImageData(0, 0, off.width, off.height).data;
+            const step = Math.max(2, Math.round(2 * dpr));
+            parts = [];
+            for (let y = 0; y < off.height; y += step) for (let x = 0; x < off.width; x += step) {
+                const a = data[(y * off.width + x) * 4 + 3];
+                if (a < 90) continue;
+                const px = box.x + x / dpr, py = box.y + y / dpr;
+                parts.push({
+                    x0: px, y0: py,
+                    // 由左往右剝落，帶一點隨機
+                    delay: (x / off.width) * 0.62 + Math.random() * 0.25,
+                    vx: 40 + Math.random() * 120, vy: -(15 + Math.random() * 70),
+                    g: 20 + Math.random() * 40, sz: (step / dpr) * (0.7 + Math.random() * 0.6),
+                    a: a / 255, sw: Math.random() * Math.PI * 2, full: step / dpr + 0.6
+                });
+            }
         }
-    }
-
-    typeFirstText(); // 啟動第一行打字
-});
-
-
+        function frame(now) {
+            const t = (now - t0) % CYCLE;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, W, H);
+            if (textCanvas) {
+                if (t < FADE + HOLD || reduce) {
+                    const k = reduce ? 0.55 : Math.min(1, t / FADE);
+                    ctx.globalAlpha = 0.55 * (k * k * (3 - 2 * k)); // 平滑浮現
+                    ctx.drawImage(textCanvas, box.x - 1, box.y - 1, textCanvas.width / dpr, textCanvas.height / dpr);
+                    ctx.globalAlpha = 1;
+                } else if (t < FADE + HOLD + SAND) {
+                    const p = (t - FADE - HOLD) / SAND; // 0 → 1
+                    ctx.fillStyle = "#F5DEB3";
+                    for (const q of parts) {
+                        const local = (p - q.delay) / 0.5; // 每顆沙粒飄散 0.5 個週期
+                        if (local <= 0) { ctx.globalAlpha = 0.55 * q.a; ctx.fillRect(q.x0, q.y0, q.full, q.full); continue; }
+                        if (local >= 1) continue;
+                        const s = local * SAND / 1000 * 0.5;
+                        const x = q.x0 + q.vx * s + Math.sin(q.sw + s * 6) * 6;
+                        const y = q.y0 + q.vy * s + q.g * s * s;
+                        ctx.globalAlpha = 0.55 * q.a * (1 - local) * (1 - local * 0.3);
+                        const z = q.sz * (1 - local * 0.5);
+                        ctx.fillRect(x, y, z, z);
+                    }
+                    ctx.globalAlpha = 1;
+                }
+            }
+            requestAnimationFrame(frame);
+        }
+        let rt = 0;
+        window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
+        (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { layout(); requestAnimationFrame(frame); });
+    })();
 
     </script>
 <script src="js/desktop-download.js"></script>
