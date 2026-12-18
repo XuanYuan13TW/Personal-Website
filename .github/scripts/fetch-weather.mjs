@@ -1,10 +1,8 @@
 // 每小時從中央氣象署開放資料抓全臺各鄉鎮市區天氣，存成 data/weather.json 給首頁讀
-// 需要 GitHub secret：CWA_API_KEY（氣象資料開放平臺的 API 授權碼）
+// 來源：氣象署放在 AWS S3 的官方開放資料檔，不需要 API 授權碼
 import { writeFileSync, mkdirSync } from "node:fs";
 
-const KEY = process.env.CWA_API_KEY;
-if (!KEY) { console.error("缺少 CWA_API_KEY"); process.exit(1); }
-const API = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/";
+const S3 = "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/";
 
 // 縣市與它的「鄉鎮 3 天預報」資料集代號
 const COUNTIES = {
@@ -14,15 +12,18 @@ const COUNTIES = {
     "臺東縣": "037", "澎湖縣": "045", "金門縣": "085", "連江縣": "081"
 };
 
-async function get(id, extra = "") {
-    const url = `${API}${id}?Authorization=${encodeURIComponent(KEY)}&format=JSON${extra}`;
+// 讀 S3 檔，整理成跟 API 一樣的 records 形狀
+async function get(id) {
+    const url = `${S3}${id.startsWith("O-") ? "Observation" : "Forecast"}/${id}.json`;
     for (let i = 0; i < 3; i++) {
         try {
             const r = await fetch(url);
             if (!r.ok) throw new Error(`${id} HTTP ${r.status}`);
             const j = await r.json();
-            if (String(j.success) !== "true") throw new Error(`${id} success=${j.success}`);
-            return j.records;
+            const ds = j.cwaopendata?.dataset || j.cwaopendata?.Dataset;
+            if (!ds) throw new Error(`${id} 格式不符`);
+            if (ds.Locations && !Array.isArray(ds.Locations)) ds.Locations = [ds.Locations];
+            return ds;
         } catch (e) {
             console.error(String(e));
             if (i === 2) return null;
@@ -104,7 +105,8 @@ function pickNow(times, keyName) {
     if (Number.isFinite(end(times[0]))) cur = times.find(t => end(t) > now);           // 時段資料：還沒結束的第一段
     else cur = times.filter(t => start(t) <= now + 90 * 60e3).pop();                     // 時間點資料：最接近現在的那一筆
     cur = cur || times[0];
-    const ev = (cur.ElementValue || cur.elementValue || [])[0] || {};
+    let ev = cur.ElementValue || cur.elementValue || {};
+    if (Array.isArray(ev)) ev = ev[0] || {};
     return ev[keyName] ?? ev.value ?? null;
 }
 

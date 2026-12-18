@@ -21,8 +21,6 @@ jobs:
         with:
           node-version: 20
       - name: 抓氣象署資料
-        env:
-          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
         run: node .github/scripts/fetch-weather.mjs
       - name: 有變動才提交
         run: |
