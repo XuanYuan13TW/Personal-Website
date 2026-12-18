@@ -1,0 +1,305 @@
+package com.xuanyuan13.zhaizhaizai;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.DownloadListener;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+/**
+ * 宅宅仔十三 手機版：開啟後直接載入網站，內容和網站同步。
+ * 站內連結留在 App 裡，外部連結交給瀏覽器或對應的 App。
+ */
+public class MainActivity extends Activity {
+    static final String HOST = "xuanyuan13tw.github.io";
+    static final String HOME = "https://" + HOST + "/Personal-Website/";
+    static final int REQ_FILE = 13;
+    static final int BG = Color.parseColor("#0D1B2A");
+    static final int GOLD = Color.parseColor("#F5DEB3");
+
+    FrameLayout root;
+    WebView web;
+    ProgressBar bar;
+    LinearLayout offline;
+    View fullView;
+    WebChromeClient.CustomViewCallback fullCallback;
+    ValueCallback<Uri[]> fileCallback;
+    boolean mainFrameFailed;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        root.setFitsSystemWindows(true);
+
+        web = new WebView(this);
+        web.setBackgroundColor(BG);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-1, dp(3));
+        bp.gravity = Gravity.TOP;
+        root.addView(bar, bp);
+
+        offline = buildOffline();
+        offline.setVisibility(View.GONE);
+        root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
+
+        setContentView(root);
+        setupWeb();
+
+        if (state != null) web.restoreState(state);
+        else {
+            Uri data = getIntent() != null ? getIntent().getData() : null;
+            web.loadUrl(data != null && isOwn(data) ? data.toString() : HOME);
+        }
+    }
+
+    int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    boolean isOwn(Uri u) {
+        return u != null && "https".equals(u.getScheme()) && HOST.equalsIgnoreCase(u.getHost())
+                && u.getPath() != null && u.getPath().toLowerCase().startsWith("/personal-website");
+    }
+
+    void setupWeb() {
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setAllowFileAccess(false);
+        s.setUserAgentString(s.getUserAgentString() + " ZhaiZhaiZai13App/1.0");
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if (isOwn(u) && !u.getPath().toLowerCase().endsWith(".exe") && !u.getPath().toLowerCase().endsWith(".apk")) return false;
+                openOutside(u);
+                return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView v, String url, Bitmap icon) {
+                mainFrameFailed = false;
+                bar.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                bar.setVisibility(View.GONE);
+                if (!mainFrameFailed) offline.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame()) {
+                    mainFrameFailed = true;
+                    offline.setVisibility(View.VISIBLE);
+                }
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView v, int p) {
+                bar.setProgress(p);
+                bar.setVisibility(p >= 100 ? View.GONE : View.VISIBLE);
+            }
+
+            // 影片全螢幕
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback cb) {
+                if (fullView != null) { cb.onCustomViewHidden(); return; }
+                fullView = view;
+                fullCallback = cb;
+                root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+                web.setVisibility(View.GONE);
+                root.setFitsSystemWindows(false);
+                setFullScreenUi(true);
+            }
+
+            @Override
+            public void onHideCustomView() { exitFull(); }
+
+            // 工具頁的「選擇檔案」
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = cb;
+                try {
+                    startActivityForResult(p.createIntent(), REQ_FILE);
+                } catch (ActivityNotFoundException e) {
+                    fileCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        web.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String ua, String cd, String mime, long len) {
+                openOutside(Uri.parse(url));
+            }
+        });
+    }
+
+    void exitFull() {
+        if (fullView == null) return;
+        root.removeView(fullView);
+        fullView = null;
+        web.setVisibility(View.VISIBLE);
+        root.setFitsSystemWindows(true);
+        setFullScreenUi(false);
+        if (fullCallback != null) fullCallback.onCustomViewHidden();
+        fullCallback = null;
+        root.requestApplyInsets();
+    }
+
+    @SuppressWarnings("deprecation")
+    void setFullScreenUi(boolean on) {
+        View d = getWindow().getDecorView();
+        d.setSystemUiVisibility(on
+                ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                : 0);
+    }
+
+    void openOutside(Uri u) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, u);
+            i.addCategory(Intent.CATEGORY_BROWSABLE);
+            startActivity(i);
+        } catch (ActivityNotFoundException ignored) { }
+    }
+
+    LinearLayout buildOffline() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(BG);
+        box.setClickable(true);
+        int pad = dp(32);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("連不上網站");
+        title.setTextColor(GOLD);
+        title.setTextSize(22);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView msg = new TextView(this);
+        msg.setText("請確認網路連線後再試一次");
+        msg.setTextColor(Color.argb(170, 255, 255, 255));
+        msg.setTextSize(15);
+        msg.setGravity(Gravity.CENTER);
+        msg.setPadding(0, dp(10), 0, dp(24));
+        box.addView(msg);
+
+        Button retry = new Button(this);
+        retry.setText("重新連線");
+        retry.setTextColor(Color.parseColor("#1B1B1B"));
+        retry.setAllCaps(false);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(GOLD);
+        g.setCornerRadius(dp(10));
+        retry.setBackground(g);
+        retry.setPadding(dp(28), dp(10), dp(28), dp(10));
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                offline.setVisibility(View.GONE);
+                String url = web.getUrl();
+                if (url == null || url.startsWith("about:") || url.startsWith("data:")) web.loadUrl(HOME);
+                else web.reload();
+            }
+        });
+        box.addView(retry, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return box;
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_FILE && fileCallback != null) {
+            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            fileCallback = null;
+            return;
+        }
+        super.onActivityResult(req, res, data);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Uri data = intent.getData();
+        if (data != null && isOwn(data)) web.loadUrl(data.toString());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (fullView != null) { exitFull(); return; }
+        if (offline.getVisibility() == View.VISIBLE && web.canGoBack()) { offline.setVisibility(View.GONE); web.goBack(); return; }
+        if (web.canGoBack()) { web.goBack(); return; }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        web.onPause();
+        CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+        }
+        super.onDestroy();
+    }
+}
