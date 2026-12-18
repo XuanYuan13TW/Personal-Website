@@ -227,34 +227,22 @@
         .cal-tip .tip-off { color: #f1c40f; font-weight: 700; }
         .cal-tip .tip-work { color: #fff; font-weight: 700; }
         @media (max-width: 480px) { .cal-day { width: 34px; height: 34px; } }
-        .pomodoro {
-            margin-top: 1.2rem; width: min(92vw, 490px); box-sizing: border-box;
-            padding: 1rem 1.4rem 1rem; border-radius: 14px;
-            background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 222, 179, 0.25);
-            text-align: center; position: relative; z-index: 1; color: #fff;
+        .left-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 420px); }
+        .left-col .stopwatch { width: 100%; }
+        .countdown {
+            padding: 1rem 1.4rem 1.2rem; border-radius: 14px; box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 222, 179, 0.25); text-align: center; color: #fff;
         }
-        .pomo-modes { display: flex; justify-content: center; gap: 0.4rem; }
-        .pomo-mode {
-            border: none; background: transparent; color: rgba(255,255,255,0.55); font: inherit; font-size: 0.85rem;
-            letter-spacing: 0.1em; padding: 0.3rem 0.8rem; border-radius: 999px; cursor: pointer; transition: all 0.2s;
+        .cd-inputs { display: flex; justify-content: center; gap: 0.6rem; margin: 0.6rem 0 0.9rem; }
+        .cd-inputs label { display: flex; align-items: baseline; gap: 0.3rem; color: rgba(255,255,255,0.6); font-size: 0.9rem; }
+        .cd-inputs input {
+            width: 3.4em; padding: 0.35rem 0.2rem; border-radius: 8px; border: 1px solid rgba(245,222,179,0.3);
+            background: rgba(0,0,0,0.35); color: #fff; text-align: center; color-scheme: dark;
+            font-family: "Consolas", "SFMono-Regular", "Menlo", monospace; font-size: 1.6rem; font-weight: 700;
         }
-        .pomo-mode:hover { color: #fff; }
-        .pomo-mode.active { background: rgba(245,222,179,0.15); color: #F5DEB3; font-weight: 700; }
-        .pomo-time {
-            font-family: "Consolas", "SFMono-Regular", "Menlo", monospace; font-variant-numeric: tabular-nums;
-            font-size: clamp(2.2rem, 8vw, 3rem); font-weight: 700; margin: 0.3rem 0 0.4rem; color: #fff;
-        }
-        .pomodoro.is-break .pomo-time { color: #9fe3b8; }
-        .pomo-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.1); overflow: hidden; margin-bottom: 0.8rem; }
-        .pomo-bar-fill { height: 100%; width: 0; background: #F5DEB3; transition: width 0.3s linear; }
-        .pomodoro.is-break .pomo-bar-fill { background: #9fe3b8; }
-        .pomo-buttons { display: flex; gap: 0.6rem; }
-        .pomo-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 0.9rem; margin-top: 0.8rem; font-size: 0.78rem; color: rgba(255,255,255,0.6); }
-        .pomo-foot b { color: #F5DEB3; }
-        .pomo-foot input {
-            width: 3.2em; padding: 0.15rem 0.3rem; border-radius: 6px; border: 1px solid rgba(245,222,179,0.25);
-            background: rgba(0,0,0,0.3); color: #fff; font: inherit; text-align: center; color-scheme: dark;
-        }
+        .cd-inputs[hidden], .cd-time[hidden] { display: none; }
+        .countdown.is-done .cd-time { color: #f1c40f; animation: cdBlink 0.6s steps(2) 6; }
+        @keyframes cdBlink { 50% { opacity: 0.2; } }
         .cal-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 420px); }
         .cal-col .mini-cal { width: 100%; }
         .holiday-countdown {
@@ -342,27 +330,8 @@
                 <span id="clockTime">--:--:--</span>
                 <span id="clockDate" class="live-clock-date"></span>
             </div>
-            <div class="pomodoro" aria-label="番茄鐘">
-                <div class="pomo-modes" role="tablist">
-                    <button type="button" class="pomo-mode active" data-mode="focus">專注</button>
-                    <button type="button" class="pomo-mode" data-mode="short">短休息</button>
-                    <button type="button" class="pomo-mode" data-mode="long">長休息</button>
-                </div>
-                <div id="pomoTime" class="pomo-time">25:00</div>
-                <div class="pomo-bar"><div id="pomoBar" class="pomo-bar-fill"></div></div>
-                <div class="pomo-buttons">
-                    <button type="button" id="pomoStart" class="sw-btn sw-primary">開始</button>
-                    <button type="button" id="pomoReset" class="sw-btn">重設</button>
-                    <button type="button" id="pomoSkip" class="sw-btn">跳過</button>
-                </div>
-                <div class="pomo-foot">
-                    <span>已完成 <b id="pomoCount">0</b> 個番茄</span>
-                    <label>專注 <input type="number" id="pomoFocusMin" min="1" max="180" value="25"> 分</label>
-                    <label>短 <input type="number" id="pomoShortMin" min="1" max="60" value="5"></label>
-                    <label>長 <input type="number" id="pomoLongMin" min="1" max="90" value="15"></label>
-                </div>
-            </div>
             <div class="widget-row">
+            <div class="left-col">
             <div class="stopwatch" aria-label="碼錶">
                 <div class="sw-title">碼錶</div>
                 <div id="swTime" class="sw-time">00:00.00</div>
@@ -372,6 +341,20 @@
                     <button type="button" id="swStop" class="sw-btn" disabled>停止</button>
                 </div>
                 <ol id="swLaps" class="sw-laps"></ol>
+            </div>
+            <div class="countdown" aria-label="倒數計時">
+                <div class="sw-title">倒數計時</div>
+                <div class="cd-inputs" id="cdInputs">
+                    <label><input type="number" id="cdH" min="0" max="99" value="0" inputmode="numeric"><span>時</span></label>
+                    <label><input type="number" id="cdM" min="0" max="59" value="5" inputmode="numeric"><span>分</span></label>
+                    <label><input type="number" id="cdS" min="0" max="59" value="0" inputmode="numeric"><span>秒</span></label>
+                </div>
+                <div id="cdTime" class="sw-time cd-time" hidden>00:05:00</div>
+                <div class="sw-buttons">
+                    <button type="button" id="cdStart" class="sw-btn sw-primary">開始</button>
+                    <button type="button" id="cdReset" class="sw-btn" disabled>重設</button>
+                </div>
+            </div>
             </div>
             <div class="cal-col">
             <div class="mini-cal" aria-label="行事曆">
@@ -773,61 +756,54 @@
         setInterval(update, 60000);
     })();
 
-    // 番茄鐘：專注／短休息／長休息，時間到會響鈴並自動切換
+    // 倒數計時：輸入時分秒，時間到響鈴
     (function () {
-        const box = document.querySelector(".pomodoro");
-        const timeEl = document.getElementById("pomoTime"), bar = document.getElementById("pomoBar");
-        const startBtn = document.getElementById("pomoStart"), countEl = document.getElementById("pomoCount");
-        const inputs = { focus: document.getElementById("pomoFocusMin"), short: document.getElementById("pomoShortMin"), long: document.getElementById("pomoLongMin") };
-        const modeBtns = [...document.querySelectorAll(".pomo-mode")];
-        let mode = "focus", total = 0, remain = 0, running = false, endAt = 0, timer = 0, done = 0;
+        const $ = id => document.getElementById(id);
+        const box = document.querySelector(".countdown"), timeEl = $("cdTime"), inputs = $("cdInputs");
+        const startBtn = $("cdStart"), resetBtn = $("cdReset");
         const baseTitle = document.title;
-        const minutes = m => Math.min(+inputs[m].max, Math.max(1, Math.round(+inputs[m].value || 1)));
-        const fmt = ms => { const s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
-        function draw() {
-            timeEl.textContent = fmt(remain);
-            bar.style.width = (total ? (1 - remain / total) * 100 : 0) + "%";
-            document.title = running ? fmt(remain) + "｜" + (mode === "focus" ? "專注中" : "休息中") : baseTitle;
-        }
-        function setMode(m) {
-            stop(); mode = m;
-            modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === m));
-            box.classList.toggle("is-break", m !== "focus");
-            total = remain = minutes(m) * 60000;
-            startBtn.textContent = "開始";
-            draw();
-        }
+        let total = 0, remain = 0, endAt = 0, timer = 0, running = false, alarm = 0;
+        const p2 = n => String(n).padStart(2, "0");
+        const fmt = ms => { const t = Math.ceil(ms / 1000); return p2(Math.floor(t / 3600)) + ":" + p2(Math.floor(t / 60) % 60) + ":" + p2(t % 60); };
+        const clamp = (el, max) => Math.min(max, Math.max(0, Math.floor(+el.value || 0)));
         function beep() {
             try {
                 const ac = new (window.AudioContext || window.webkitAudioContext)();
-                [0, 0.35, 0.7].forEach(t => {
-                    const o = ac.createOscillator(), g = ac.createGain();
-                    o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
-                    g.gain.setValueAtTime(0.0001, ac.currentTime + t);
-                    g.gain.exponentialRampToValueAtTime(0.3, ac.currentTime + t + 0.02);
-                    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.3);
-                    o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.32);
+                for (let k = 0; k < 4; k++) [0, 0.18].forEach(t => {
+                    const at = ac.currentTime + k * 0.8 + t, o = ac.createOscillator(), g = ac.createGain();
+                    o.frequency.value = 988; o.connect(g); g.connect(ac.destination);
+                    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.15);
+                    o.start(at); o.stop(at + 0.16);
                 });
             } catch (e) {}
         }
+        function draw() { timeEl.textContent = fmt(remain); document.title = running ? "⏳ " + fmt(remain) : baseTitle; }
         function tick() {
-            remain = Math.max(0, endAt - Date.now());
-            draw();
-            if (remain <= 0) finish();
+            remain = Math.max(0, endAt - Date.now()); draw();
+            if (remain <= 0) {
+                clearInterval(timer); running = false; draw();
+                box.classList.add("is-done"); beep();
+                document.title = "⏰ 時間到！"; clearTimeout(alarm); alarm = setTimeout(() => document.title = baseTitle, 8000);
+                startBtn.textContent = "開始"; startBtn.disabled = true;
+            }
         }
-        function finish() {
-            stop(); beep();
-            if (mode === "focus") { done++; countEl.textContent = done; setMode(done % 4 === 0 ? "long" : "short"); }
-            else setMode("focus");
-        }
-        function start() { running = true; endAt = Date.now() + remain; timer = setInterval(tick, 250); startBtn.textContent = "暫停"; draw(); }
-        function stop() { running = false; clearInterval(timer); startBtn.textContent = remain < total ? "繼續" : "開始"; draw(); }
-        startBtn.addEventListener("click", () => running ? stop() : start());
-        document.getElementById("pomoReset").addEventListener("click", () => setMode(mode));
-        document.getElementById("pomoSkip").addEventListener("click", () => { remain = 0; finish(); });
-        modeBtns.forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
-        Object.entries(inputs).forEach(([m, el]) => el.addEventListener("change", () => { if (m === mode && !running) setMode(m); }));
-        setMode("focus");
+        startBtn.addEventListener("click", () => {
+            if (running) { clearInterval(timer); running = false; remain = Math.max(0, endAt - Date.now()); startBtn.textContent = "繼續"; draw(); return; }
+            if (!total) {
+                total = remain = (clamp($("cdH"), 99) * 3600 + clamp($("cdM"), 59) * 60 + clamp($("cdS"), 59)) * 1000;
+                if (!total) { $("cdM").focus(); return; }
+                inputs.hidden = true; timeEl.hidden = false; resetBtn.disabled = false;
+            }
+            box.classList.remove("is-done");
+            running = true; endAt = Date.now() + remain; timer = setInterval(tick, 200);
+            startBtn.textContent = "暫停"; draw();
+        });
+        resetBtn.addEventListener("click", () => {
+            clearInterval(timer); clearTimeout(alarm); running = false; total = remain = 0;
+            box.classList.remove("is-done"); inputs.hidden = false; timeEl.hidden = true;
+            startBtn.textContent = "開始"; startBtn.disabled = false; resetBtn.disabled = true; document.title = baseTitle;
+        });
+        inputs.addEventListener("keydown", e => { if (e.key === "Enter") startBtn.click(); });
     })();
 
     // 首頁打字效果
