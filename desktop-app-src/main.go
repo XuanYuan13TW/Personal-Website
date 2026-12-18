@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -48,6 +49,21 @@ var (
 	procSetForeground    = user32.NewProc("SetForegroundWindow")
 	procFlashWindowEx    = user32.NewProc("FlashWindowEx")
 	procDwmSetWindowAttr = dwmapi.NewProc("DwmSetWindowAttribute")
+	procSetLayeredAttr   = user32.NewProc("SetLayeredWindowAttributes")
+	procIsWindowVisible  = user32.NewProc("IsWindowVisible")
+	procRegisterClassEx  = user32.NewProc("RegisterClassExW")
+	procCreateWindowEx   = user32.NewProc("CreateWindowExW")
+	procDefWindowProc    = user32.NewProc("DefWindowProcW")
+	procLoadImage        = user32.NewProc("LoadImageW")
+	procCreatePopupMenu  = user32.NewProc("CreatePopupMenu")
+	procAppendMenu       = user32.NewProc("AppendMenuW")
+	procTrackPopupMenu   = user32.NewProc("TrackPopupMenu")
+	procDestroyMenu      = user32.NewProc("DestroyMenu")
+	procGetCursorPos     = user32.NewProc("GetCursorPos")
+	procPostMessage      = user32.NewProc("PostMessageW")
+	procRegisterWinMsg   = user32.NewProc("RegisterWindowMessageW")
+	shell32              = windows.NewLazySystemDLL("shell32.dll")
+	procShellNotifyIcon  = shell32.NewProc("Shell_NotifyIconW")
 )
 
 const (
@@ -55,6 +71,9 @@ const (
 	wsVisible       = 0x10000000
 	wsClipChildren  = 0x02000000
 	wsExToolWindow  = 0x00000080
+	wsExLayered     = 0x00080000
+	wsExTransparent = 0x00000020
+	lwaAlpha        = 0x2
 	wsExAppWindow   = 0x00040000
 	swpNoSize       = 0x0001
 	swpNoMove       = 0x0002
@@ -67,6 +86,7 @@ const (
 	wmNcLButtonDown = 0x00A1
 	htCaption       = 2
 	spiGetWorkArea  = 0x0030
+	settingsKey     = `Software\ZhaiZhaiZai13`
 )
 
 var (
@@ -294,6 +314,176 @@ func setAutoStart(on bool) {
 	}
 }
 
+// ---------- 桌面精靈設定（存在登錄檔 HKCU\Software\ZhaiZhaiZai13） ----------
+
+type widgetSettings struct {
+	Opacity int  `json:"opacity"` // 30～100
+	Locked  bool `json:"locked"`  // true = 滑鼠穿透，點不到
+	Topmost bool `json:"topmost"`
+	Auto    bool `json:"autostart"`
+}
+
+func loadSettings() widgetSettings {
+	st := widgetSettings{Opacity: 100, Topmost: true}
+	k, err := registry.OpenKey(registry.CURRENT_USER, settingsKey, registry.QUERY_VALUE)
+	if err == nil {
+		if v, _, e := k.GetIntegerValue("Opacity"); e == nil && v >= 30 && v <= 100 {
+			st.Opacity = int(v)
+		}
+		if v, _, e := k.GetIntegerValue("Locked"); e == nil {
+			st.Locked = v == 1
+		}
+		if v, _, e := k.GetIntegerValue("Topmost"); e == nil {
+			st.Topmost = v == 1
+		}
+		k.Close()
+	}
+	st.Auto = autoStartEnabled()
+	return st
+}
+
+func saveSettings(st widgetSettings) {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	b := func(x bool) uint32 {
+		if x {
+			return 1
+		}
+		return 0
+	}
+	_ = k.SetDWordValue("Opacity", uint32(st.Opacity))
+	_ = k.SetDWordValue("Locked", b(st.Locked))
+	_ = k.SetDWordValue("Topmost", b(st.Topmost))
+}
+
+func savePos(hwnd uintptr) {
+	var r rect
+	procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	_ = k.SetDWordValue("Right", uint32(r.Right))
+	_ = k.SetDWordValue("Bottom", uint32(r.Bottom))
+}
+
+// 不透明度與鎖定都靠 WS_EX_LAYERED；100% 且未鎖定時拿掉，維持最一般的視窗
+func applyLook(hwnd uintptr, st widgetSettings) {
+	ex, _, _ := procGetWindowLongPtr.Call(hwnd, gwlExStyle)
+	needLayer := st.Opacity < 100 || st.Locked
+	if needLayer {
+		ex |= wsExLayered
+	} else {
+		ex &^= wsExLayered
+	}
+	if st.Locked {
+		ex |= wsExTransparent
+	} else {
+		ex &^= wsExTransparent
+	}
+	procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex)
+	if needLayer {
+		procSetLayeredAttr.Call(hwnd, 0, uintptr(st.Opacity*255/100), lwaAlpha)
+	}
+	after := hwndNoTopmost
+	if st.Topmost {
+		after = hwndTopmost
+	}
+	procSetWindowPos.Call(hwnd, after, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpFrameChanged)
+}
+
+// ---------- 右下角通知區圖示 ----------
+
+type notifyIconData struct {
+	CbSize           uint32
+	HWnd             uintptr
+	UID              uint32
+	UFlags           uint32
+	UCallbackMessage uint32
+	HIcon            uintptr
+	SzTip            [128]uint16
+	DwState          uint32
+	DwStateMask      uint32
+	SzInfo           [256]uint16
+	UVersion         uint32
+	SzInfoTitle      [64]uint16
+	DwInfoFlags      uint32
+	GuidItem         windows.GUID
+	HBalloonIcon     uintptr
+}
+
+type wndClassEx struct {
+	CbSize        uint32
+	Style         uint32
+	LpfnWndProc   uintptr
+	CbClsExtra    int32
+	CbWndExtra    int32
+	HInstance     uintptr
+	HIcon         uintptr
+	HCursor       uintptr
+	HbrBackground uintptr
+	LpszMenuName  *uint16
+	LpszClassName *uint16
+	HIconSm       uintptr
+}
+
+const (
+	wmTray       = 0x8000 + 7 // WM_APP+7
+	nimAdd       = 0
+	nimModify    = 1
+	nimDelete    = 2
+	nifMessage   = 1
+	nifIcon      = 2
+	nifTip       = 4
+	nifInfo      = 0x10
+	mfString     = 0
+	mfChecked    = 0x8
+	mfPopup      = 0x10
+	mfSeparator  = 0x800
+	tpmReturnCmd = 0x100
+	tpmRightBtn  = 0x2
+	wmLButtonUp  = 0x0202
+	wmRButtonUp  = 0x0205
+	wmLDblClk    = 0x0203
+
+	cmdLock    = 1
+	cmdTop     = 2
+	cmdShow    = 3
+	cmdHome    = 4
+	cmdAuto    = 5
+	cmdExit    = 6
+	cmdOpacity = 100 // 100+30 … 100+100
+)
+
+type tray struct {
+	msgWnd  uintptr
+	nid     notifyIconData
+	created uint32
+}
+
+func (t *tray) setTip(st widgetSettings) {
+	tip := "宅宅仔十三 桌面精靈"
+	if st.Locked {
+		tip += "（已鎖定：點不到，按這裡解鎖）"
+	}
+	copy(t.nid.SzTip[:], windows.StringToUTF16(tip))
+	t.nid.UFlags = nifMessage | nifIcon | nifTip
+	procShellNotifyIcon.Call(nimModify, uintptr(unsafe.Pointer(&t.nid)))
+}
+
+func (t *tray) balloon(title, text string) {
+	t.nid.SzInfoTitle = [64]uint16{}
+	t.nid.SzInfo = [256]uint16{}
+	copy(t.nid.SzInfoTitle[:], windows.StringToUTF16(title))
+	copy(t.nid.SzInfo[:], windows.StringToUTF16(text))
+	t.nid.UFlags = nifInfo
+	procShellNotifyIcon.Call(nimModify, uintptr(unsafe.Pointer(&t.nid)))
+}
+
 func runWidget() {
 	// 只開一個桌面精靈；已經開著就把它叫到前面
 	if _, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13WidgetMutex")); err == windows.ERROR_ALREADY_EXISTS {
@@ -310,26 +500,156 @@ func runWidget() {
 	defer v.Destroy()
 	hwnd := uintptr(v.Window())
 	styleWidget(hwnd)
-	topmost := true
+	st := loadSettings()
+
+	// 回到上次的位置（只要還在螢幕範圍內）
+	if k, err := registry.OpenKey(registry.CURRENT_USER, settingsKey, registry.QUERY_VALUE); err == nil {
+		rr, _, e1 := k.GetIntegerValue("Right")
+		bb, _, e2 := k.GetIntegerValue("Bottom")
+		k.Close()
+		wa := workArea()
+		if e1 == nil && e2 == nil && int32(rr) > wa.Left+80 && int32(rr) <= wa.Right && int32(bb) > wa.Top+80 && int32(bb) <= wa.Bottom {
+			w, h := scale(hwnd, widgetW), scale(hwnd, widgetH)
+			procSetWindowPos.Call(hwnd, 0, uintptr(int32(rr)-w), uintptr(int32(bb)-h), uintptr(w), uintptr(h), swpNoZOrder|swpNoActivate)
+		}
+	}
+	applyLook(hwnd, st)
+
+	pushSettings := func() {
+		js := fmt.Sprintf("window.onWidgetSettings && window.onWidgetSettings({opacity:%d,locked:%t,topmost:%t,autostart:%t})", st.Opacity, st.Locked, st.Topmost, st.Auto)
+		v.Eval(js)
+	}
+	t := &tray{}
+	update := func() {
+		saveSettings(st)
+		applyLook(hwnd, st)
+		t.setTip(st)
+		pushSettings()
+	}
+	setLocked := func(on bool) {
+		st.Locked = on
+		update()
+		if on {
+			t.balloon("桌面精靈已鎖定", "現在滑鼠會直接穿過它，點不到。要解鎖，請按右下角通知區的宅宅仔十三圖示。")
+		}
+	}
+
+	// 隱藏的訊息視窗，負責接收通知區圖示的點擊
+	hinst, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
+	taskbarCreated, _, _ := procRegisterWinMsg.Call(uintptr(unsafe.Pointer(utf16("TaskbarCreated"))))
+	addIcon := func() {
+		ico, _, _ := procLoadImage.Call(hinst, 2, 1, 16, 16, 0)
+		t.nid.CbSize = uint32(unsafe.Sizeof(t.nid))
+		t.nid.HWnd = t.msgWnd
+		t.nid.UID = 1
+		t.nid.UFlags = nifMessage | nifIcon | nifTip
+		t.nid.UCallbackMessage = wmTray
+		t.nid.HIcon = ico
+		procShellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid)))
+		t.setTip(st)
+	}
+	showMenu := func() {
+		m, _, _ := procCreatePopupMenu.Call()
+		sub, _, _ := procCreatePopupMenu.Call()
+		chk := func(b bool) uintptr {
+			if b {
+				return mfChecked
+			}
+			return 0
+		}
+		add := func(menu, flags, id uintptr, text string) {
+			procAppendMenu.Call(menu, flags, id, uintptr(unsafe.Pointer(utf16(text))))
+		}
+		for _, o := range []int{100, 90, 80, 70, 60, 50, 40, 30} {
+			add(sub, mfString|chk(st.Opacity == o), uintptr(cmdOpacity+o), fmt.Sprintf("%d%%", o))
+		}
+		add(m, mfString|chk(st.Locked), cmdLock, "鎖定（滑鼠穿透，點不到）")
+		add(m, mfString|mfPopup, sub, fmt.Sprintf("不透明度（目前 %d%%）", st.Opacity))
+		add(m, mfString|chk(st.Topmost), cmdTop, "一直顯示在最上層")
+		vis, _, _ := procIsWindowVisible.Call(hwnd)
+		if vis != 0 {
+			add(m, mfString, cmdShow, "隱藏桌面精靈")
+		} else {
+			add(m, mfString, cmdShow, "顯示桌面精靈")
+		}
+		add(m, mfString, cmdHome, "回到右下角")
+		add(m, mfSeparator, 0, "")
+		add(m, mfString|chk(st.Auto), cmdAuto, "開機時自動開啟")
+		add(m, mfSeparator, 0, "")
+		add(m, mfString, cmdExit, "關閉桌面精靈")
+		var pt struct{ X, Y int32 }
+		procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+		procSetForeground.Call(t.msgWnd)
+		cmd, _, _ := procTrackPopupMenu.Call(m, tpmReturnCmd|tpmRightBtn, uintptr(pt.X), uintptr(pt.Y), 0, t.msgWnd, 0)
+		procPostMessage.Call(t.msgWnd, 0, 0, 0)
+		procDestroyMenu.Call(m)
+		switch {
+		case cmd == cmdLock:
+			setLocked(!st.Locked)
+		case cmd == cmdTop:
+			st.Topmost = !st.Topmost
+			update()
+		case cmd == cmdShow:
+			if vis != 0 {
+				procShowWindow.Call(hwnd, swHide)
+			} else {
+				procShowWindow.Call(hwnd, swShowNoActive)
+				applyLook(hwnd, st)
+			}
+		case cmd == cmdHome:
+			procShowWindow.Call(hwnd, swShowNoActive)
+			placeBottomRight(hwnd, widgetH)
+			applyLook(hwnd, st)
+			savePos(hwnd)
+			v.Eval("window.onWidgetHome && window.onWidgetHome()")
+		case cmd == cmdAuto:
+			setAutoStart(!st.Auto)
+			st.Auto = autoStartEnabled()
+			pushSettings()
+		case cmd == cmdExit:
+			v.Terminate()
+		case cmd >= cmdOpacity+30 && cmd <= cmdOpacity+100:
+			st.Opacity = int(cmd - cmdOpacity)
+			update()
+		}
+	}
+	wndProc := windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
+		switch {
+		case msg == wmTray:
+			switch lp & 0xFFFF {
+			case wmLButtonUp, wmRButtonUp:
+				showMenu()
+			case wmLDblClk:
+				setLocked(!st.Locked)
+			}
+			return 0
+		case msg == taskbarCreated && taskbarCreated != 0:
+			addIcon() // 檔案總管重新啟動後把圖示加回來
+			return 0
+		}
+		r, _, _ := procDefWindowProc.Call(h, msg, wp, lp)
+		return r
+	})
+	wc := wndClassEx{LpfnWndProc: wndProc, HInstance: hinst, LpszClassName: utf16("ZhaiZhaiZai13Tray")}
+	wc.CbSize = uint32(unsafe.Sizeof(wc))
+	procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
+	t.msgWnd, _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16("ZhaiZhaiZai13Tray"))), uintptr(unsafe.Pointer(utf16("ZhaiZhaiZai13Tray"))), 0, 0, 0, 0, 0, 0, 0, hinst, 0)
+	addIcon()
+	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
+	if st.Locked {
+		t.balloon("桌面精靈目前是鎖定狀態", "滑鼠會穿過它。要解鎖，請按右下角通知區的宅宅仔十三圖示。")
+	}
 
 	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
 	_ = v.Bind("widgetClose", func() { v.Dispatch(func() { v.Terminate() }) })
 	_ = v.Bind("widgetDrag", func() {
 		v.Dispatch(func() {
 			procReleaseCapture.Call()
-			procSendMessage.Call(hwnd, wmNcLButtonDown, htCaption, 0)
+			procSendMessage.Call(hwnd, wmNcLButtonDown, htCaption, 0) // 拖曳結束才會返回
+			savePos(hwnd)
 		})
 	})
-	_ = v.Bind("widgetTopmost", func(on bool) {
-		topmost = on
-		v.Dispatch(func() {
-			after := hwndNoTopmost
-			if on {
-				after = hwndTopmost
-			}
-			procSetWindowPos.Call(hwnd, after, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
-		})
-	})
+	_ = v.Bind("widgetTopmost", func(on bool) { v.Dispatch(func() { st.Topmost = on; update() }) })
 	_ = v.Bind("widgetFold", func(folded bool) {
 		v.Dispatch(func() {
 			var r rect
@@ -345,8 +665,9 @@ func runWidget() {
 	_ = v.Bind("widgetAlert", func() {
 		v.Dispatch(func() {
 			// 時間到：暫時拉到最上層並閃爍提醒
-			procSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize)
-			if !topmost {
+			procShowWindow.Call(hwnd, swShowNoActive)
+			procSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+			if !st.Topmost {
 				procSetWindowPos.Call(hwnd, hwndNoTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 			}
 			type flashInfo struct {
@@ -359,10 +680,22 @@ func runWidget() {
 			fi := flashInfo{Hwnd: hwnd, Flags: 3, Count: 6}
 			fi.Size = uint32(unsafe.Sizeof(fi))
 			procFlashWindowEx.Call(uintptr(unsafe.Pointer(&fi)))
+			t.balloon("時間到！", "桌面精靈的倒數計時結束了。")
 		})
 	})
+	_ = v.Bind("widgetGetSettings", func() widgetSettings { return st })
+	_ = v.Bind("widgetSetOpacity", func(o int) {
+		if o < 30 {
+			o = 30
+		}
+		if o > 100 {
+			o = 100
+		}
+		v.Dispatch(func() { st.Opacity = o; update() })
+	})
+	_ = v.Bind("widgetSetLocked", func(on bool) { v.Dispatch(func() { setLocked(on) }) })
 	_ = v.Bind("widgetGetAutoStart", func() bool { return autoStartEnabled() })
-	_ = v.Bind("widgetSetAutoStart", func(on bool) { setAutoStart(on) })
+	_ = v.Bind("widgetSetAutoStart", func(on bool) { setAutoStart(on); st.Auto = autoStartEnabled() })
 	v.Init(linkScript)
 	load(v, widgetURL)
 	v.Run()
