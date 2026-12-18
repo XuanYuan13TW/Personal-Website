@@ -1,0 +1,35 @@
+name: 更新天氣資料
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # 每小時第 7 分（UTC），氣象署整點資料通常已更新
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weather
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 抓氣象署資料
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: node .github/scripts/fetch-weather.mjs
+      - name: 有變動才提交
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add data/weather.json
+          if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
+          git commit -m "更新天氣資料"
+          git pull --rebase -q origin main
+          git push
