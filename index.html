@@ -255,6 +255,7 @@
         .hc-days { font-size: 0.95rem; margin-top: 0.3rem; }
         .hc-days b { font-family: "Consolas", "SFMono-Regular", "Menlo", monospace; font-size: 2rem; color: #fff; margin: 0 0.25rem; }
         .hc-range { font-size: 0.8rem; color: rgba(255,255,255,0.55); margin-top: 0.2rem; }
+        .reaper-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
         .slogan-canvas { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
         .slogan-space { height: clamp(90px, 14vh, 150px); width: 100%; position: relative; z-index: 1; }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -291,6 +292,7 @@
             </div>
             <div class="city-scene" aria-hidden="true">
                 <svg class="city-skyline" id="citySkyline" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"></svg>
+                <canvas id="reaperCanvas" class="reaper-canvas"></canvas>
                 <div class="city-street"></div>
                 <div class="crowd" id="crowd"></div>
                 <div class="city-haze"></div>
@@ -785,6 +787,254 @@
             startBtn.textContent = "開始"; startBtn.disabled = false; resetBtn.disabled = true; document.title = baseTitle;
         });
         inputs.addEventListener("keydown", e => { if (e.key === "Enter") startBtn.click(); });
+    })();
+
+    // 判官死神：側視角人影站在高樓上單手轉鐮刀，一躍而起，停在月前俯瞰地面眾生
+    (function () {
+        const hero = document.querySelector(".hero");
+        const cv = document.getElementById("reaperCanvas");
+        if (!hero || !cv) return;
+        const ctx = cv.getContext("2d");
+        const fig = document.createElement("canvas"), fx = fig.getContext("2d");
+        const bg = document.createElement("canvas"), bx = bg.getContext("2d");
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const TAU = Math.PI * 2, CYCLE = 13000;
+        const P_SPIN = 3600, P_CROUCH = 4300, P_LEAP = 5500, P_HOVER = 10500, P_FADE = 11800;
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        const lerp = (a, b, k) => a + (b - a) * k;
+        const ease = k => k * k * (3 - 2 * k);
+        const easeOut = k => 1 - (1 - k) * (1 - k) * (1 - k);
+        let W = 0, H = 0, dpr = 1, S = 1, L = {}, t0 = performance.now();
+
+        function layout() {
+            dpr = Math.min(2, window.devicePixelRatio || 1);
+            W = hero.clientWidth; H = hero.clientHeight;
+            for (const c of [cv, fig, bg]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+            cv.style.width = W + "px"; cv.style.height = H + "px";
+            const mobile = W < 768;
+            S = clamp(Math.min(H * 0.2, W * 0.22), 90, 200) / 100; // 每單位幾像素，人影高約 100 單位
+            const space = document.getElementById("sloganSpace");
+            const top = space ? space.getBoundingClientRect().bottom - hero.getBoundingClientRect().top : H * 0.2;
+            L.hoverX = W * (mobile ? 0.8 : 0.89);
+            L.hoverY = top + 30 * S + 100 * S;
+            if (mobile) {
+                // 手機版下面都是工具，改停在時鐘上方的空位
+                const clock = hero.querySelector(".live-clock");
+                const ct = clock ? clock.getBoundingClientRect().top - hero.getBoundingClientRect().top : H * 0.25;
+                S = clamp((ct - 20) / 130, 0.55, 0.95);
+                L.hoverY = ct - 6;
+            }
+            L.roofX = W * (mobile ? 0.88 : 0.94);
+            L.roofY = Math.max(L.hoverY + 120 * S, H * 0.7);
+            L.towerW = 34 * S;
+            L.moonX = L.hoverX - 2 * S; L.moonY = L.hoverY - 58 * S; L.moonR = 56 * S;
+            paintStatic();
+        }
+
+        // 月亮與高樓只畫一次
+        function paintStatic() {
+            bx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            bx.clearRect(0, 0, W, H);
+            const g = bx.createRadialGradient(L.moonX, L.moonY, L.moonR * 0.2, L.moonX, L.moonY, L.moonR * 2.6);
+            g.addColorStop(0, "rgba(200,220,255,0.16)"); g.addColorStop(1, "rgba(200,220,255,0)");
+            bx.fillStyle = g; bx.fillRect(0, 0, W, H);
+            const m = bx.createRadialGradient(L.moonX - L.moonR * 0.3, L.moonY - L.moonR * 0.3, L.moonR * 0.1, L.moonX, L.moonY, L.moonR);
+            m.addColorStop(0, "rgba(236,242,255,0.5)"); m.addColorStop(1, "rgba(170,195,235,0.32)");
+            bx.fillStyle = m; bx.beginPath(); bx.arc(L.moonX, L.moonY, L.moonR, 0, TAU); bx.fill();
+            // 高樓
+            const x = L.roofX - L.towerW / 2, y = L.roofY;
+            bx.fillStyle = "#08121f";
+            bx.fillRect(x, y, L.towerW, H - y);
+            bx.fillRect(x - 3 * S, y - 2 * S, L.towerW + 6 * S, 3 * S);
+            bx.fillRect(x + L.towerW * 0.78, y - 16 * S, 1.6 * S, 16 * S);
+            let seed = 7;
+            const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            for (let wy = y + 8 * S; wy < H - 6; wy += 9 * S) for (let wx = x + 4 * S; wx < x + L.towerW - 5 * S; wx += 7 * S) {
+                if (rand() < 0.2) { bx.fillStyle = "rgba(245,222,179,0.22)"; bx.fillRect(wx, wy, 3 * S, 4 * S); }
+            }
+        }
+
+        // 鐮刀轉速逐漸加快，從出現在樓頂那刻開始算
+        const spinAng = ms => { const s = ms / 1000; return TAU * (0.35 * s + 0.3 * s * s); };
+        const SPIN_END = spinAng(P_SPIN + CYCLE - P_FADE);
+        const HOLD = -0.6 + TAU * Math.ceil((SPIN_END + 0.6) / TAU);
+
+        function pose(t) {
+            const p = { x: L.roofX, y: L.roofY, alpha: 1, crouch: 0, tuck: 0, lean: 0.05, head: 0, arm: 1.2, scy: 0, flow: 0.1, speed: 0 };
+            if (t < P_SPIN || t >= P_FADE) {
+                const ta = t < P_SPIN ? t + CYCLE - P_FADE : t - P_FADE;
+                p.scy = spinAng(ta);
+                p.speed = clamp((0.35 + 0.6 * ta / 1000) / 3, 0, 1);
+                p.arm = 1.2 + 0.18 * Math.sin(p.scy);
+                if (t >= P_FADE) p.alpha = ease((t - P_FADE) / (CYCLE - P_FADE));
+            } else if (t < P_CROUCH) {
+                const k = (t - P_SPIN) / (P_CROUCH - P_SPIN);
+                p.scy = lerp(SPIN_END, HOLD, easeOut(k));
+                p.speed = 1 - k;
+                p.arm = lerp(1.2 + 0.18 * Math.sin(SPIN_END), -0.5, ease(k));
+                p.crouch = ease(k); p.lean = lerp(0.05, 0.3, ease(k));
+            } else if (t < P_LEAP) {
+                const k = (t - P_CROUCH) / (P_LEAP - P_CROUCH);
+                p.x = lerp(L.roofX, L.hoverX, ease(k));
+                p.y = lerp(L.roofY, L.hoverY, easeOut(k));
+                p.crouch = Math.max(0, 1 - k * 4);
+                p.tuck = Math.sin(Math.PI * k) * 0.9 + 0.25 * ease(k);
+                p.lean = lerp(0.3, 0.15, k) - 0.25 * Math.sin(Math.PI * k);
+                p.arm = lerp(-0.5, 0.35, k) + 1.6 * Math.sin(Math.PI * k);
+                p.scy = lerp(HOLD, HOLD + 0.75 + TAU, ease(k));
+                p.speed = Math.sin(Math.PI * k) * 0.7;
+                p.flow = lerp(1, 0.5, k);
+                p.head = 0.4 * ease(k);
+            } else {
+                const k = clamp((t - P_LEAP) / 900, 0, 1);
+                p.x = L.hoverX + Math.sin(t * 0.0009) * 3 * S;
+                p.y = L.hoverY + Math.sin(t * 0.0016) * 5 * S;
+                p.tuck = 0.25; p.lean = 0.15; p.head = lerp(0.4, 0.55, ease(k));
+                p.flow = 0.45 + 0.1 * Math.sin(t * 0.002);
+                p.scy = 0.15; p.arm = 0.35 + 0.05 * Math.sin(t * 0.0016);
+                const tw = (t - 7400) / 1300; // 停在半空時再轉一圈
+                if (tw > 0 && tw < 1) { p.scy += TAU * ease(tw); p.arm += 0.5 * Math.sin(Math.PI * tw); p.speed = Math.sin(Math.PI * tw) * 0.6; }
+                if (t >= P_HOVER) { const f = (t - P_HOVER) / (P_FADE - P_HOVER); p.alpha = 1 - ease(f); p.y -= 14 * S * f; p.flow += f * 0.5; }
+            }
+            return p;
+        }
+
+        function ik(hx, hy, fx2, fy2, len) {
+            let dx = fx2 - hx, dy = fy2 - hy, d = Math.hypot(dx, dy);
+            if (d > len * 2 - 0.01) { const r = (len * 2 - 0.01) / d; dx *= r; dy *= r; d = len * 2 - 0.01; }
+            const h = Math.sqrt(Math.max(0, len * len - d * d / 4));
+            return { kx: hx + dx / 2 + (dy / d) * h, ky: hy + dy / 2 - (dx / d) * h, fx: hx + dx, fy: hy + dy };
+        }
+
+        function blade(c) {
+            c.beginPath();
+            c.moveTo(0, -61);
+            c.quadraticCurveTo(26, -70, 44, -44);
+            c.quadraticCurveTo(24, -58, 0, -54);
+            c.closePath();
+        }
+
+        // 人影面向右畫，最後整個水平翻轉成面向左
+        function drawFigure(c, p, now) {
+            const ink = "#03060b";
+            c.fillStyle = ink; c.strokeStyle = ink; c.lineCap = "round"; c.lineJoin = "round";
+            const hipY = -44 + 14 * p.crouch;
+            const wave = i => Math.sin(now * 0.006 + i * 1.7) * (1 + p.flow * 3);
+
+            // 後側袖子
+            c.save(); c.translate(0, hipY); c.rotate(p.lean);
+            c.beginPath(); c.moveTo(-3, -29); c.quadraticCurveTo(-12 - p.flow * 4, -14, -9 - p.flow * 6, -4 + wave(5)); c.lineTo(-2, -8); c.closePath(); c.fill();
+            c.restore();
+
+            // 雙腿與靴子
+            const feet = [[4 + 4 * p.tuck, -p.tuck * 18], [-5 - 3 * p.tuck, -p.tuck * 8]];
+            for (const [ffx, ffy] of feet) {
+                const j = ik(0, hipY, ffx, ffy, 23);
+                c.lineWidth = 6.5;
+                c.beginPath(); c.moveTo(0, hipY); c.lineTo(j.kx, j.ky); c.lineTo(j.fx, j.fy); c.stroke();
+                c.beginPath(); c.ellipse(j.fx + 3, j.fy - 1, 6, 2.6, p.tuck * 0.6, 0, TAU); c.fill();
+            }
+
+            c.save(); c.translate(0, hipY); c.rotate(p.lean);
+            // 官袍：寬肩、束腰、破碎的下擺隨風往後飄
+            const hb = [-14 - p.flow * 16, 37 + p.flow * 3 - p.crouch * 6], hf = [10 - p.flow * 7, 38 - p.crouch * 10];
+            c.beginPath();
+            c.moveTo(-6, -31); c.quadraticCurveTo(3, -34, 7, -30);
+            c.quadraticCurveTo(11, -17, 8, -3);
+            c.quadraticCurveTo(12 + wave(1), 18, hf[0], hf[1]);
+            const n = 6;
+            for (let i = 1; i <= n; i++) {
+                const k = i / n;
+                const x = lerp(hf[0], hb[0], k), y = lerp(hf[1], hb[1], k) + (i % 2 ? 4 : -1) + wave(i);
+                c.lineTo(x, y);
+            }
+            c.quadraticCurveTo(-12 - p.flow * 8 + wave(2), 16, -8, -3);
+            c.quadraticCurveTo(-10, -20, -6, -31);
+            c.closePath(); c.fill();
+            // 玉帶
+            c.fillStyle = "rgba(190,160,95,0.55)";
+            c.beginPath(); c.moveTo(-8.5, -5); c.lineTo(8.6, -4.5); c.lineTo(8.4, -2); c.lineTo(-8.3, -2.5); c.closePath(); c.fill();
+            c.fillStyle = ink;
+
+            // 頭、鬍鬚、判官帽
+            c.save(); c.translate(1, -31); c.rotate(p.head);
+            c.fillRect(-2.5, -5, 5, 6);
+            c.beginPath(); c.arc(0.5, -10, 7.2, 0, TAU); c.fill();
+            c.beginPath(); c.moveTo(4, -6); c.quadraticCurveTo(8 + wave(3) * 0.4, 4, 2 - p.flow * 4, 13 + wave(4)); c.quadraticCurveTo(0, 3, -3, -5); c.closePath(); c.fill();
+            c.beginPath(); c.moveTo(-8, -14); c.lineTo(7.5, -14.5); c.quadraticCurveTo(8, -22, 3, -23); c.lineTo(-3, -23);
+            c.quadraticCurveTo(-4, -28, -8, -27.5); c.quadraticCurveTo(-10, -22, -8, -14); c.closePath(); c.fill();
+            const wf = Math.sin(now * 0.005) * (1 + p.flow * 2);
+            c.lineWidth = 1.4; c.beginPath(); c.moveTo(-7, -21); c.lineTo(-30, -23 + wf); c.stroke();
+            c.beginPath(); c.ellipse(-32, -23 + wf * 1.1, 5.5, 2.4, -0.05 + wf * 0.02, 0, TAU); c.fill();
+            c.fillStyle = "rgba(255,60,40,0.9)";
+            c.beginPath(); c.arc(5.2, -10.8, 0.9, 0, TAU); c.fill();
+            c.fillStyle = ink;
+            c.restore();
+
+            // 持鐮手臂
+            const sx = 1, sy = -28;
+            const ex = sx + Math.sin(p.arm) * 14, ey = sy + Math.cos(p.arm) * 14;
+            const a2 = p.arm + 0.45;
+            const hx = ex + Math.sin(a2) * 13, hy = ey + Math.cos(a2) * 13;
+            c.lineWidth = 5; c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.lineTo(hx, hy); c.stroke();
+
+            // 大鐮刀：轉快時留下殘影
+            c.save(); c.translate(hx, hy);
+            if (p.speed > 0.05) {
+                for (let i = 6; i >= 1; i--) {
+                    c.save(); c.rotate(p.scy - i * 0.22 * p.speed);
+                    c.globalAlpha = 0.16 * p.speed * (1 - i / 7);
+                    c.fillStyle = "#cfe0ff"; blade(c); c.fill();
+                    c.restore();
+                }
+                c.globalAlpha = 0.22 * p.speed; c.strokeStyle = "#cfe0ff"; c.lineWidth = 1;
+                c.beginPath(); c.arc(0, 0, 66, -Math.PI / 2 + p.scy - 1.4 * p.speed, -Math.PI / 2 + p.scy + 0.6); c.stroke();
+                c.globalAlpha = 1; c.strokeStyle = ink;
+            }
+            c.rotate(p.scy);
+            c.lineWidth = 2.6; c.beginPath(); c.moveTo(0, 48); c.lineTo(0, -62); c.stroke();
+            c.beginPath(); c.moveTo(-1.6, 48); c.lineTo(0, 55); c.lineTo(1.6, 48); c.fill();
+            c.fillRect(-2.6, -58, 5.2, 4);
+            const bgd = c.createLinearGradient(0, -70, 30, -44);
+            bgd.addColorStop(0, "#1a2433"); bgd.addColorStop(0.7, "#8fa6c4"); bgd.addColorStop(1, "#e6efff");
+            c.fillStyle = bgd; blade(c); c.fill();
+            c.fillStyle = ink;
+            c.restore();
+
+            // 前側寬袖垂在手臂下
+            c.beginPath();
+            c.moveTo(sx - 3, sy - 1);
+            c.lineTo(ex + 1, ey - 1);
+            c.lineTo(hx - Math.sin(a2) * 2, hy - Math.cos(a2) * 2);
+            c.quadraticCurveTo(hx - 3 - p.flow * 3, hy + 12 + wave(6), ex - 6 - p.flow * 5, ey + 12 + wave(7));
+            c.quadraticCurveTo(sx - 6, sy + 10, sx - 3, sy - 1);
+            c.closePath(); c.fill();
+            c.beginPath(); c.arc(hx, hy, 2.6, 0, TAU); c.fill();
+            c.restore();
+        }
+
+        function frame(now) {
+            const t = reduce ? 9000 : (now - t0) % CYCLE;
+            const p = pose(t);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, cv.width, cv.height);
+            ctx.drawImage(bg, 0, 0);
+            fx.setTransform(1, 0, 0, 1, 0, 0);
+            fx.clearRect(0, 0, fig.width, fig.height);
+            fx.setTransform(-S * dpr, 0, 0, S * dpr, p.x * dpr, p.y * dpr);
+            drawFigure(fx, p, now);
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.shadowColor = "rgba(150,190,255,0.55)"; ctx.shadowBlur = 10 * dpr;
+            ctx.drawImage(fig, 0, 0);
+            ctx.restore();
+            if (!reduce) requestAnimationFrame(frame);
+        }
+
+        let rt = 0;
+        window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { layout(); if (reduce) frame(performance.now()); }, 150); });
+        layout();
+        requestAnimationFrame(frame);
     })();
 
     // 背景標語：逐漸浮現，停留一陣子後化為沙子飄散，不斷循環
