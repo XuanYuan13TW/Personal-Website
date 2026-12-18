@@ -9,11 +9,13 @@ ANDROID_JAR=${ANDROID_JAR:-$SDK/android.jar}
 KS=${KS:-$SDK/zhaizhaizai13.jks}
 VCODE=${VCODE:-1}; VNAME=${VNAME:-1.0}
 OUT=build
-rm -rf $OUT && mkdir -p $OUT/cls
+SITE=${SITE:-..}
+rm -rf $OUT && mkdir -p $OUT/cls $OUT/gen assets
+cp "$SITE/js/tw-holidays.js" assets/tw-holidays.js   # 小工具的連假資料跟網站同一份
 "$AAPT2" compile --dir res -o $OUT/res.zip
 "$AAPT2" link -o $OUT/base.apk -I "$FW" --manifest AndroidManifest.xml \
-  --min-sdk-version 24 --target-sdk-version 34 --version-code $VCODE --version-name $VNAME $OUT/res.zip
-javac -nowarn -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -classpath "$ANDROID_JAR" -d $OUT/cls $(find src -name '*.java') 2>&1 | grep -v "warning\|^Picked up\|^Note" || true
+  --min-sdk-version 24 --target-sdk-version 34 --version-code $VCODE --version-name $VNAME -A assets --java $OUT/gen $OUT/res.zip
+javac -nowarn -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -classpath "$ANDROID_JAR" -d $OUT/cls $(find src $OUT/gen -name '*.java') 2>&1 | grep -v "warning\|^Picked up\|^Note" || true
 (cd $OUT/cls && zip -q -r ../classes.jar .)
 dalvik-exchange --dex --min-sdk-version=24 --output=$OUT/classes.dex $OUT/classes.jar
 cp $OUT/base.apk $OUT/unsigned.apk && zip -q -j $OUT/unsigned.apk $OUT/classes.dex
