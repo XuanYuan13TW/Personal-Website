@@ -31,6 +31,64 @@
             cursor: pointer;
             font-size: 1.2em;
         }
+        .hero .hero-content, .live-clock { position: relative; z-index: 1; }
+        .live-clock {
+            margin-top: 2rem;
+            padding: 1rem 2.2rem;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(245, 222, 179, 0.25);
+            text-align: center;
+            box-shadow: 0 0 24px rgba(245, 222, 179, 0.08);
+        }
+        #clockTime {
+            display: block;
+            font-family: "Consolas", "SFMono-Regular", "Menlo", monospace;
+            font-size: clamp(2.6rem, 9vw, 4.8rem);
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: #F5DEB3;
+            text-shadow: 0 0 18px rgba(245, 222, 179, 0.45);
+            font-variant-numeric: tabular-nums;
+        }
+        .live-clock-date {
+            display: block;
+            margin-top: 0.3rem;
+            font-size: 0.95rem;
+            letter-spacing: 0.12em;
+            color: rgba(255, 255, 255, 0.6);
+        }
+        .ghost-figure {
+            position: absolute;
+            right: 12%;
+            bottom: 0;
+            height: 82%;
+            aspect-ratio: 200 / 520;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0;
+            animation: ghostFlicker 11s ease-in-out infinite, ghostDrift 23s ease-in-out infinite;
+        }
+        .ghost-figure svg { width: 100%; height: 100%; display: block; }
+        @keyframes ghostFlicker {
+            0%, 100% { opacity: 0; }
+            18% { opacity: 0.05; }
+            32% { opacity: 0.16; }
+            36% { opacity: 0.07; }
+            40% { opacity: 0.17; }
+            58% { opacity: 0.12; }
+            75% { opacity: 0.02; }
+        }
+        @keyframes ghostDrift {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(-60px); }
+        }
+        @media (max-width: 768px) {
+            .ghost-figure { right: 2%; height: 60%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .ghost-figure { animation: none; opacity: 0.08; }
+        }
     </style>
 </head>
 <body class="fade-in">
@@ -53,6 +111,7 @@
                 <li><a href="recommend-software.html">大推軟體</a></li>
                 <li><a href="top-shopping-picks.html">大推購物</a></li>
                 <li><a href="https://cyrus2222.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a></li>
+                <li><a href="design-service.html">找我設計</a></li>
             </ul>
         </nav>
 
@@ -60,16 +119,32 @@
             <div class="animated-bg">
                 <canvas id="bgCanvas"></canvas>
             </div>
+            <div class="ghost-figure" aria-hidden="true">
+                <svg viewBox="0 0 200 520" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="ghostFade" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#cfe3ff" stop-opacity="0.95"/>
+                            <stop offset="0.55" stop-color="#9fb8d8" stop-opacity="0.7"/>
+                            <stop offset="1" stop-color="#9fb8d8" stop-opacity="0"/>
+                        </linearGradient>
+                        <filter id="ghostBlur" x="-30%" y="-10%" width="160%" height="120%">
+                            <feGaussianBlur stdDeviation="3.5"/>
+                        </filter>
+                    </defs>
+                    <g fill="url(#ghostFade)" filter="url(#ghostBlur)">
+                        <ellipse cx="100" cy="62" rx="30" ry="36"/>
+                        <path d="M88 94 L112 94 L114 112 L86 112 Z"/>
+                        <path d="M58 118 Q100 104 142 118 Q160 126 164 150 L172 262 Q174 280 162 282 L150 280 L144 190 L140 300 L146 500 L112 500 L104 330 L96 330 L88 500 L54 500 L60 300 L56 190 L50 280 L38 282 Q26 280 28 262 L36 150 Q40 126 58 118 Z"/>
+                    </g>
+                </svg>
+            </div>
             <div class="hero-content">
                 <h2 id="typing-text"></h2>
                 <p id="typing-subtext"></p>
             </div>
-            <br>
-            <div class="hero-content">
-                <h2>平面設計接單</h2>
-                <p>
-                    <img src="images/平面設計菜單.jpg" alt="平面設計菜單" class="menu-image">
-                </p>
+            <div class="live-clock" aria-label="目前時間">
+                <span id="clockTime">--:--:--</span>
+                <span id="clockDate" class="live-clock-date"></span>
             </div>
         </section>
 
@@ -90,7 +165,8 @@
                     <a href="recommend-sites.html">大推網站</a><span class="footer-map-sep">·</span>
                     <a href="recommend-software.html">大推軟體</a><span class="footer-map-sep">·</span>
                     <a href="top-shopping-picks.html">大推購物</a><span class="footer-map-sep">·</span>
-                    <a href="https://cyrus2222.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a>
+                    <a href="https://cyrus2222.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a><span class="footer-map-sep">·</span>
+                    <a href="design-service.html">找我設計</a>
                 </nav>
                 <p>版權所有：&copy; 2026 宅宅仔十三</p>
             </div>
@@ -155,6 +231,21 @@
             requestAnimationFrame(animate);
         }
         animate();
+
+    // 首頁時鐘（台灣時間，每秒更新）
+    (function () {
+        const timeEl = document.getElementById("clockTime");
+        const dateEl = document.getElementById("clockDate");
+        const timeFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+        const dateFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "long", day: "numeric", weekday: "long" });
+        function tick() {
+            const now = new Date();
+            timeEl.textContent = timeFmt.format(now);
+            dateEl.textContent = dateFmt.format(now);
+            setTimeout(tick, 1000 - (now.getMilliseconds()));
+        }
+        tick();
+    })();
 
     // 首頁打字效果
     document.addEventListener("DOMContentLoaded", function () {
