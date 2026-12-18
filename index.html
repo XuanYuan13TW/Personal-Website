@@ -160,6 +160,73 @@
         @media (prefers-reduced-motion: reduce) {
             .crowd, .ghost { animation: none; }
         }
+        .widget-row {
+            display: flex; gap: 1.2rem; justify-content: center; align-items: flex-start; flex-wrap: wrap;
+            margin-top: 1.2rem; position: relative; z-index: 1; width: min(96vw, 900px);
+        }
+        .widget-row .stopwatch { margin-top: 0; box-sizing: border-box; }
+        .mini-cal {
+            position: relative;
+            width: min(92vw, 420px);
+            padding: 1rem 1.2rem 0.9rem;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(245, 222, 179, 0.25);
+            color: #fff;
+            box-sizing: border-box;
+        }
+        .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
+        .cal-title { display: flex; gap: 0.4rem; }
+        .cal-title select {
+            background: transparent; color: #F5DEB3; border: none; font: inherit; font-size: 1.05rem; font-weight: 700;
+            letter-spacing: 0.06em; cursor: pointer; padding: 0.2rem 0.1rem; color-scheme: dark;
+        }
+        .cal-title select option { background: #0a1628; color: #fff; }
+        .cal-nav {
+            width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent;
+            color: #F5DEB3; font-size: 1.5rem; line-height: 1; cursor: pointer; transition: background 0.2s;
+        }
+        .cal-nav:hover { background: rgba(245, 222, 179, 0.12); }
+        .cal-week, .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+        .cal-week span { font-size: 0.8rem; color: rgba(255,255,255,0.5); padding-bottom: 0.3rem; }
+        .cal-week span.we { color: rgba(241, 196, 15, 0.7); }
+        .cal-day {
+            position: relative; margin: 2px auto; width: 38px; height: 38px; border-radius: 50%;
+            border: none; background: transparent; font: inherit; font-size: 0.95rem; font-variant-numeric: tabular-nums;
+            color: #fff; cursor: pointer; transition: background 0.15s;
+        }
+        .cal-day.off { color: #f1c40f; font-weight: 700; }
+        .cal-day:hover, .cal-day.picked { background: rgba(245, 222, 179, 0.14); }
+        .cal-day.today { box-shadow: inset 0 0 0 1.5px #F5DEB3; }
+        .cal-day.named::after {
+            content: ""; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px;
+            border-radius: 50%; background: #f1c40f;
+        }
+        .cal-blank { height: 42px; }
+        .cal-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; font-size: 0.8rem; color: rgba(255,255,255,0.6); }
+        .cal-today {
+            border: 1px solid rgba(245,222,179,0.35); background: transparent; color: #F5DEB3; border-radius: 999px;
+            padding: 0.25rem 0.8rem; font: inherit; font-size: 0.8rem; cursor: pointer;
+        }
+        .cal-today:hover { background: rgba(245,222,179,0.12); }
+        .cal-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 0.25rem 0 0.6rem; vertical-align: middle; }
+        .dot-off { background: #f1c40f; }
+        .dot-work { background: #fff; }
+        .cal-note { margin: 0.5rem 0 0; font-size: 0.72rem; color: rgba(255,255,255,0.45); line-height: 1.5; text-align: left; }
+        .cal-tip {
+            position: absolute; z-index: 30; transform: translate(-50%, -100%);
+            padding: 0.45rem 0.8rem; border-radius: 8px; white-space: nowrap;
+            background: rgba(6, 14, 26, 0.96); border: 1px solid rgba(245,222,179,0.4);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-size: 0.85rem; pointer-events: none;
+        }
+        .cal-tip::after {
+            content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px;
+            border: 6px solid transparent; border-bottom: none; border-top-color: rgba(245,222,179,0.4);
+        }
+        .cal-tip .tip-date { display: block; font-size: 0.75rem; color: rgba(255,255,255,0.6); }
+        .cal-tip .tip-off { color: #f1c40f; font-weight: 700; }
+        .cal-tip .tip-work { color: #fff; font-weight: 700; }
+        @media (max-width: 480px) { .cal-day { width: 34px; height: 34px; } }
     </style>
 </head>
 <body class="fade-in">
@@ -235,6 +302,7 @@
                 <span id="clockTime">--:--:--</span>
                 <span id="clockDate" class="live-clock-date"></span>
             </div>
+            <div class="widget-row">
             <div class="stopwatch" aria-label="碼錶">
                 <div class="sw-title">碼錶</div>
                 <div id="swTime" class="sw-time">00:00.00</div>
@@ -244,6 +312,25 @@
                     <button type="button" id="swStop" class="sw-btn" disabled>停止</button>
                 </div>
                 <ol id="swLaps" class="sw-laps"></ol>
+            </div>
+            <div class="mini-cal" aria-label="行事曆">
+                <div class="cal-head">
+                    <button type="button" class="cal-nav" id="calPrev" aria-label="上個月">‹</button>
+                    <div class="cal-title">
+                        <select id="calYear" aria-label="年"></select>
+                        <select id="calMonth" aria-label="月"></select>
+                    </div>
+                    <button type="button" class="cal-nav" id="calNext" aria-label="下個月">›</button>
+                </div>
+                <div class="cal-week"><span class="we">日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span></div>
+                <div class="cal-days" id="calDays"></div>
+                <div class="cal-foot">
+                    <button type="button" class="cal-today" id="calToday">回到今天</button>
+                    <span class="cal-legend"><i class="dot-off"></i>假日 <i class="dot-work"></i>平日</span>
+                </div>
+                <p class="cal-note" id="calNote"></p>
+                <div class="cal-tip" id="calTip" role="status" hidden></div>
+            </div>
             </div>
         </section>
 
@@ -455,6 +542,113 @@
             display.textContent = fmt(0); lapList.innerHTML = "";
             startBtn.textContent = "開始"; lapBtn.disabled = true; stopBtn.disabled = true;
         });
+    })();
+
+    // 行事曆：無格線月曆，點日期顯示節日或平日
+    (function () {
+        // 依行政院人事行政總處公告之政府行政機關辦公日曆表（放假日）
+        const HOLIDAYS = {
+            "2026-01-01": "開國紀念日",
+            "2026-02-14": "春節假期", "2026-02-15": "小年夜", "2026-02-16": "除夕",
+            "2026-02-17": "春節（初一）", "2026-02-18": "春節（初二）", "2026-02-19": "春節（初三）",
+            "2026-02-20": "小年夜補假", "2026-02-21": "春節假期", "2026-02-22": "春節假期",
+            "2026-02-27": "和平紀念日補假", "2026-02-28": "和平紀念日",
+            "2026-04-03": "兒童節補假", "2026-04-04": "兒童節", "2026-04-05": "清明節", "2026-04-06": "清明節補假",
+            "2026-05-01": "勞動節", "2026-06-19": "端午節",
+            "2026-09-25": "中秋節", "2026-09-28": "教師節（孔子誕辰紀念日）",
+            "2026-10-09": "國慶日補假", "2026-10-10": "國慶日",
+            "2026-10-25": "臺灣光復暨金門古寧頭大捷紀念日", "2026-10-26": "光復節補假",
+            "2026-12-25": "行憲紀念日",
+            "2027-01-01": "開國紀念日",
+            "2027-02-04": "小年夜", "2027-02-05": "除夕", "2027-02-06": "春節（初一）", "2027-02-07": "春節（初二）",
+            "2027-02-08": "春節（初三）", "2027-02-09": "初一補假", "2027-02-10": "初二補假",
+            "2027-02-28": "和平紀念日", "2027-03-01": "和平紀念日補假",
+            "2027-04-04": "兒童節", "2027-04-05": "清明節", "2027-04-06": "兒童節補假",
+            "2027-04-30": "勞動節補假", "2027-05-01": "勞動節", "2027-06-09": "端午節",
+            "2027-09-15": "中秋節", "2027-09-28": "教師節（孔子誕辰紀念日）",
+            "2027-10-10": "國慶日", "2027-10-11": "國慶日補假",
+            "2027-10-25": "臺灣光復暨金門古寧頭大捷紀念日",
+            "2027-12-24": "行憲紀念日補假", "2027-12-25": "行憲紀念日",
+            "2027-12-31": "開國紀念日補假（117年元旦）"
+        };
+        const DATA_YEARS = [2026, 2027];
+        const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+        const daysEl = document.getElementById("calDays");
+        const yearSel = document.getElementById("calYear");
+        const monSel = document.getElementById("calMonth");
+        const tip = document.getElementById("calTip");
+        const note = document.getElementById("calNote");
+        const cal = document.querySelector(".mini-cal");
+        const p2 = n => String(n).padStart(2, "0");
+        const tpe = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
+        const todayKey = () => tpe.format(new Date());
+        let [vy, vm] = todayKey().split("-").map(Number);
+
+        for (let y = 1900; y <= 2100; y++) yearSel.add(new Option(y + " 年", y));
+        for (let m = 1; m <= 12; m++) monSel.add(new Option(m + " 月", m));
+
+        function hideTip() { tip.hidden = true; daysEl.querySelectorAll(".picked").forEach(b => b.classList.remove("picked")); }
+
+        function render() {
+            yearSel.value = vy; monSel.value = vm;
+            hideTip();
+            daysEl.innerHTML = "";
+            const first = new Date(vy, vm - 1, 1).getDay();
+            const total = new Date(vy, vm, 0).getDate();
+            const tk = todayKey();
+            for (let i = 0; i < first; i++) daysEl.appendChild(Object.assign(document.createElement("span"), { className: "cal-blank" }));
+            for (let d = 1; d <= total; d++) {
+                const key = vy + "-" + p2(vm) + "-" + p2(d);
+                const wd = new Date(vy, vm - 1, d).getDay();
+                const name = HOLIDAYS[key];
+                const off = !!name || wd === 0 || wd === 6;
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "cal-day" + (off ? " off" : "") + (name ? " named" : "") + (key === tk ? " today" : "");
+                b.textContent = d;
+                b.dataset.key = key;
+                b.setAttribute("aria-label", vm + "月" + d + "日 " + (name || (off ? "週末假日" : "平日")));
+                daysEl.appendChild(b);
+            }
+            note.textContent = DATA_YEARS.includes(vy)
+                ? "國定假日依行政院人事行政總處公告的 " + vy + " 年辦公日曆表標示。"
+                : "國定假日目前收錄 " + DATA_YEARS[0] + "–" + DATA_YEARS[DATA_YEARS.length - 1] + " 年（已公告年份），其他年份只標示週末。";
+        }
+
+        daysEl.addEventListener("click", e => {
+            const b = e.target.closest(".cal-day");
+            if (!b) return;
+            e.stopPropagation();
+            if (b.classList.contains("picked") && !tip.hidden) { hideTip(); return; }
+            hideTip();
+            b.classList.add("picked");
+            const [y, m, d] = b.dataset.key.split("-").map(Number);
+            const wd = new Date(y, m - 1, d).getDay();
+            const name = HOLIDAYS[b.dataset.key];
+            let label, cls;
+            if (name) { label = name; cls = "tip-off"; }
+            else if (wd === 0 || wd === 6) { label = "週末假日"; cls = "tip-off"; }
+            else { label = "平日"; cls = "tip-work"; }
+            tip.innerHTML = "";
+            const dEl = document.createElement("span"); dEl.className = "tip-date"; dEl.textContent = y + "/" + m + "/" + d + "（" + WEEK[wd] + "）";
+            const lEl = document.createElement("span"); lEl.className = cls; lEl.textContent = label;
+            tip.append(dEl, lEl);
+            tip.hidden = false;
+            const cr = cal.getBoundingClientRect(), br = b.getBoundingClientRect();
+            let left = br.left - cr.left + br.width / 2;
+            tip.style.left = left + "px";
+            tip.style.top = (br.top - cr.top - 8) + "px";
+            const tr = tip.getBoundingClientRect();
+            if (tr.left < cr.left + 4) tip.style.left = (left + (cr.left + 4 - tr.left)) + "px";
+            if (tr.right > cr.right - 4) tip.style.left = (left - (tr.right - cr.right + 4)) + "px";
+        });
+        document.addEventListener("click", e => { if (!e.target.closest(".cal-day")) hideTip(); });
+        document.getElementById("calPrev").addEventListener("click", () => { if (--vm < 1) { vm = 12; vy--; } if (vy < 1900) { vy = 1900; vm = 1; } render(); });
+        document.getElementById("calNext").addEventListener("click", () => { if (++vm > 12) { vm = 1; vy++; } if (vy > 2100) { vy = 2100; vm = 12; } render(); });
+        document.getElementById("calToday").addEventListener("click", () => { [vy, vm] = todayKey().split("-").map(Number); render(); });
+        yearSel.addEventListener("change", () => { vy = +yearSel.value; render(); });
+        monSel.addEventListener("change", () => { vm = +monSel.value; render(); });
+        render();
     })();
 
     // 首頁打字效果
