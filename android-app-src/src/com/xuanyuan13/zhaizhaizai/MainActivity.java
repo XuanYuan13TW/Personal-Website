@@ -71,12 +71,23 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         setupWeb();
+        askNotificationOnce();
 
         if (state != null) web.restoreState(state);
         else {
             Uri data = getIntent() != null ? getIntent().getData() : null;
             web.loadUrl(data != null && isOwn(data) ? data.toString() : HOME);
         }
+    }
+
+    // Android 13 以上要先允許通知，倒數計時小工具時間到才能跳提醒
+    void askNotificationOnce() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        android.content.SharedPreferences p = getSharedPreferences("app", MODE_PRIVATE);
+        if (p.getBoolean("asked_notify", false)) return;
+        p.edit().putBoolean("asked_notify", true).apply();
+        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
     }
 
     int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }

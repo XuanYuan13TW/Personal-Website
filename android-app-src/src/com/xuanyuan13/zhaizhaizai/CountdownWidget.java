@@ -1,0 +1,137 @@
+package com.xuanyuan13.zhaizhaizai;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.os.Build;
+import android.os.SystemClock;
+import android.widget.RemoteViews;
+
+/** 倒數計時小工具：+30秒、+1分、+5分、+10分，開始、暫停、重設，時間到跳通知響鈴。 */
+public class CountdownWidget extends AppWidgetProvider {
+    static final String P = "com.xuanyuan13.zhaizhaizai.CD_";
+    static final String TOGGLE = P + "TOGGLE", RESET = P + "RESET", DONE = P + "DONE";
+    static final String ADD30S = P + "ADD30S", ADD1 = P + "ADD1", ADD5 = P + "ADD5", ADD10 = P + "ADD10";
+    static final String CHANNEL = "timer";
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) { render(c); }
+
+    @Override
+    public void onReceive(Context c, Intent intent) {
+        super.onReceive(c, intent);
+        String a = intent.getAction();
+        if (a == null || !a.startsWith(P)) return;
+        SharedPreferences p = W.prefs(c);
+        long now = SystemClock.elapsedRealtime();
+        boolean running = p.getBoolean("cd_run", false);
+        long remain = running ? p.getLong("cd_end", now) - now : p.getLong("cd_remain", 0);
+        long add = ADD30S.equals(a) ? 30000 : ADD1.equals(a) ? 60000 : ADD5.equals(a) ? 300000 : ADD10.equals(a) ? 600000 : 0;
+        SharedPreferences.Editor e = p.edit();
+        if (add > 0) {
+            remain = Math.min(Math.max(0, remain) + add, 99L * 3600000);
+            if (running) { e.putLong("cd_end", now + remain); schedule(c, now + remain); }
+            else e.putLong("cd_remain", remain);
+            e.putBoolean("cd_done", false);
+        } else if (TOGGLE.equals(a)) {
+            if (running) {
+                e.putBoolean("cd_run", false).putLong("cd_remain", Math.max(0, remain));
+                cancel(c);
+            } else if (remain > 0) {
+                e.putBoolean("cd_run", true).putLong("cd_end", now + remain).putBoolean("cd_done", false);
+                schedule(c, now + remain);
+            }
+        } else if (RESET.equals(a)) {
+            e.putBoolean("cd_run", false).putLong("cd_remain", 0).putBoolean("cd_done", false);
+            cancel(c);
+        } else if (DONE.equals(a)) {
+            if (!running) return;
+            e.putBoolean("cd_run", false).putLong("cd_remain", 0).putBoolean("cd_done", true);
+            notifyDone(c);
+        }
+        e.apply();
+        render(c);
+    }
+
+    static PendingIntent donePi(Context c) {
+        return W.action(c, CountdownWidget.class, DONE, 0, 299);
+    }
+
+    static void schedule(Context c, long at) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = donePi(c);
+        boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi);
+        else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi);
+    }
+
+    static void cancel(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) am.cancel(donePi(c));
+    }
+
+    @SuppressWarnings("deprecation")
+    static void notifyDone(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            if (nm.getNotificationChannel(CHANNEL) == null) {
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "倒數計時", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("倒數計時小工具時間到的提醒");
+                ch.enableVibration(true);
+                ch.setVibrationPattern(new long[]{0, 400, 200, 400, 200, 400});
+                ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                        new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+                nm.createNotificationChannel(ch);
+            }
+            b = new Notification.Builder(c, CHANNEL);
+        } else {
+            b = new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH)
+                    .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+                    .setVibrate(new long[]{0, 400, 200, 400, 200, 400});
+        }
+        b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("時間到！")
+                .setContentText("倒數計時結束了")
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setContentIntent(W.open(c, 20, ""));
+        try { nm.notify(13, b.build()); } catch (SecurityException ignored) { }
+    }
+
+    static void render(Context c) {
+        SharedPreferences p = W.prefs(c);
+        long now = SystemClock.elapsedRealtime();
+        boolean running = p.getBoolean("cd_run", false);
+        long remain = running ? p.getLong("cd_end", now) - now : p.getLong("cd_remain", 0);
+        boolean done = p.getBoolean("cd_done", false);
+        AppWidgetManager mgr = AppWidgetManager.getInstance(c);
+        for (int id : W.ids(c, CountdownWidget.class)) {
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_countdown);
+            v.setChronometerCountDown(R.id.cd_time, true);
+            // 倒數用的基準時間是「結束那一刻」，暫停時固定顯示剩餘時間
+            v.setChronometer(R.id.cd_time, now + Math.max(0, remain) + (running ? 0 : 999), null, running);
+            v.setTextColor(R.id.cd_time, done ? 0xFFF1C40F : 0xFFFFFFFF);
+            v.setTextViewText(R.id.cd_title, done ? "時間到！" : "倒數計時");
+            v.setTextViewText(R.id.cd_toggle, running ? "暫停" : "開始");
+            v.setOnClickPendingIntent(R.id.cd_toggle, W.action(c, CountdownWidget.class, TOGGLE, id, 200));
+            v.setOnClickPendingIntent(R.id.cd_reset, W.action(c, CountdownWidget.class, RESET, id, 201));
+            v.setOnClickPendingIntent(R.id.cd_add30s, W.action(c, CountdownWidget.class, ADD30S, id, 202));
+            v.setOnClickPendingIntent(R.id.cd_add1, W.action(c, CountdownWidget.class, ADD1, id, 203));
+            v.setOnClickPendingIntent(R.id.cd_add5, W.action(c, CountdownWidget.class, ADD5, id, 204));
+            v.setOnClickPendingIntent(R.id.cd_add10, W.action(c, CountdownWidget.class, ADD10, id, 205));
+            mgr.updateAppWidget(id, v);
+        }
+    }
+}

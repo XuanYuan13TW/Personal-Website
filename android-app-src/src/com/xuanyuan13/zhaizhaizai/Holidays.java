@@ -59,6 +59,10 @@ final class Holidays {
                 c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
     }
 
+    static String nameOf(Calendar c) {
+        return cache == null ? null : cache.get(key(c));
+    }
+
     static boolean isOff(Calendar c) {
         int wd = c.get(Calendar.DAY_OF_WEEK);
         return cache.containsKey(key(c)) || wd == Calendar.SATURDAY || wd == Calendar.SUNDAY;
