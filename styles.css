@@ -12,12 +12,6 @@ html, body {
     position: relative;
 }
 
-.web-link {
-    color: white;
-    font-weight: bold;
-    text-decoration: underline;
-}
-
 /* 導航欄樣式 */
 .navbar {
     display: flex;
@@ -220,36 +214,6 @@ html, body {
     }
 }
 
-/* 個人資料介面 */
-.profile-section {
-    text-align: left; /* 讓整個區塊內的文字靠左 */
-    position: relative; /* 讓這個區塊能夠相對於原本的位置移動 */
-    top: 80px; /* 控制內容往下移動，避免被導覽列擋住 */
-}
-
-/* 個人資料網頁的底邊 */
-.profile-section:last-child {
-    margin-bottom: 70px; /* 只對最後一個區塊增加底部間距 */
-}
-
-.profile-section {
-    padding: 1.5rem;
-    background-color: #161b22;
-    border-radius: 8px;
-    margin-bottom: 2rem;
-}
-
-.profile-section h2 {
-    border-bottom: 2px solid #F5DEB3;
-    padding-bottom: 10px;
-    text-align: left;
-}
-
-.profile-section p {
-    color: #c9d1d9;
-    line-height: 1.8;
-}
-
 /* 分隔線 */
 .section-divider {
     width: 80%; /* 設定分隔線的寬度 */
@@ -257,32 +221,6 @@ html, body {
     background-color: #F5DEB3; /* 設定顏色 */
     border: none; /* 移除預設邊框 */
     margin: 10px auto; /* 設定間距 */
-}
-
-/* 寫作目錄 */
-.novel-list {
-    text-align: center;
-    color: #F5DEB3;
-    list-style-position: inside;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-.novel-list ul {
-    padding: 0;
-    list-style: none;
-}
-
-.novel-list li::before {
-    content: "• ";
-    color: #F5DEB3;
-    font-size: 1.2rem;
-}
-
-.novel-list a {
-    color: #F5DEB3;
-    text-decoration: none;
 }
 
 /* 寫作內文 */
@@ -587,16 +525,6 @@ width: 100%;    /* 讓標題占滿整行 */
     margin-bottom: -10px;
 }
 
-.art-character {
-    max-width: 20%;
-    height: auto;
-}
-
-.art-large-drawing{
-    max-width: 40%;
-    height: auto;
-}
-
 /* 可放大圖片的樣式 */
 .zoomable {
     cursor: pointer;
@@ -765,7 +693,6 @@ width: 100%;    /* 讓標題占滿整行 */
     80% { transform: translate(-2px, -2px); }
     100% { transform: translate(0); }
 }
-
 
 /* 內容少的專區：側欄不再強制撐滿一整個螢幕高，頁尾跟著往上，盡量一頁看完 */
 @media (min-width: 769px) {

@@ -183,34 +183,8 @@
         </div>
     </footer>
     
+    <script src="js/site.js"></script>
     <script>
-        const menuToggle = document.querySelector('.menu-toggle');
-        const navLinks = document.querySelector('.nav-links');
-        menuToggle.addEventListener('click', () => {
-            navLinks.classList.toggle('active');
-        });
-
-        document.querySelectorAll(".toggle-button").forEach(button => {
-            button.addEventListener("click", () => {
-                const chapterList = button.closest(".novel-item").querySelector(".chapter-list");
-                if (chapterList.style.display === "block") {
-                    chapterList.style.display = "none";
-                    button.textContent = "▶";
-                } else {
-                    chapterList.style.display = "block";
-                    button.textContent = "▼";
-                }
-            });
-        });
-        document.addEventListener("DOMContentLoaded", function() {
-        const sidebar = document.getElementById("sidebar");
-        const sidebarToggle = document.getElementById("sidebar-toggle");
-
-        sidebarToggle.addEventListener("click", () => {
-            sidebar.classList.toggle("show");
-        });
-        });
-
         document.addEventListener("DOMContentLoaded", function () {
             const synopsisElement = document.querySelector(".synopsis");
             const wordCountElement = document.getElementById("word-count");

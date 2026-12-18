@@ -225,58 +225,9 @@
         </div>
     </footer>
 
+    <script src="js/site.js"></script>
     <script>
-        const menuToggle = document.querySelector('.menu-toggle');
-        const navLinks = document.querySelector('.nav-links');
-        menuToggle.addEventListener('click', () => {
-            navLinks.classList.toggle('active');
-        });
-
-        const canvas = document.getElementById("bgCanvas");
-        const ctx = canvas.getContext("2d");
-
-        function resizeCanvas() {
-            const heroSection = document.querySelector(".recommend-hero");
-            if (heroSection) {
-                canvas.width = window.innerWidth;
-                canvas.height = heroSection.offsetHeight;
-            }
-        }
-        window.addEventListener("resize", resizeCanvas);
-        resizeCanvas();
-
-        const shapes = [];
-        for (let i = 0; i < 45; i++) {
-            let r = Math.floor(Math.random() * 80) + 30;
-            let g = Math.floor(Math.random() * 80) + 30;
-            let b = Math.floor(Math.random() * 80) + 30;
-            shapes.push({
-                x: Math.random() * canvas.width,
-                y: Math.random() * canvas.height,
-                size: Math.random() * 36 + 10,
-                dx: Math.random() * 1.4 - 0.7,
-                dy: Math.random() * 1.4 - 0.7,
-                color: `rgba(${r}, ${g}, ${b}, 0.45)`
-            });
-        }
-
-        function animate() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = "rgba(13, 27, 42, 0.95)";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            shapes.forEach(shape => {
-                ctx.fillStyle = shape.color;
-                ctx.beginPath();
-                ctx.arc(shape.x, shape.y, shape.size, 0, Math.PI * 2);
-                ctx.fill();
-                shape.x += shape.dx;
-                shape.y += shape.dy;
-                if (shape.x <= 0 || shape.x >= canvas.width) shape.dx *= -1;
-                if (shape.y <= 0 || shape.y >= canvas.height) shape.dy *= -1;
-            });
-            requestAnimationFrame(animate);
-        }
-        animate();
+        initFloatingBg(".recommend-hero", { count: 45, maxSize: 36, speed: 1.4, alpha: 0.45 });
     </script>
 <script src="js/desktop-download.js"></script>
 <script src="js/back-to-top.js"></script>
