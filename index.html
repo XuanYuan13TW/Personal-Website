@@ -191,20 +191,24 @@
         .cal-week span { font-size: 0.8rem; color: rgba(255,255,255,0.5); padding-bottom: 0.3rem; }
         .cal-week span.we { color: rgba(241, 196, 15, 0.7); }
         .cal-day {
-            position: relative; margin: 2px auto; width: 38px; height: 38px; border-radius: 50%;
+            position: relative; margin: 2px auto; width: 46px; height: 46px; border-radius: 10px; padding: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
             border: none; background: transparent; font: inherit; font-size: 0.95rem; font-variant-numeric: tabular-nums;
             color: #fff; cursor: pointer; transition: background 0.15s;
         }
+        /* 國曆數字下方的小農曆 */
+        .cal-day .lunar { font-size: 0.6rem; font-weight: 400; color: rgba(255,255,255,0.45); margin-top: 2px; letter-spacing: 0; }
+        .cal-day.off .lunar { color: rgba(241,196,15,0.55); }
         .cal-day.off { color: #f1c40f; font-weight: 700; }
         .cal-day:hover, .cal-day.picked { background: rgba(245, 222, 179, 0.14); }
         .cal-day.today { box-shadow: inset 0 0 0 1.5px #F5DEB3; }
         .cal-day.named::after {
-            content: ""; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px;
+            content: ""; position: absolute; right: 4px; top: 4px; width: 4px; height: 4px;
             border-radius: 50%; background: #f1c40f;
         }
-        .cal-blank { height: 42px; }
+        .cal-blank { height: 50px; }
         /* 月曆固定保留 6 列，換月份時高度不變，背景就不會跟著伸縮 */
-        .cal-days { grid-auto-rows: 42px; min-height: 252px; align-content: start; }
+        .cal-days { grid-auto-rows: 50px; min-height: 300px; align-content: start; }
         .cal-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; font-size: 0.8rem; color: rgba(255,255,255,0.6); }
         .cal-today {
             border: 1px solid rgba(245,222,179,0.35); background: transparent; color: #F5DEB3; border-radius: 999px;
@@ -228,7 +232,7 @@
         .cal-tip .tip-date { display: block; font-size: 0.75rem; color: rgba(255,255,255,0.6); }
         .cal-tip .tip-off { color: #f1c40f; font-weight: 700; }
         .cal-tip .tip-work { color: #fff; font-weight: 700; }
-        @media (max-width: 480px) { .cal-day { width: 34px; height: 34px; } }
+        @media (max-width: 480px) { .cal-day { width: 40px; height: 44px; } .cal-day .lunar { font-size: 0.55rem; } }
         .left-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 420px); }
         .left-col .stopwatch { width: 100%; }
         /* 時鐘縮小，跟碼錶排在同一欄 */
@@ -592,6 +596,14 @@
         const tip = document.getElementById("calTip");
         const note = document.getElementById("calNote");
         const cal = document.querySelector(".mini-cal");
+        // 農曆用瀏覽器內建的中國曆換算，顯示成「11月10」，閏月顯示「閏6月01」
+        const lunarFmt = (() => { try { return new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "numeric", day: "numeric" }); } catch (e) { return null; } })();
+        function lunarText(y, m, d) {
+            if (!lunarFmt) return "";
+            const parts = lunarFmt.formatToParts(new Date(y, m - 1, d));
+            const mon = (parts.find(x => x.type === "month") || {}).value, day = (parts.find(x => x.type === "day") || {}).value;
+            return mon && day ? mon + "月" + String(day).padStart(2, "0") : "";
+        }
         const p2 = n => String(n).padStart(2, "0");
         const tpe = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
         const todayKey = () => tpe.format(new Date());
@@ -619,8 +631,10 @@
                 b.type = "button";
                 b.className = "cal-day" + (off ? " off" : "") + (name ? " named" : "") + (key === tk ? " today" : "");
                 b.textContent = d;
+                const ln = lunarText(vy, vm, d);
+                if (ln) b.appendChild(Object.assign(document.createElement("span"), { className: "lunar", textContent: ln }));
                 b.dataset.key = key;
-                b.setAttribute("aria-label", vm + "月" + d + "日 " + (name || (off ? "週末假日" : "平日")));
+                b.setAttribute("aria-label", vm + "月" + d + "日 " + (name || (off ? "週末假日" : "平日")) + (ln ? " 農曆" + ln : ""));
                 daysEl.appendChild(b);
             }
             note.textContent = DATA_YEARS.includes(vy)
