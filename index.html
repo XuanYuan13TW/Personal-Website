@@ -230,6 +230,8 @@
             border: 6px solid transparent; border-bottom: none; border-top-color: rgba(245,222,179,0.4);
         }
         .cal-tip .tip-date { display: block; font-size: 0.75rem; color: rgba(255,255,255,0.6); }
+        .cal-tip .tip-lunar { display: block; font-size: 0.75rem; color: rgba(245,222,179,0.75); margin-bottom: 2px; }
+        .cal-tip .tip-lunar:empty { display: none; }
         .cal-tip .tip-off { color: #f1c40f; font-weight: 700; }
         .cal-tip .tip-work { color: #fff; font-weight: 700; }
         @media (max-width: 480px) { .cal-day { width: 40px; height: 44px; } .cal-day .lunar { font-size: 0.55rem; } }
@@ -659,7 +661,9 @@
             tip.innerHTML = "";
             const dEl = document.createElement("span"); dEl.className = "tip-date"; dEl.textContent = y + "/" + m + "/" + d + "（" + WEEK[wd] + "）";
             const lEl = document.createElement("span"); lEl.className = cls; lEl.textContent = label;
-            tip.append(dEl, lEl);
+            const ln = lunarText(y, m, d);
+            const nEl = document.createElement("span"); nEl.className = "tip-lunar"; nEl.textContent = ln ? "農曆 " + ln : "";
+            tip.append(dEl, nEl, lEl);
             tip.hidden = false;
             const cr = cal.getBoundingClientRect(), br = b.getBoundingClientRect();
             let left = br.left - cr.left + br.width / 2;
