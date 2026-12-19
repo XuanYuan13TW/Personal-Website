@@ -14,11 +14,11 @@
         "transition:background .2s,color .2s,transform .2s}" +
         ".desktop-download:hover{background:#F5DEB3;color:#0D1B2A;transform:translateY(-1px)}" +
         ".desktop-download svg{width:18px;height:18px}" +
-        ".nav-dl{display:none}" +
+        ".nav-links .nav-dl{display:none}" +
         ".nav-dl a{display:inline-flex;align-items:center;gap:.45rem;color:#F5DEB3 !important}" +
         ".nav-dl svg{width:18px;height:18px}" +
         // 手機排版（漢堡選單）：下載收進選單裡，標題列不放圓按鈕
-        "@media (max-width:768px){.dl-btns{display:none}.nav-dl{display:list-item}}";
+        "@media (max-width:768px){.dl-btns{display:none}.nav-links .nav-dl{display:list-item}}";
     document.head.appendChild(css);
     var holder = document.createElement("span");
     holder.className = "dl-btns";
