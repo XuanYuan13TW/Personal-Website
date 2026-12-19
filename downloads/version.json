@@ -2,14 +2,14 @@
   "windows": {
     "version": 3,
     "name": "2.1",
-    "url": "downloads/ZhaiZhaiZai13.exe",
+    "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
     "sha256": "8f9b1951a19ecf51682bd5c100687785ece477ef78b3408275458785f9b242cb",
     "notes": "改名為宅十三助手"
   },
   "android": {
     "versionCode": 5,
     "versionName": "1.4",
-    "url": "downloads/ZhaiZhaiZai13.apk",
+    "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
     "sha256": "d4b60572b7a96adbaa96e727f43069c33e275240dd1bdafe9bb3ab7f97db88d4",
     "notes": "改名為宅十三助手"
   }
