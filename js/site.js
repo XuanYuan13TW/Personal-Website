@@ -40,8 +40,9 @@
             toast.textContent = msg;
             toast.classList.add("show");
             clearTimeout(hide);
-            if (!/中…$/.test(msg)) hide = setTimeout(() => toast.classList.remove("show"), 6000);
+            if (!/中…$/.test(msg)) hide = setTimeout(() => toast.classList.remove("show"), 4000);
         };
+        toast.addEventListener("click", () => toast.classList.remove("show"));   // 點一下就關掉
         li.querySelector("button").addEventListener("click", e => { e.stopPropagation(); navLinks.classList.remove("active"); upd(); });
     }
 

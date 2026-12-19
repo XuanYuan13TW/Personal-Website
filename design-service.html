@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>宅宅仔十三－找我設計</title>
-    <link rel="stylesheet" href="styles.css?v=20261219e">
+    <link rel="stylesheet" href="styles.css?v=20261219j">
     <link rel="icon" href="images/13.png" type="image/png">
     <style>
         body {
@@ -23,7 +23,7 @@
         }
         .fade-in-active {
             opacity: 1;
-            transform: translateY(0);
+            transform: none; /* 不能留 translateY(0)，否則 fixed 的提示框、按鈕會跟著頁面跑到最下面 */
         }
         .search-button {
             background: none;
@@ -109,7 +109,7 @@
             </div>
         </footer>
     </div>
-    <script src="js/site.js?v=20261219e"></script>
+    <script src="js/site.js?v=20261219j"></script>
     <script>
         window.addEventListener("load", function () {
             document.body.classList.add("fade-in-active");
