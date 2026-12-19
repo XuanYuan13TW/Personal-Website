@@ -7,10 +7,10 @@
     "notes": "改名為宅十三助手"
   },
   "android": {
-    "versionCode": 7,
-    "versionName": "1.6",
+    "versionCode": 8,
+    "versionName": "1.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "5251efee9e93c3c0c9e0c7bbaff1e01a1aef72e9cbc3995335f137182adac3e4",
-    "notes": "天氣小工具改用系統排程更新"
+    "sha256": "d4f1f812c1651fe983ec0fed6e28acae4f5cd0e71c3190bc31e872fbe028f244",
+    "notes": "天氣小工具更新按鈕更明顯、更新更快"
   }
 }
