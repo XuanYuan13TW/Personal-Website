@@ -1,0 +1,163 @@
+// 全站配色切換：藍金（原本）、白金、黑金、粉黑、綠白、黑紅
+// 做法：網站原本的顏色都寫死在 CSS 裡，這裡在載入後把「原本的配色」逐一換成所選配色，
+// 不用改動每一頁的樣式。選擇存在 localStorage，全站共用。
+(function () {
+    var THEMES = {
+        bluegold: { name: "藍金" },
+        whitegold: { name: "白金", light: true, bgA: [226, 218, 200], bgB: [252, 249, 242], accent: [160, 120, 34], text: [40, 34, 28], shade: [255, 255, 255], canvas: "invert(1) hue-rotate(180deg) sepia(.35) brightness(1.05) opacity(.35)" },
+        blackgold: { name: "黑金", bgA: [0, 0, 0], bgB: [28, 26, 22], accent: [218, 180, 70], text: [255, 255, 255], shade: [0, 0, 0], canvas: "grayscale(1) brightness(.75)" },
+        pinkblack: { name: "粉黑", bgA: [6, 3, 5], bgB: [34, 18, 27], accent: [255, 150, 196], text: [255, 255, 255], shade: [0, 0, 0], canvas: "grayscale(1) sepia(1) hue-rotate(280deg) saturate(1.6) brightness(.7)" },
+        greenwhite: { name: "綠白", light: true, bgA: [204, 228, 210], bgB: [246, 252, 247], accent: [28, 124, 72], text: [30, 46, 30], shade: [255, 255, 255], canvas: "invert(1) hue-rotate(180deg) sepia(.4) hue-rotate(60deg) brightness(1.05) opacity(.35)" },
+        blackred: { name: "黑紅", bgA: [0, 0, 0], bgB: [34, 12, 12], accent: [228, 46, 56], text: [255, 255, 255], shade: [0, 0, 0], canvas: "grayscale(1) sepia(1) hue-rotate(320deg) saturate(2.2) brightness(.6)" }
+    };
+    var KEY = "zzTheme";
+    var id = "bluegold";
+    try { id = localStorage.getItem(KEY) || "bluegold"; } catch (e) { }
+    if (!THEMES[id]) id = "bluegold";
+    var T = THEMES[id];
+    window.ZZTheme = { themes: THEMES, current: id, set: function (k) { try { localStorage.setItem(KEY, k); } catch (e) { } location.reload(); } };
+    if (id === "bluegold") { addPicker(); return; }
+
+    var mix = function (a, b, t) { return [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * t); }); };
+    var ACC = [245, 222, 179];
+    function mapRGB(r, g, b) {
+        if (r === 245 && g === 222 && b === 179) return T.accent;
+        if ((r === 255 && g === 240 && b === 207) || (r === 232 && g === 200 && b === 130)) return mix(T.accent, [255, 255, 255], .35);
+        if (r === 99 && g === 86 && b === 61) return mix(T.accent, T.bgA, .55);          // 側目錄選中的深金
+        if (r === 255 && g === 255 && b === 255) return T.text;
+        if (T.light && r === 241 && g === 196 && b === 15) return mix(T.accent, T.text, .15);   // 假日黃字在淺色底看不清楚
+        if (r === 0 && g === 0 && b === 0) return T.shade;
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b), L = (mx + mn) / 510;
+        if (L < 0.24 && b > r + 5) return mix(T.bgA, T.bgB, Math.min(1, L / 0.2));         // 深藍底色系
+        if (T.light && L > 0.6 && b > r + 10 && mx - mn > 25) return mix(T.text, T.bgB, .45); // 淡藍字（淺色配色要換深）
+        return null;
+    }
+    function hex2rgb(h) {
+        h = h.slice(1);
+        if (h.length === 3) h = h.replace(/(.)/g, "$1$1");
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+    function mapText(s) {
+        if (!s || s.indexOf("rgb") < 0 && s.indexOf("#") < 0 && !/\b(white|black)\b/i.test(s)) return s;
+        s = s.replace(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)\s*(?:[,/]\s*([\d.]+%?))?\s*\)/g, function (m, r, g, b, a) {
+            var o = mapRGB(+r, +g, +b);
+            if (!o) return m;
+            return a !== undefined ? "rgba(" + o.join(", ") + ", " + a + ")" : "rgb(" + o.join(", ") + ")";
+        });
+        s = s.replace(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, function (m) {
+            var c = hex2rgb(m), o = mapRGB(c[0], c[1], c[2]);
+            return o ? "rgb(" + o.join(", ") + ")" : m;
+        });
+        s = s.replace(/(:\s*)(white|black)\b/gi, function (m, p, w) {
+            var o = w.toLowerCase() === "white" ? T.text : T.shade;
+            return p + "rgb(" + o.join(", ") + ")";
+        });
+        return s;
+    }
+
+    var doneSheets = new WeakSet(), doneEls = new WeakMap();
+    function doRules(rules) {
+        for (var i = 0; i < rules.length; i++) {
+            var r = rules[i];
+            if (r.cssRules && !r.style) { doRules(r.cssRules); continue; }
+            if (r.style) {
+                var t = r.style.cssText, n = mapText(t);
+                if (n !== t) r.style.cssText = n;
+                if (r.cssRules) doRules(r.cssRules);
+            }
+        }
+    }
+    function doSheets() {
+        for (var i = 0; i < document.styleSheets.length; i++) {
+            var sh = document.styleSheets[i];
+            if (doneSheets.has(sh)) continue;
+            var rules;
+            try { rules = sh.cssRules; } catch (e) { continue; }    // 外站樣式讀不到，略過
+            if (!rules) continue;
+            doneSheets.add(sh);
+            doRules(rules);
+        }
+    }
+    function doEl(el) {
+        if (!el.getAttribute || (el.closest && el.closest(".zz-theme, .city-scene"))) return;   // 首頁城市場景改用整體濾鏡
+        var st = el.getAttribute("style");
+        if (st && doneEls.get(el) !== st) {
+            var n = mapText(st);
+            doneEls.set(el, n);
+            if (n !== st) el.setAttribute("style", n);
+        }
+    }
+    function doTree(root) {
+        doEl(root);
+        if (root.querySelectorAll) root.querySelectorAll("[style]").forEach(doEl);
+    }
+
+    // 先把底色換掉，避免閃一下原本的藍色
+    var pre = document.createElement("style");
+    pre.textContent = "html,body{background-color:rgb(" + mix(T.bgA, T.bgB, .4).join(",") + ") !important;color:rgb(" + T.text.join(",") + ")}" +
+        (T.canvas ? "canvas,.animated-bg,.city-skyline,.city-street,.crowd,.city-haze{filter:" + T.canvas + "}" : "");
+    (document.head || document.documentElement).appendChild(pre);
+    doneSheets.add(pre.sheet);
+    document.documentElement.setAttribute("data-theme", id);
+
+    function run() { doSheets(); doTree(document.body || document.documentElement); }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { run(); addPicker(); });
+    else { run(); addPicker(); }
+    window.addEventListener("load", run);
+    new MutationObserver(function (ms) {
+        var sheets = false;
+        ms.forEach(function (m) {
+            if (m.type === "attributes") doEl(m.target);
+            m.addedNodes && m.addedNodes.forEach(function (n) {
+                if (n.nodeType !== 1) return;
+                if (n.tagName === "STYLE" || n.tagName === "LINK") sheets = true;
+                doTree(n);
+            });
+        });
+        if (sheets) doSheets();
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+
+    // 配色選擇按鈕：標題列網站名稱旁的調色盤
+    function addPicker() {
+        if (window.__zzPicker) return;
+        if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", addPicker); return; }
+        var box = document.querySelector(".logo-container");
+        if (!box) return;
+        window.__zzPicker = true;
+        var css = document.createElement("style");
+        css.textContent =
+            ".zz-theme{position:relative;display:inline-flex;margin-left:.45rem}" +
+            ".zz-theme>button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(245,222,179,.5);background:rgba(245,222,179,.06);color:#F5DEB3;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}" +
+            ".zz-theme>button:hover{background:rgba(245,222,179,.18)}" +
+            ".zz-theme svg{width:18px;height:18px}" +
+            ".zz-theme-pop{position:absolute;top:42px;left:0;z-index:3000;display:none;grid-template-columns:repeat(3,auto);gap:8px;padding:10px;border-radius:12px;background:rgba(4,9,15,.97);border:1px solid rgba(245,222,179,.3);box-shadow:0 10px 26px rgba(0,0,0,.5)}" +
+            ".zz-theme.open .zz-theme-pop{display:grid}" +
+            ".zz-theme-pop button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:1px solid transparent;border-radius:10px;padding:6px 8px;color:#fff;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}" +
+            ".zz-theme-pop button:hover,.zz-theme-pop button.on{border-color:rgba(245,222,179,.6)}" +
+            ".zz-theme-pop i{display:block;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.3)}" +
+            "@media (max-width:420px){.zz-theme>button{width:30px;height:30px}.zz-theme{margin-left:.3rem}}";
+        document.head.appendChild(css);
+        var wrap = document.createElement("span");
+        wrap.className = "zz-theme";
+        wrap.innerHTML = '<button type="button" aria-label="切換配色" title="切換配色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.1-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></button><div class="zz-theme-pop" role="menu"></div>';
+        var pop = wrap.querySelector(".zz-theme-pop");
+        var SW = {
+            bluegold: "linear-gradient(135deg,#0D1B2A 50%,#F5DEB3 50%)", whitegold: "linear-gradient(135deg,#FCF9F2 50%,#A88028 50%)",
+            blackgold: "linear-gradient(135deg,#000 50%,#DAB446 50%)", pinkblack: "linear-gradient(135deg,#FF96C4 50%,#000 50%)",
+            greenwhite: "linear-gradient(135deg,#1E844E 50%,#F6FCF7 50%)", blackred: "linear-gradient(135deg,#000 50%,#E42E38 50%)"
+        };
+        Object.keys(THEMES).forEach(function (k) {
+            var b = document.createElement("button");
+            b.type = "button";
+            if (k === id) b.className = "on";
+            b.innerHTML = '<i style="background:' + SW[k] + '"></i>' + THEMES[k].name;
+            b.addEventListener("click", function (e) { e.stopPropagation(); window.ZZTheme.set(k); });
+            pop.appendChild(b);
+        });
+        wrap.firstChild.addEventListener("click", function (e) { e.stopPropagation(); wrap.classList.toggle("open"); });
+        document.addEventListener("click", function () { wrap.classList.remove("open"); });
+        var after = box.querySelector(".dl-btns");
+        box.appendChild(wrap);
+        if (after) box.insertBefore(wrap, after);
+    }
+})();
