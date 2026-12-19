@@ -95,7 +95,7 @@
     // 先把底色換掉，避免閃一下原本的藍色
     var pre = document.createElement("style");
     pre.textContent = "html,body{background-color:rgb(" + mix(T.bgA, T.bgB, .4).join(",") + ") !important;color:rgb(" + T.text.join(",") + ")}" +
-        (T.canvas ? "canvas,.animated-bg,.city-skyline,.city-street,.crowd,.city-haze{filter:" + T.canvas + "}" : "");
+        (T.canvas ? ".hero canvas,#reaperCanvas,.animated-bg,.city-skyline,.city-street,.crowd,.city-haze{filter:" + T.canvas + "}" : "");
     (document.head || document.documentElement).appendChild(pre);
     doneSheets.add(pre.sheet);
     document.documentElement.setAttribute("data-theme", id);
