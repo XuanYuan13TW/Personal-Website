@@ -118,6 +118,25 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public boolean saveImage(String b64, String name) {
+                return Wallpaper.save(MainActivity.this, b64, name);
+            }
+
+            @android.webkit.JavascriptInterface
+            public void setWallpaper(String hex) {
+                Wallpaper.ask(MainActivity.this, hex, new Wallpaper.Say() {
+                    public void say(final String msg) {
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                String js = "window.onZZWallpaper&&window.onZZWallpaper(" + org.json.JSONObject.quote(msg) + ")";
+                                if (web != null) web.evaluateJavascript(js, null);
+                            }
+                        });
+                    }
+                });
+            }
+
+            @android.webkit.JavascriptInterface
             public void setTheme(String k) {
                 if (T.set(app, k)) refreshWidgets(app);
             }
