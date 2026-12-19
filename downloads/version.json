@@ -7,10 +7,10 @@
     "notes": "選單加一鍵更新軟體"
   },
   "android": {
-    "versionCode": 9,
+    "versionCode": 10,
     "versionName": "1.8",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "0b62b4ada7cfc2af9651539bd667b7ad103f1ad9c68b317b8647efd1188530fb",
+    "sha256": "778ac4b664e1404c17c2a294fdaeead5be5156b5b6ad62cb1928bcbebb349737",
     "notes": "選單加一鍵更新軟體"
   }
 }
