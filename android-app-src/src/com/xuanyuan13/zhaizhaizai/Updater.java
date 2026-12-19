@@ -150,7 +150,7 @@ public class Updater extends BroadcastReceiver {
             b = new Notification.Builder(c);
         }
         b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("宅宅仔十三有新版本" + (readyName.isEmpty() ? "" : " " + readyName))
+                .setContentTitle("宅十三助手有新版本" + (readyName.isEmpty() ? "" : " " + readyName))
                 .setContentText("點一下安裝更新")
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 0, confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

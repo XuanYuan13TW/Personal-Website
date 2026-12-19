@@ -1,4 +1,4 @@
-// 宅宅仔十三 電腦版
+// 宅十三助手 電腦版
 // 開啟時直接載入正式網站，內容永遠和網站同步。
 // 加上 --widget 參數會改開「桌面精靈」：右下角的小視窗，放時鐘、碼錶、倒數、行事曆。
 package main
@@ -22,8 +22,8 @@ const (
 	widgetURL  = siteURL + "widget.html"
 	siteOrigin = "https://xuanyuan13tw.github.io"
 	sitePath   = "/Personal-Website/"
-	appTitle   = "宅宅仔十三"
-	widgetTtl  = "宅宅仔十三 桌面精靈"
+	appTitle   = "宅十三助手"
+	widgetTtl  = "宅十三助手 桌面精靈"
 	runKey     = `Software\Microsoft\Windows\CurrentVersion\Run`
 	runName    = "ZhaiZhaiZai13Widget"
 
@@ -156,7 +156,7 @@ p{color:rgba(255,255,255,.65);margin:0 0 20px;font-size:.95rem}
 button{background:#F5DEB3;color:#0D1B2A;border:none;border-radius:10px;padding:10px 26px;font-size:1rem;font-weight:700;cursor:pointer;margin:4px}
 button:hover{background:#fff0cf}
 </style></head><body><div class="box"><h1>連不上網站</h1>
-<p>宅宅仔十三的內容都來自網站，請確認網路連線後再試一次。</p>
+<p>宅十三助手的內容都來自網站，請確認網路連線後再試一次。</p>
 <button onclick="this.textContent='連線中…';window.retry()">重新連線</button>
 <button id="x" style="display:none" onclick="window.widgetClose()">關閉</button></div>
 <script>if(window.widgetClose)document.getElementById("x").style.display="inline-block";</script></body></html>`
@@ -469,7 +469,7 @@ type tray struct {
 }
 
 func (t *tray) setTip(st widgetSettings) {
-	tip := "宅宅仔十三 桌面精靈"
+	tip := "宅十三助手 桌面精靈"
 	if st.Locked {
 		tip += "（已鎖定：點不到，按這裡解鎖）"
 	}
@@ -546,7 +546,7 @@ func runWidget() {
 		st.Locked = on
 		update()
 		if on {
-			t.balloon("桌面精靈已鎖定", "現在滑鼠會直接穿過它，點不到。要解鎖，請按右下角通知區的宅宅仔十三圖示。")
+			t.balloon("桌面精靈已鎖定", "現在滑鼠會直接穿過它，點不到。要解鎖，請按右下角通知區的宅十三助手圖示。")
 		}
 	}
 
@@ -653,7 +653,7 @@ func runWidget() {
 	addIcon()
 	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
 	if st.Locked {
-		t.balloon("桌面精靈目前是鎖定狀態", "滑鼠會穿過它。要解鎖，請按右下角通知區的宅宅仔十三圖示。")
+		t.balloon("桌面精靈目前是鎖定狀態", "滑鼠會穿過它。要解鎖，請按右下角通知區的宅十三助手圖示。")
 	}
 
 	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
@@ -661,7 +661,7 @@ func runWidget() {
 	// 自動更新完成：桌面精靈重新啟動成新版
 	autoUpdate(func(name string) {
 		v.Dispatch(func() {
-			t.balloon("宅宅仔十三已自動更新", "桌面精靈會重新開啟成新版 "+name+"。")
+			t.balloon("宅十三助手已自動更新", "桌面精靈會重新開啟成新版 "+name+"。")
 			restartSelf("--widget", "--after-update")
 			v.Terminate()
 		})
@@ -727,7 +727,7 @@ func runWidget() {
 
 // 主程式右下角的「已更新」提示
 func updatedToast(name string) string {
-	msg := "宅宅仔十三已自動更新"
+	msg := "宅十三助手已自動更新"
 	if name != "" {
 		msg += "到 " + name
 	}

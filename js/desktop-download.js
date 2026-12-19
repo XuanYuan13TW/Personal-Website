@@ -19,13 +19,13 @@
     a.className = "desktop-download";
     if (android) {
         a.href = base + "downloads/ZhaiZhaiZai13.apk";
-        a.setAttribute("download", "宅宅仔十三手機版.apk");
-        a.title = "Android 手機版，內容和網站同步";
+        a.setAttribute("download", "宅十三助手.apk");
+        a.title = "宅十三助手 Android 版，內容和網站同步，會自動更新";
         a.textContent = "⬇ 手機版下載";
     } else {
         a.href = base + "downloads/ZhaiZhaiZai13.exe";
-        a.setAttribute("download", "宅宅仔十三電腦版.exe");
-        a.title = "Windows 10／11 電腦版，內容和網站同步";
+        a.setAttribute("download", "宅十三助手.exe");
+        a.title = "宅十三助手 Windows 10／11 版，內容和網站同步，會自動更新";
         a.textContent = "⬇ 電腦版下載";
     }
     box.appendChild(a);

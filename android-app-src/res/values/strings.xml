@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">宅宅仔十三</string>
+    <string name="app_name">宅十三助手</string>
     <string name="w_clock">時鐘與連假</string>
     <string name="w_stopwatch">碼錶</string>
     <string name="w_countdown">倒數計時</string>
