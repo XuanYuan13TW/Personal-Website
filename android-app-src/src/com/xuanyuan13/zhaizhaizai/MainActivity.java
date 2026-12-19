@@ -296,6 +296,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         web.onPause();
+        if (Updater.front == this) Updater.front = null;
         CookieManager.getInstance().flush();
     }
 
@@ -303,6 +304,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        Updater.front = this;
+        Updater.check(this);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        Updater.onBackground(this);
     }
 
     @Override

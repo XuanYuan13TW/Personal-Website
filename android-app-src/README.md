@@ -15,3 +15,9 @@ Android App，開啟後直接載入 https://xuanyuan13tw.github.io/Personal-Webs
 
 需要 javac、apktool 2.10.0 內附的 aapt2 與 android-framework.jar、API 35 的 android.jar、dalvik-exchange、zipalign、apksigner。
 更新版要用同一把簽章金鑰，手機才能直接覆蓋安裝。產生的 build/ZhaiZhaiZai13.apk 放到 ../downloads/ 覆蓋即可。
+
+## 自動更新（1.3 起）
+
+開 App 時（30 分鐘內最多一次）讀 `downloads/version.json`，`android.versionCode` 比較大就在背景下載 APK、核對 SHA-256，用 PackageInstaller 安裝。Android 12 以上、目前版本是 App 自己裝的，會在 App 退到背景時直接更新，不跳確認。其他情況跳出系統的更新確認，按一下安裝。
+
+發布新版：`VCODE=<加 1> VNAME=<版本> bash build.sh`，APK 放到 `downloads/`，再改 `downloads/version.json` 的 `android.versionCode`、`versionName`、`sha256`。

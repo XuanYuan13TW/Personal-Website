@@ -15,3 +15,9 @@ Windows 桌面程式，開啟後直接載入 https://xuanyuan13tw.github.io/Pers
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o ZhaiZhaiZai13.exe .
 
 把產生的 ZhaiZhaiZai13.exe 放到 ../downloads/ 覆蓋即可。
+
+## 自動更新（2.0 起）
+
+程式開啟 15 秒後和之後每 6 小時讀 `downloads/version.json`，`windows.version` 大於程式裡的 `appVersion` 就在背景下載、核對 SHA-256、換掉 exe。主程式下次開啟生效，桌面精靈會自己重開成新版。
+
+發布新版：把 update.go 的 `appVersion` 加 1，建置後放到 `downloads/`，再改 `downloads/version.json` 的 `windows.version` 和 `sha256`（`sha256sum downloads/ZhaiZhaiZai13.exe`）。

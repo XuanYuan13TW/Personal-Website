@@ -92,8 +92,8 @@ const (
 var (
 	gwlStyle      = ^uintptr(15) // -16
 	gwlExStyle    = ^uintptr(19) // -20
-	hwndTopmost   = ^uintptr(0) // -1
-	hwndNoTopmost = ^uintptr(1) // -2
+	hwndTopmost   = ^uintptr(0)  // -1
+	hwndNoTopmost = ^uintptr(1)  // -2
 )
 
 type rect struct{ Left, Top, Right, Bottom int32 }
@@ -249,6 +249,9 @@ func runMain() {
 	v.Init(linkScript)
 	v.Init(widgetButtonScript)
 	load(v, siteURL)
+	autoUpdate(func(name string) {
+		v.Dispatch(func() { v.Eval(updatedToast(name)) })
+	})
 	v.Run()
 }
 
@@ -486,7 +489,20 @@ func (t *tray) balloon(title, text string) {
 
 func runWidget() {
 	// 只開一個桌面精靈；已經開著就把它叫到前面
-	if _, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13WidgetMutex")); err == windows.ERROR_ALREADY_EXISTS {
+	// 自動更新後重新啟動時，等舊的桌面精靈結束
+	wait := 0
+	for _, a := range os.Args[1:] {
+		if a == "--after-update" {
+			wait = 50
+		}
+	}
+	mtx, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13WidgetMutex"))
+	for ; err == windows.ERROR_ALREADY_EXISTS && wait > 0; wait-- {
+		windows.CloseHandle(mtx)
+		time.Sleep(200 * time.Millisecond)
+		mtx, err = windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13WidgetMutex"))
+	}
+	if err == windows.ERROR_ALREADY_EXISTS {
 		if h, _, _ := procFindWindow.Call(0, uintptr(unsafe.Pointer(utf16(widgetTtl)))); h != 0 {
 			procShowWindow.Call(h, swRestore)
 			procSetForeground.Call(h)
@@ -642,6 +658,14 @@ func runWidget() {
 
 	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
 	_ = v.Bind("widgetClose", func() { v.Dispatch(func() { v.Terminate() }) })
+	// 自動更新完成：桌面精靈重新啟動成新版
+	autoUpdate(func(name string) {
+		v.Dispatch(func() {
+			t.balloon("宅宅仔十三已自動更新", "桌面精靈會重新開啟成新版 "+name+"。")
+			restartSelf("--widget", "--after-update")
+			v.Terminate()
+		})
+	})
 	_ = v.Bind("widgetDrag", func() {
 		v.Dispatch(func() {
 			procReleaseCapture.Call()
@@ -701,7 +725,20 @@ func runWidget() {
 	v.Run()
 }
 
+// 主程式右下角的「已更新」提示
+func updatedToast(name string) string {
+	msg := "宅宅仔十三已自動更新"
+	if name != "" {
+		msg += "到 " + name
+	}
+	msg += "，下次開啟生效"
+	return `(function(){var d=document.createElement("div");d.textContent=` + fmt.Sprintf("%q", msg) + `;` +
+		`d.style.cssText="position:fixed;right:20px;bottom:24px;z-index:99999;padding:10px 16px;border-radius:12px;background:rgba(6,14,26,.92);color:#F5DEB3;border:1px solid rgba(245,222,179,.5);font:600 14px 'Microsoft JhengHei',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45)";` +
+		`document.body.appendChild(d);setTimeout(function(){d.remove()},8000)})()`
+}
+
 func main() {
+	cleanupOldExe()
 	for _, a := range os.Args[1:] {
 		if a == "--widget" || a == "/widget" {
 			runWidget()
