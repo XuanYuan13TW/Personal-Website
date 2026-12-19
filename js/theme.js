@@ -132,8 +132,8 @@
             ".zz-theme>button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(245,222,179,.5);background:rgba(245,222,179,.06);color:#F5DEB3;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}" +
             ".zz-theme>button:hover{background:rgba(245,222,179,.18)}" +
             ".zz-theme svg{width:18px;height:18px}" +
-            ".zz-theme-pop{position:absolute;top:42px;left:0;z-index:3000;display:none;grid-template-columns:repeat(3,auto);gap:8px;padding:10px;border-radius:12px;background:rgba(4,9,15,.97);border:1px solid rgba(245,222,179,.3);box-shadow:0 10px 26px rgba(0,0,0,.5)}" +
-            ".zz-theme.open .zz-theme-pop{display:grid}" +
+            ".zz-theme-pop{position:absolute;top:42px;left:0;z-index:3000;display:none;grid-template-columns:repeat(3,auto);gap:6px;padding:8px;border-radius:12px;background:rgba(4,9,15,.97);border:1px solid rgba(245,222,179,.3);box-shadow:0 10px 26px rgba(0,0,0,.5)}" +
+            ".zz-theme.open .zz-theme-pop{display:grid;max-width:calc(100vw - 16px);box-sizing:border-box}" +
             ".zz-theme-pop button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:1px solid transparent;border-radius:10px;padding:6px 8px;color:#fff;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}" +
             ".zz-theme-pop button:hover,.zz-theme-pop button.on{border-color:rgba(245,222,179,.6)}" +
             ".zz-theme-pop i{display:block;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.3)}" +
