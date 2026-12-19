@@ -7,10 +7,10 @@
     "notes": "選單加一鍵更新軟體"
   },
   "android": {
-    "versionCode": 10,
-    "versionName": "1.8",
+    "versionCode": 11,
+    "versionName": "1.9",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "778ac4b664e1404c17c2a294fdaeead5be5156b5b6ad62cb1928bcbebb349737",
-    "notes": "選單加一鍵更新軟體"
+    "sha256": "b41cb7a90d8f93c9a40dc37a0b5b474ac6ec82e26803faeb30a6f542b371833a",
+    "notes": "天氣小工具讀最新測站觀測，跟 App 內一致"
   }
 }

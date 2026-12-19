@@ -59,7 +59,7 @@ public class WeatherWidget extends AppWidgetProvider {
     static String read(String url) throws Exception {
         java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
         h.setConnectTimeout(6000);    // 背景被擋時不要卡太久，交給系統排程重試
-        h.setReadTimeout(15000);
+        h.setReadTimeout(30000);
         h.setUseCaches(false);
         if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
         java.io.InputStream in = h.getInputStream();
@@ -86,7 +86,9 @@ public class WeatherWidget extends AppWidgetProvider {
                     if (cj == null || cj.optJSONObject(town) == null) {
                         county = "臺北市"; town = "中正區"; cj = counties.getJSONObject(county);
                     }
-                    p.edit().putString("wx_data", cj.getJSONObject(town).toString())
+                    JSONObject tj = cj.getJSONObject(town);
+                    liveObs(tj);
+                    p.edit().putString("wx_data", tj.toString())
                             .putString("wx_place", county + " " + town)
                             .putString("wx_updated", all.optString("updated"))
                             .putString("wx_status", "").putString("wx_err", "").apply();
@@ -102,6 +104,52 @@ public class WeatherWidget extends AppWidgetProvider {
                 if (done != null) done.run();
             }
         }).start();
+    }
+
+    /**
+     * GitHub 排程常延遲，資料超過 40 分鐘就直接讀氣象署測站最新觀測（跟網站首頁一樣），
+     * 讓小工具和 App 裡顯示的時間、溫度一致。只下載那個測站所在的檔。
+     */
+    static void liveObs(JSONObject t) {
+        try {
+            String sid = t.optString("sid", "");
+            if (sid.isEmpty()) return;
+            long obs = parseTime(t.optString("obsTime", ""));
+            if (obs > 0 && System.currentTimeMillis() - obs < 40 * 60 * 1000L) return;
+            String file = Character.isDigit(sid.charAt(0)) ? "O-A0003-001" : "O-A0001-001";
+            JSONObject j = new JSONObject(read("https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/" + file + ".json"));
+            JSONArray st = j.getJSONObject("cwaopendata").getJSONObject("dataset").getJSONArray("Station");
+            for (int i = 0; i < st.length(); i++) {
+                JSONObject s = st.getJSONObject(i);
+                if (!sid.equals(s.optString("StationId"))) continue;
+                String time = s.getJSONObject("ObsTime").optString("DateTime");
+                if (parseTime(time) <= obs) return;
+                JSONObject we = s.getJSONObject("WeatherElement");
+                double temp = we.optDouble("AirTemperature", -99), hum = we.optDouble("RelativeHumidity", -99);
+                if (temp > -90) t.put("temp", temp);
+                if (hum > -90) t.put("humidity", hum);
+                if (sid.equals(t.optString("rid"))) {
+                    JSONObject now = we.optJSONObject("Now");
+                    double rain = now == null ? -99 : now.optDouble("Precipitation", -99);
+                    if (rain > -90) t.put("rain", rain);
+                }
+                t.put("obsTime", time);
+                return;
+            }
+        } catch (Throwable ignored) {
+            // 讀不到就用原本的資料
+        }
+    }
+
+    static long parseTime(String iso) {
+        try {
+            String s = iso.length() > 19 ? iso.substring(0, 19) : iso;
+            SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            in.setTimeZone(TimeZone.getTimeZone(iso.endsWith("Z") ? "UTC" : "Asia/Taipei"));
+            return in.parse(s).getTime();
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     static String icon(int code) {
