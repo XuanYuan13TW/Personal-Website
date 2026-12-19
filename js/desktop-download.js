@@ -1,4 +1,4 @@
-// 全站共用：左上角下載標籤。電腦顯示「電腦版下載」和「手機版下載」，Android 手機只顯示「手機版下載」，在 App 裡不顯示
+// 全站共用：左上角下載標籤。電腦顯示「電腦版下載」和「手機版下載」（視窗縮窄也顯示），Android 手機只顯示「手機版下載」，在 App 裡不顯示
 (function () {
     var ua = navigator.userAgent;
     if (/ZhaiZhaiZai13App/.test(ua)) return;
@@ -15,7 +15,7 @@
         ".dl-stack{display:inline-flex;flex-direction:column;gap:3px;margin-left:.4rem}" +
         ".dl-stack .desktop-download{margin-left:0;font-size:.68rem;padding:.08rem .6rem;justify-content:center}" +
         (android ? "@media (max-width:420px){.desktop-download{font-size:.7rem;padding:.2rem .55rem;margin-left:.2rem}}"
-                 : "@media (max-width:900px){.desktop-download,.dl-stack{display:none}}");
+                 : "@media (max-width:420px){.dl-stack .desktop-download{font-size:.62rem;padding:.05rem .45rem}}");
     document.head.appendChild(css);
     var holder = box;
     if (!android) {   // 電腦上兩個按鈕上下疊，不佔導覽列寬度
