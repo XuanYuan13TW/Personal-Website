@@ -110,9 +110,34 @@ function pickNow(times, keyName) {
     return ev[keyName] ?? ev.value ?? null;
 }
 
+// 鄉鎮一週預報：每天一格 [日期 MM/DD, 天氣代碼, 天氣, 最高, 最低, 降雨機率]，白天時段優先
+function weekOf(rec) {
+    const res = {};
+    const day = t => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date(localTime(t)));
+    const hour = t => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", hour12: false }).format(new Date(localTime(t))));
+    for (const loc of rec?.Locations?.[0]?.Location || []) {
+        const els = loc.WeatherElement || [];
+        const times = n => (els.find(e => e.ElementName === n) || {}).Time || [];
+        const val = t => { const v = t.ElementValue; return Array.isArray(v) ? v[0] || {} : v || {}; };
+        const days = {};
+        const slot = t => { const k = day(t.StartTime); return days[k] = days[k] || { hi: null, lo: null, pop: null, wx: "", code: 0, dayWx: false }; };
+        for (const t of times("最高溫度")) { const d = slot(t), v = num(val(t).MaxTemperature); if (v !== null && (d.hi === null || v > d.hi)) d.hi = v; }
+        for (const t of times("最低溫度")) { const d = slot(t), v = num(val(t).MinTemperature); if (v !== null && (d.lo === null || v < d.lo)) d.lo = v; }
+        for (const t of times("12小時降雨機率")) { const d = slot(t), v = num(val(t).ProbabilityOfPrecipitation); if (v !== null && (d.pop === null || v > d.pop)) d.pop = v; }
+        for (const t of times("天氣現象")) {
+            const d = slot(t), h = hour(t.StartTime), isDay = h >= 6 && h < 18;
+            if (!d.wx || (isDay && !d.dayWx)) { d.wx = val(t).Weather || ""; d.code = Number(val(t).WeatherCode) || 0; d.dayWx = isDay; }
+        }
+        res[loc.LocationName] = Object.keys(days).sort().slice(0, 7)
+            .map(k => [k.slice(5).replace("-", "/"), days[k].code, days[k].wx, days[k].hi, days[k].lo, days[k].pop]);
+    }
+    return res;
+}
+
 const out = { updated: new Date().toISOString(), source: "中央氣象署開放資料", counties: {} };
 for (const [county, code] of Object.entries(COUNTIES)) {
     const rec = await get("F-D0047-" + code);
+    const week = weekOf(await get("F-D0047-" + String(Number(code) + 2).padStart(3, "0")));
     const locs = rec?.Locations?.[0]?.Location || rec?.locations?.[0]?.location || [];
     const c36 = county36[county] || {};
     const towns = {};
@@ -141,7 +166,8 @@ for (const [county, code] of Object.entries(COUNTIES)) {
             minT: c36.minT ?? null, maxT: c36.maxT ?? null,
             ci: fCI || c36.ci || "",
             station: obs ? obs.name : "", sid: obs?.id || "", rid: rainSt?.id || "", uid: uvSt?.id || "", obsTime: (obs || rainSt)?.time || "",
-            src: obs ? "觀測" : "預報"
+            src: obs ? "觀測" : "預報",
+            week: week[name] || []
         };
     }
     out.counties[county] = towns;
