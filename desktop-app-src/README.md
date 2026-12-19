@@ -10,9 +10,11 @@ Windows 桌面程式，開啟後直接載入 https://xuanyuan13tw.github.io/Pers
 
 建置（在 Linux 或 Windows 都行）：
 
-    go install github.com/akavel/rsrc@latest
-    rsrc -manifest app.manifest -ico icon.ico -arch amd64 -o rsrc_windows_amd64.syso
+    go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest
+    goversioninfo -64 -o resource_windows_amd64.syso versioninfo.json   # 圖示、manifest、檔案版本資訊
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o 宅十三助手.exe .
+
+發新版時 versioninfo.json 的版本號也要跟 update.go 的 appVersion 一起改。檔案內有公司、產品名稱與版本資訊，防毒軟體比較不會當成來路不明的程式。
 
 把產生的 宅十三助手.exe 放到 ../downloads/ 覆蓋即可。
 
