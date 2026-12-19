@@ -1105,7 +1105,7 @@
         requestAnimationFrame(frame);
     })();
 
-    // 首頁天氣：讀 data/weather.json（GitHub 每小時從中央氣象署更新），可選縣市和鄉鎮市區，記住上次的選擇
+    // 首頁天氣：讀 data/weather.json（GitHub 排程從中央氣象署更新），可選縣市和鄉鎮市區，記住上次的選擇
     (function () {
         const box = document.getElementById("weather");
         if (!box) return;
@@ -1117,10 +1117,11 @@
         const fmt = (v, unit, digits) => !has(v) ? "--" : (digits === undefined ? v : Number(v).toFixed(digits)) + (unit ? "<small>" + unit + "</small>" : "");
         let data = null;
 
-        function show() {
+        function show(fromLive) {
             const c = data.counties[selC.value] || {};
             const t = c[selT.value];
             if (!t) return;
+            if (!fromLive) refresh(t);
             $("wxTemp").textContent = has(t.temp) ? Math.round(t.temp) : "--";
             $("wxText").textContent = t.weather || "";
             $("wxRange").textContent = (has(t.minT) && has(t.maxT) ? Math.round(t.minT) + "° ～ " + Math.round(t.maxT) + "°" : "") + (t.ci ? "　" + t.ci : "");
@@ -1131,6 +1132,38 @@
             const d = t.obsTime ? new Date(t.obsTime) : new Date(data.updated);
             const tt = !isNaN(d) ? new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(d) : "";
             $("wxFoot").textContent = "資料來源：中央氣象署" + (t.station ? "　" + t.station + "測站實測" : "　鄉鎮預報") + (tt ? "　" + tt + " 更新" : "");
+        }
+        // GitHub 排程常延遲，資料超過 40 分鐘就由瀏覽器直接讀氣象署測站最新觀測（公開檔，允許跨網域）
+        const S3 = "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/";
+        let live = null;
+        const num = v => { const n = parseFloat(v); return Number.isFinite(n) && n > -90 ? n : null; };
+        function getLive() {
+            if (!live) live = Promise.all(["O-A0003-001", "O-A0001-001"].map(id =>
+                fetch(S3 + id + ".json").then(r => r.ok ? r.json() : null).catch(() => null)))
+                .then(list => {
+                    const map = {};
+                    list.forEach(j => (j?.cwaopendata?.dataset?.Station || []).forEach(s => {
+                        const we = s.WeatherElement || {};
+                        const v = { time: s.ObsTime?.DateTime, temp: num(we.AirTemperature), hum: num(we.RelativeHumidity), rain: num(we.Now?.Precipitation), uv: num(we.UVIndex) };
+                        const old = map[s.StationId];   // 同一站兩個檔都有時，留時間較新的，紫外線只有局屬站有
+                        if (!old || new Date(v.time) > new Date(old.time)) map[s.StationId] = has(v.uv) || !old ? v : { ...v, uv: old.uv };
+                        else if (!has(old.uv) && has(v.uv)) old.uv = v.uv;
+                    }));
+                    return map;
+                });
+            return live;
+        }
+        function refresh(t) {
+            const age = Date.now() - new Date(t.obsTime || data.updated).getTime();
+            if (!(age > 40 * 60e3) || !(t.sid || t.rid || t.uid)) return;
+            getLive().then(map => {
+                const o = map[t.sid], r = map[t.rid], u = map[t.uid];
+                const newer = s => s && new Date(s.time) > new Date(t.obsTime || 0);
+                if (newer(o)) { if (has(o.temp)) t.temp = o.temp; if (has(o.hum)) t.humidity = o.hum; t.obsTime = o.time; }
+                if (r && has(r.rain)) t.rain = r.rain;
+                if (u && has(u.uv)) t.uv = u.uv;
+                show(true);
+            });
         }
         function fillTowns(keep) {
             selT.innerHTML = "";

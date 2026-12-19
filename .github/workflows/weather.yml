@@ -2,7 +2,7 @@ name: 更新天氣資料
 
 on:
   schedule:
-    - cron: "7 * * * *"   # 每小時第 7 分（UTC），氣象署整點資料通常已更新
+    - cron: "7,27,47 * * * *"   # 每 20 分鐘一次（GitHub 排程常延遲或跳過，網頁另外會即時補抓測站資料）
   workflow_dispatch:
 
 permissions:
