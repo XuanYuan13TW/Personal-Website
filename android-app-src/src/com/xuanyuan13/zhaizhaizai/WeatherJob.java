@@ -20,9 +20,11 @@ public class WeatherJob extends JobService {
         ComponentName cn = new ComponentName(c, WeatherJob.class);
         try {
             if (now) {
-                js.schedule(new JobInfo.Builder(ONCE, cn)
-                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                        .setOverrideDeadline(10 * 60 * 1000L).build());
+                JobInfo.Builder b = new JobInfo.Builder(ONCE, cn).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY);
+                if (android.os.Build.VERSION.SDK_INT >= 31) b.setExpedited(true);   // 使用者按了更新：馬上跑
+                else b.setOverrideDeadline(60 * 1000L);
+                try { js.schedule(b.build()); }
+                catch (Throwable e) { js.schedule(new JobInfo.Builder(ONCE, cn).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setOverrideDeadline(60 * 1000L).build()); }
             }
             boolean has = false;
             for (JobInfo j : js.getAllPendingJobs()) if (j.getId() == PERIODIC) has = true;

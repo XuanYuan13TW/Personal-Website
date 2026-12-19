@@ -36,7 +36,7 @@ public class WeatherWidget extends AppWidgetProvider {
     public void onReceive(Context c, Intent intent) {
         super.onReceive(c, intent);
         if (REFRESH.equals(intent.getAction())) {
-            W.prefs(c).edit().putString("wx_status", "更新中…").apply();
+            W.prefs(c).edit().putString("wx_status", "更新中…").putLong("wx_status_at", System.currentTimeMillis()).apply();
             render(c);
             WeatherJob.schedule(c, true);
             fetch(c, goAsync());
@@ -56,6 +56,21 @@ public class WeatherWidget extends AppWidgetProvider {
 
     static void fetch(final Context ctx, final PendingResult pr) { fetch(ctx, pr, null); }
 
+    static String read(String url) throws Exception {
+        java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        h.setConnectTimeout(6000);    // 背景被擋時不要卡太久，交給系統排程重試
+        h.setReadTimeout(15000);
+        h.setUseCaches(false);
+        if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
+        java.io.InputStream in = h.getInputStream();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        return bo.toString("UTF-8");
+    }
+
     /** 背景抓資料；done 會在結束時（成功或失敗）被呼叫 */
     static void fetch(final Context ctx, final PendingResult pr, final Runnable done) {
         final Context c = ctx.getApplicationContext();
@@ -64,7 +79,7 @@ public class WeatherWidget extends AppWidgetProvider {
                 SharedPreferences p = W.prefs(c);
                 boolean ok = false;
                 try {
-                    JSONObject all = new JSONObject(Updater.readText(DATA_URL + "?t=" + System.currentTimeMillis()));
+                    JSONObject all = new JSONObject(read(DATA_URL + "?t=" + System.currentTimeMillis()));
                     JSONObject counties = all.getJSONObject("counties");
                     String county = p.getString("wx_county", "臺北市"), town = p.getString("wx_town", "中正區");
                     JSONObject cj = counties.optJSONObject(county);
@@ -77,8 +92,9 @@ public class WeatherWidget extends AppWidgetProvider {
                             .putString("wx_status", "").putString("wx_err", "").apply();
                     ok = true;
                 } catch (Throwable e) {
-                    // 已經有舊資料就繼續顯示舊的，只在角落提示
-                    p.edit().putString("wx_status", "連不上網路").putString("wx_err", e.getClass().getSimpleName()).apply();
+                    // 直接連線失敗時不顯示錯誤，等系統排程（有網路才跑）再試；排程也失敗才提示
+                    p.edit().putString("wx_err", e.getClass().getSimpleName()).apply();
+                    if (done != null) p.edit().putString("wx_status", "連不上網路").putLong("wx_status_at", System.currentTimeMillis()).apply();
                 }
                 if (ok) p.edit().putLong("wx_ok_at", System.currentTimeMillis()).apply();
                 render(c);
@@ -129,12 +145,14 @@ public class WeatherWidget extends AppWidgetProvider {
         JSONObject t = null;
         try { t = new JSONObject(p.getString("wx_data", "")); } catch (Exception ignored) { }
         String status = p.getString("wx_status", "");
+        // 「更新中…」超過 90 秒還沒結果就不再顯示，避免一直卡著
+        if (status.startsWith("更新中") && System.currentTimeMillis() - p.getLong("wx_status_at", 0) > 90 * 1000L) status = "";
         for (int id : W.ids(c, WeatherWidget.class)) {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_weather);
             v.setTextViewText(R.id.wx_place, p.getString("wx_place", "臺北市 中正區"));
             if (t == null) {
                 v.setTextViewText(R.id.wx_temp, "--");
-                v.setTextViewText(R.id.wx_text, status.isEmpty() ? "讀取中…" : status + "，點 ↻ 重試");
+                v.setTextViewText(R.id.wx_text, status.isEmpty() ? "讀取中…" : status + "，點右上 ↻ 重試");
                 v.setTextViewText(R.id.wx_range, p.getString("wx_err", ""));
             } else {
                 v.setTextViewText(R.id.wx_temp, n(t, "temp", "°"));
@@ -178,7 +196,9 @@ public class WeatherWidget extends AppWidgetProvider {
                     v.setTextViewText(c.getResources().getIdentifier("wx_d" + i, "id", c.getPackageName()), "");
             }
             String upd = t == null ? "" : hhmm(t.optString("obsTime").isEmpty() ? p.getString("wx_updated", "") : t.optString("obsTime"));
-            v.setTextViewText(R.id.wx_time, !status.isEmpty() && t != null ? status : (upd.isEmpty() ? "↻" : upd + " ↻"));
+            v.setTextViewText(R.id.wx_time, !status.isEmpty() && t != null ? status : (upd.isEmpty() ? "" : upd + " 更新"));
+            v.setTextViewText(R.id.wx_refresh, status.startsWith("更新中") ? "⋯" : "↻");
+            v.setOnClickPendingIntent(R.id.wx_refresh, W.action(c, WeatherWidget.class, REFRESH, id, 300));
             v.setOnClickPendingIntent(R.id.wx_time, W.action(c, WeatherWidget.class, REFRESH, id, 300));
             v.setOnClickPendingIntent(R.id.wx_main, W.open(c, 30, ""));
             mgr.updateAppWidget(id, v);
