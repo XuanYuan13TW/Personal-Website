@@ -16,6 +16,8 @@
     if (!THEMES[id]) id = "bluegold";
     var T = THEMES[id];
     window.ZZTheme = { themes: THEMES, current: id, set: function (k) { try { localStorage.setItem(KEY, k); } catch (e) { } location.reload(); } };
+    // App 裡：手機桌面小工具跟著換色
+    try { if (window.ZZ13App && window.ZZ13App.setTheme) window.ZZ13App.setTheme(id); } catch (e) { }
     if (id === "bluegold") { addPicker(); return; }
 
     var mix = function (a, b, t) { return [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * t); }); };

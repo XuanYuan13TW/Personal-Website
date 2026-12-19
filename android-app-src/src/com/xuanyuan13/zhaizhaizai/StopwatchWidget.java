@@ -43,7 +43,7 @@ public class StopwatchWidget extends AppWidgetProvider {
         long base = running ? p.getLong("sw_base", now) : now - p.getLong("sw_elapsed", 0);
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
         for (int id : W.ids(c, StopwatchWidget.class)) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_stopwatch);
+            RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_stopwatch));
             v.setChronometer(R.id.sw_time, base, null, running);
             v.setTextViewText(R.id.sw_toggle, running ? "暫停" : (p.getLong("sw_elapsed", 0) > 0 ? "繼續" : "開始"));
             v.setOnClickPendingIntent(R.id.sw_toggle, W.action(c, StopwatchWidget.class, TOGGLE, id, 100));

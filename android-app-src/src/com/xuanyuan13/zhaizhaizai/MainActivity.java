@@ -118,6 +118,11 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public void setTheme(String k) {
+                if (T.set(app, k)) refreshWidgets(app);
+            }
+
+            @android.webkit.JavascriptInterface
             public void checkUpdate() {
                 Updater.checkNow(MainActivity.this, new Updater.Report() {
                     public void say(final String msg) {
@@ -348,5 +353,14 @@ public class MainActivity extends Activity {
             web.destroy();
         }
         super.onDestroy();
+    }
+
+    /** 換配色後讓桌面上所有小工具重畫 */
+    static void refreshWidgets(android.content.Context c) {
+        try { WidgetProvider.refreshAll(c); } catch (Throwable ignored) { }
+        try { for (int id : W.ids(c, CalendarWidget.class)) CalendarWidget.render(c, id); } catch (Throwable ignored) { }
+        try { CountdownWidget.render(c); } catch (Throwable ignored) { }
+        try { StopwatchWidget.render(c); } catch (Throwable ignored) { }
+        try { WeatherWidget.render(c); } catch (Throwable ignored) { }
     }
 }
