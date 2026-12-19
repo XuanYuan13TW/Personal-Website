@@ -262,6 +262,19 @@
         .wx-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; margin-top: 0.6rem; }
         .wx-week div { background: rgba(245,222,179,0.05); border-radius: 10px; padding: 0.35rem 0.1rem; text-align: center; font-size: 0.72rem; line-height: 1.35; }
         .wx-week .d { color: rgba(255,255,255,0.6); }
+        .wx-week .md { display: block; font-size: 0.62rem; color: rgba(255,255,255,0.45); font-variant-numeric: tabular-nums; }
+        .wx-head { flex-wrap: wrap; gap: 0.4rem; }
+        .wx-head .sw-title { white-space: nowrap; }
+        .wx-date { white-space: nowrap; font-size: 0.78rem; color: rgba(255,255,255,0.6); letter-spacing: 0.05em; margin-left: 0.3rem; font-weight: 400; }
+        .wx-hours-title { margin-top: 0.7rem; font-size: 0.72rem; color: rgba(255,255,255,0.55); letter-spacing: 0.1em; }
+        .wx-hours { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.2rem; margin-top: 0.3rem; }
+        .wx-hours div { background: rgba(245,222,179,0.05); border-radius: 10px; padding: 0.3rem 0; text-align: center; font-size: 0.7rem; line-height: 1.4; }
+        .wx-hours .h { color: rgba(255,255,255,0.6); }
+        .wx-hours .now .h { color: #F5DEB3; font-weight: 700; }
+        .wx-hours .i { font-size: 1rem; }
+        .wx-hours .t { font-weight: 700; display: block; }
+        .wx-hours .p { color: #8ecae6; font-size: 0.64rem; display: block; }
+        .wx-hours .nd { font-size: 0.58rem; color: rgba(255,255,255,0.4); display: block; line-height: 1; }
         .wx-week .today .d { color: #F5DEB3; font-weight: 700; }
         .wx-week .i { font-size: 1.15rem; line-height: 1.5; }
         .wx-week .hi { font-weight: 700; }
@@ -418,7 +431,7 @@
             </div>
             <div class="weather" id="weather" aria-label="天氣">
                 <div class="wx-head">
-                    <span class="sw-title">天氣</span>
+                    <span class="sw-title">天氣 <span class="wx-date" id="wxDate"></span></span>
                     <span class="wx-pick"><select id="wxCounty" aria-label="選擇縣市"></select><select id="wxTown" aria-label="選擇鄉鎮市區"></select></span>
                 </div>
                 <div class="wx-main">
@@ -435,6 +448,8 @@
                     <div><span>紫外線</span><b id="wxUv">--</b></div>
                 </div>
                 <div class="wx-week" id="wxWeek" aria-label="一週預報"></div>
+                <div class="wx-hours-title" id="wxHoursTitle">未來 24 小時</div>
+                <div class="wx-hours" id="wxHours" aria-label="逐 3 小時預報"></div>
                 <div class="wx-foot" id="wxFoot">資料來源：中央氣象署</div>
             </div>
             </div>
@@ -1178,7 +1193,9 @@
             $("wxUv").innerHTML = has(t.uv) ? Math.round(t.uv) + "<small>" + uvLevel(t.uv) + "</small>" : "--";
             const d = t.obsTime ? new Date(t.obsTime) : new Date(data.updated);
             const tt = !isNaN(d) ? new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(d) : "";
+            $("wxDate").textContent = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "short" }).format(new Date());
             showWeek(t.week || []);
+            showHours(t.hours || []);
             $("wxFoot").textContent = "資料來源：中央氣象署" + (t.station ? "　" + t.station + "測站實測" : "　鄉鎮預報") + (tt ? "　" + tt + " 更新" : "");
         }
         // GitHub 排程常延遲，資料超過 40 分鐘就由瀏覽器直接讀氣象署測站最新觀測（公開檔，允許跨網域）
@@ -1229,13 +1246,34 @@
                 const el = document.createElement("div");
                 if (w[0] === todayKey) el.className = "today";
                 el.title = w[2];
-                el.innerHTML = '<span class="d">' + (w[0] === todayKey ? "今天" : names[new Date(y, m - 1, d).getDay()]) + '</span><br>' +
+                el.innerHTML = '<span class="md">' + m + "/" + d + '</span><span class="d">' + (w[0] === todayKey ? "今天" : names[new Date(y, m - 1, d).getDay()]) + '</span><br>' +
                     '<span class="i">' + icon(w[1]) + '</span><br>' +
                     '<span class="hi">' + (has(w[3]) ? Math.round(w[3]) + "°" : "--") + '</span> <span class="lo">' + (has(w[4]) ? Math.round(w[4]) + "°" : "") + '</span><br>' +
                     '<span class="p">' + (has(w[5]) ? "💧" + w[5] + "%" : "") + '</span>';
                 box.appendChild(el);
             });
             box.hidden = !box.children.length;
+        }
+        // 逐 3 小時：時間、圖示、溫度、降雨機率，跨到隔天的時段標「明天」
+        function showHours(hours) {
+            const box = $("wxHours");
+            box.innerHTML = "";
+            const nowH = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", hour12: false }).format(new Date()));
+            let prev = -1, nextDay = false;
+            hours.forEach((h, i) => {
+                const hr = Number(h[0]);
+                if (prev >= 0 && hr < prev) nextDay = true;
+                const el = document.createElement("div");
+                if (i === 0) el.className = "now";
+                el.innerHTML = '<span class="nd">' + (nextDay && (hr === 0 || i === 0 || hr < prev) ? "明天" : "&nbsp;") + '</span>' +
+                    '<span class="h">' + (i === 0 && hr <= nowH && nowH < hr + 3 ? "現在" : hr + "時") + '</span><br>' +
+                    '<span class="i">' + icon(h[3] || 1) + '</span>' +
+                    '<span class="t">' + (has(h[1]) ? Math.round(h[1]) + "°" : "--") + '</span>' +
+                    '<span class="p">' + (has(h[2]) ? h[2] + "%" : "") + '</span>';
+                prev = hr;
+                box.appendChild(el);
+            });
+            box.hidden = $("wxHoursTitle").hidden = !hours.length;
         }
         function fillTowns(keep) {
             selT.innerHTML = "";

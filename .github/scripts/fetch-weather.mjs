@@ -153,6 +153,21 @@ for (const [county, code] of Object.entries(COUNTIES)) {
         const fW = pickNow(el("天氣現象", "Wx"), "Weather") || "";
         const fCI = pickNow(el("舒適度指數", "CI"), "ComfortIndexDescription") || "";
 
+        // 逐 3 小時：從目前時段起 8 格（24 小時），[時 HH, 溫度, 降雨機率, 天氣代碼]
+        const hours = [];
+        {
+            const popT = el("3小時降雨機率") || [], tT = el("溫度", "T") || [], wxT = el("天氣現象", "Wx") || [];
+            const v = (t, k) => { let e = t?.ElementValue || {}; if (Array.isArray(e)) e = e[0] || {}; return e[k]; };
+            const hh = ms => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", hour12: false }).format(new Date(ms));
+            const now = Date.now();
+            for (const p of popT.filter(t => localTime(t.EndTime) > now).slice(0, 8)) {
+                const st = localTime(p.StartTime);
+                const tp = tT.reduce((b, t) => Math.abs(localTime(t.DataTime) - st) < Math.abs(localTime(b?.DataTime) - st) || !b ? t : b, null);
+                const w = wxT.find(t => localTime(t.StartTime) === st);
+                hours.push([hh(st), num(v(tp, "Temperature")), num(v(p, "ProbabilityOfPrecipitation")), Number(v(w, "WeatherCode")) || 0]);
+            }
+        }
+
         const obs = nearest(pos, county, name, "temp", 8);           // 8 公里內有測站就用實測
         const rainSt = nearest(pos, county, name, "rain", 15);
         const uvSt = nearest(pos, county, name, "uv", 60);
@@ -167,7 +182,8 @@ for (const [county, code] of Object.entries(COUNTIES)) {
             ci: fCI || c36.ci || "",
             station: obs ? obs.name : "", sid: obs?.id || "", rid: rainSt?.id || "", uid: uvSt?.id || "", obsTime: (obs || rainSt)?.time || "",
             src: obs ? "觀測" : "預報",
-            week: week[name] || []
+            week: week[name] || [],
+            hours
         };
     }
     out.counties[county] = towns;
