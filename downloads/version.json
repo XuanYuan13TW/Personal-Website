@@ -7,10 +7,10 @@
     "notes": "選單加一鍵更新軟體"
   },
   "android": {
-    "versionCode": 15,
-    "versionName": "2.2",
+    "versionCode": 16,
+    "versionName": "2.3",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "7a31bf919f6a7532563b2c0911f5fb8e7971045cf7066a2b3706a899a3fdbd76",
-    "notes": "純色桌布工具可直接存到相簿或設為桌布"
+    "sha256": "1116eba054aadb5fdc28720bc5c882134b9a7593f02e879a58cf61b43a557f03",
+    "notes": "開啟畫面與狀態列跟著配色"
   }
 }
