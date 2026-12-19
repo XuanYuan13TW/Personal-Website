@@ -315,6 +315,10 @@ public class MainActivity extends Activity {
         web.onResume();
         Updater.front = this;
         Updater.check(this);
+        // App 在前景時網路一定能用，順便更新天氣小工具（10 分鐘內更新過就略過）
+        if (W.ids(this, WeatherWidget.class).length > 0
+                && System.currentTimeMillis() - W.prefs(this).getLong("wx_ok_at", 0) > 10 * 60 * 1000L)
+            WeatherWidget.fetch(this, null);
     }
 
     @Override
