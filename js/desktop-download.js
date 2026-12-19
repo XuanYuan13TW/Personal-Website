@@ -1,4 +1,4 @@
-// 全站共用：左上角下載標籤。電腦顯示「電腦版下載」和「手機版下載」（視窗縮窄也顯示），Android 手機只顯示「手機版下載」，在 App 裡不顯示
+// 全站共用：網站名稱旁的圓形下載按鈕。電腦顯示電腦版和手機版兩顆，Android 手機只顯示手機版，在 App 裡不顯示
 (function () {
     var ua = navigator.userAgent;
     if (/ZhaiZhaiZai13App/.test(ua)) return;
@@ -8,30 +8,29 @@
     var base = (document.currentScript && document.currentScript.src) ? document.currentScript.src.replace(/js\/desktop-download\.js.*$/, "") : "";
     var css = document.createElement("style");
     css.textContent =
-        ".desktop-download{display:inline-flex;align-items:center;gap:.3rem;margin-left:.4rem;padding:.25rem .7rem;" +
-        "border:1px solid rgba(245,222,179,.5);border-radius:999px;color:#F5DEB3;font-size:.78rem;letter-spacing:.06em;" +
-        "text-decoration:none;white-space:nowrap;background:rgba(245,222,179,.06);transition:background .2s,color .2s}" +
-        ".desktop-download:hover{background:#F5DEB3;color:#0D1B2A}" +
-        ".dl-stack{display:inline-flex;flex-direction:column;gap:3px;margin-left:.4rem}" +
-        ".dl-stack .desktop-download{margin-left:0;font-size:.68rem;padding:.08rem .6rem;justify-content:center}" +
-        (android ? "@media (max-width:420px){.desktop-download{font-size:.7rem;padding:.2rem .55rem;margin-left:.2rem}}"
-                 : "@media (max-width:420px){.dl-stack .desktop-download{font-size:.62rem;padding:.05rem .45rem}}");
+        ".dl-btns{display:inline-flex;gap:.4rem;margin-left:.55rem;align-items:center}" +
+        ".desktop-download{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;" +
+        "border:1px solid rgba(245,222,179,.5);color:#F5DEB3;background:rgba(245,222,179,.06);text-decoration:none;flex:0 0 auto;" +
+        "transition:background .2s,color .2s,transform .2s}" +
+        ".desktop-download:hover{background:#F5DEB3;color:#0D1B2A;transform:translateY(-1px)}" +
+        ".desktop-download svg{width:18px;height:18px}" +
+        "@media (max-width:420px){.desktop-download{width:30px;height:30px}.desktop-download svg{width:16px;height:16px}.dl-btns{margin-left:.35rem;gap:.3rem}}";
     document.head.appendChild(css);
-    var holder = box;
-    if (!android) {   // 電腦上兩個按鈕上下疊，不佔導覽列寬度
-        holder = document.createElement("span");
-        holder.className = "dl-stack desktop-download-wrap";
-        box.appendChild(holder);
-    }
-    function add(href, file, title, text) {
+    var holder = document.createElement("span");
+    holder.className = "dl-btns";
+    box.appendChild(holder);
+    var PC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M8 21h8M12 16v5"/></svg>';
+    var PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>';
+    function add(href, file, title, svg) {
         var a = document.createElement("a");
         a.className = "desktop-download";
         a.href = base + href;
         a.setAttribute("download", file);
+        a.setAttribute("aria-label", title);
         a.title = title;
-        a.textContent = text;
+        a.innerHTML = svg;
         holder.appendChild(a);
     }
-    if (!android) add("downloads/宅十三助手.exe", "宅十三助手.exe", "宅十三助手 Windows 10／11 版，內容和網站同步，會自動更新", "⬇ 電腦版下載");
-    add("downloads/宅十三助手.apk", "宅十三助手.apk", "宅十三助手 Android 版，內容和網站同步，會自動更新。在電腦下載後傳到手機安裝", "⬇ 手機版下載");
+    if (!android) add("downloads/宅十三助手.exe", "宅十三助手.exe", "下載電腦版（Windows 10／11），內容和網站同步，會自動更新", PC);
+    add("downloads/宅十三助手.apk", "宅十三助手.apk", "下載手機版（Android），內容和網站同步，會自動更新", PHONE);
 })();
