@@ -24,11 +24,12 @@
             <TextView android:id="@+id/wx_range" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="#99FFFFFF" android:textSize="11sp" android:singleLine="true" />
         </LinearLayout>
-        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="end">
-            <TextView android:id="@+id/wx_hum" style="@style/WxStat" />
-            <TextView android:id="@+id/wx_pop" style="@style/WxStat" />
-            <TextView android:id="@+id/wx_uv" style="@style/WxStat" />
-        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:layout_marginTop="6dp">
+        <TextView android:id="@+id/wx_hum" style="@style/WxStat" />
+        <TextView android:id="@+id/wx_pop" style="@style/WxStat" />
+        <TextView android:id="@+id/wx_uv" style="@style/WxStat" />
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:orientation="horizontal" android:layout_marginTop="8dp">
