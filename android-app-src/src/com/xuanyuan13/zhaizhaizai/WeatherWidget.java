@@ -28,6 +28,7 @@ public class WeatherWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         render(c);
+        WeatherJob.schedule(c, true);
         fetch(c, goAsync());
     }
 
@@ -37,9 +38,13 @@ public class WeatherWidget extends AppWidgetProvider {
         if (REFRESH.equals(intent.getAction())) {
             W.prefs(c).edit().putString("wx_status", "更新中…").apply();
             render(c);
+            WeatherJob.schedule(c, true);
             fetch(c, goAsync());
         }
     }
+
+    @Override
+    public void onDisabled(Context c) { WeatherJob.cancel(c); }
 
     /** App 首頁換了地點時呼叫 */
     static void setPlace(Context c, String county, String town) {
@@ -49,11 +54,15 @@ public class WeatherWidget extends AppWidgetProvider {
         if (W.ids(c, WeatherWidget.class).length > 0) fetch(c, null);
     }
 
-    static void fetch(final Context ctx, final PendingResult pr) {
+    static void fetch(final Context ctx, final PendingResult pr) { fetch(ctx, pr, null); }
+
+    /** 背景抓資料；done 會在結束時（成功或失敗）被呼叫 */
+    static void fetch(final Context ctx, final PendingResult pr, final Runnable done) {
         final Context c = ctx.getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
                 SharedPreferences p = W.prefs(c);
+                boolean ok = false;
                 try {
                     JSONObject all = new JSONObject(Updater.readText(DATA_URL + "?t=" + System.currentTimeMillis()));
                     JSONObject counties = all.getJSONObject("counties");
@@ -65,12 +74,16 @@ public class WeatherWidget extends AppWidgetProvider {
                     p.edit().putString("wx_data", cj.getJSONObject(town).toString())
                             .putString("wx_place", county + " " + town)
                             .putString("wx_updated", all.optString("updated"))
-                            .putString("wx_status", "").apply();
-                } catch (Exception e) {
-                    p.edit().putString("wx_status", "連不上網路").apply();
+                            .putString("wx_status", "").putString("wx_err", "").apply();
+                    ok = true;
+                } catch (Throwable e) {
+                    // 已經有舊資料就繼續顯示舊的，只在角落提示
+                    p.edit().putString("wx_status", "連不上網路").putString("wx_err", e.getClass().getSimpleName()).apply();
                 }
+                if (ok) p.edit().putLong("wx_ok_at", System.currentTimeMillis()).apply();
                 render(c);
                 if (pr != null) pr.finish();
+                if (done != null) done.run();
             }
         }).start();
     }
@@ -121,7 +134,8 @@ public class WeatherWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.wx_place, p.getString("wx_place", "臺北市 中正區"));
             if (t == null) {
                 v.setTextViewText(R.id.wx_temp, "--");
-                v.setTextViewText(R.id.wx_text, status.isEmpty() ? "讀取中…" : status);
+                v.setTextViewText(R.id.wx_text, status.isEmpty() ? "讀取中…" : status + "，點 ↻ 重試");
+                v.setTextViewText(R.id.wx_range, p.getString("wx_err", ""));
             } else {
                 v.setTextViewText(R.id.wx_temp, n(t, "temp", "°"));
                 String wx = t.optString("weather");
