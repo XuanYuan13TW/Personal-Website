@@ -20,13 +20,13 @@
     .sw .lab { padding: 6px 8px 8px; }
     .sw .nm { font-size: .82rem; font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sw .cd { font-size: .75rem; color: var(--muted); font-family: Consolas, Menlo, monospace; }
-    .scale { display: grid; grid-template-columns: 4.5em repeat(10, 1fr); gap: 4px; align-items: center; }
+    .scale { display: grid; grid-template-columns: 4.5em repeat(10, minmax(0, 1fr)); gap: 4px; align-items: center; }
     .scale .rowname { font-size: .8rem; color: var(--muted); }
     .scale button { height: 38px; border: none; border-radius: 6px; cursor: pointer; position: relative; padding: 0; }
     .scale button:hover { outline: 2px solid #fff; z-index: 1; }
     .scale button:hover::after { content: attr(data-hex); position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); background: rgba(6,14,26,.95); color: #fff; font-size: .7rem; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
     .scale .head { font-size: .7rem; color: var(--muted); text-align: center; }
-    @media (max-width: 600px) { .scale { grid-template-columns: 3em repeat(10, 1fr); gap: 2px; } .scale button { height: 30px; } .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+    @media (max-width: 600px) { .scale { grid-template-columns: 3em repeat(10, minmax(0, 1fr)); gap: 2px; } .scale button { height: 30px; } .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
   </style>
 </head>
 <body>
