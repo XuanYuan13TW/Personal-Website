@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 2,
-    "name": "2.0",
+    "version": 3,
+    "name": "2.1",
     "url": "downloads/ZhaiZhaiZai13.exe",
-    "sha256": "3fc33d34b9a44fb37e92a394c25ebefb5ced47b02fcecdbb203cf45206594ee7",
-    "notes": "加入自動更新"
+    "sha256": "8f9b1951a19ecf51682bd5c100687785ece477ef78b3408275458785f9b242cb",
+    "notes": "改名為宅十三助手"
   },
   "android": {
-    "versionCode": 4,
-    "versionName": "1.3",
+    "versionCode": 5,
+    "versionName": "1.4",
     "url": "downloads/ZhaiZhaiZai13.apk",
-    "sha256": "de8e156912f7855cb257d993c7389869219e1313520434de2318e28271c4bd12",
-    "notes": "加入自動更新"
+    "sha256": "d4b60572b7a96adbaa96e727f43069c33e275240dd1bdafe9bb3ab7f97db88d4",
+    "notes": "改名為宅十三助手"
   }
 }

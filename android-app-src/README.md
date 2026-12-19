@@ -1,4 +1,4 @@
-# 宅宅仔十三 手機版（原始碼）
+# 宅十三助手 手機版（原始碼）
 
 Android App，開啟後直接載入 https://xuanyuan13tw.github.io/Personal-Website/ ，內容和網站同步。
 

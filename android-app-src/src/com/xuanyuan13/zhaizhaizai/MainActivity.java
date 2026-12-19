@@ -28,7 +28,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 /**
- * 宅宅仔十三 手機版：開啟後直接載入網站，內容和網站同步。
+ * 宅十三助手 手機版：開啟後直接載入網站，內容和網站同步。
  * 站內連結留在 App 裡，外部連結交給瀏覽器或對應的 App。
  */
 public class MainActivity extends Activity {
