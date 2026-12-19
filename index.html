@@ -495,6 +495,15 @@
     <script src="js/tw-holidays.js"></script>
     <script src="js/site.js?v=20261219e"></script>
     <script>
+        // 動畫畫布捲出畫面就暫停，回到畫面再繼續，捲動時手機比較順
+        function pauseOffscreen(el) {
+            let visible = true, waiting = null;
+            if ("IntersectionObserver" in window) new IntersectionObserver(es => {
+                visible = es[es.length - 1].isIntersecting;
+                if (visible && waiting) { const f = waiting; waiting = null; requestAnimationFrame(f); }
+            }).observe(el);
+            return fn => { if (visible) requestAnimationFrame(fn); else waiting = fn; };
+        }
         window.addEventListener("load", function () {
             document.body.classList.add("fade-in-active");
         });
@@ -586,8 +595,8 @@
         window.addEventListener("pointermove", onMove, { passive: true });
         window.addEventListener("pointerdown", onMove, { passive: true });
         document.addEventListener("pointerleave", () => { px = py = -9999; update(); });
-        window.addEventListener("scroll", () => { if (!pending) { pending = true; requestAnimationFrame(update); } }, { passive: true });
-        setInterval(update, 500); // 人影走動時也重新判斷
+        window.addEventListener("scroll", () => { if (px > -9999 && !pending) { pending = true; requestAnimationFrame(update); } }, { passive: true });
+        setInterval(() => { if (px > -9999) update(); }, 500); // 人影走動時也重新判斷（手機沒有游標就不用算）
     })();
 
     // 首頁時鐘（台灣時間，每秒更新）
@@ -889,6 +898,18 @@
             L.towerW = 34 * S;
             L.moonX = L.hoverX - 2 * S; L.moonY = L.hoverY - 58 * S; L.moonR = 56 * S;
             paintStatic();
+            // 月亮和高樓不會動，放進背景圖，每一幀只重畫人影附近
+            cv.style.backgroundImage = "url(" + bg.toDataURL() + ")";
+            cv.style.backgroundSize = "100% 100%";
+            ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+            fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, fig.width, fig.height);
+            prev = null;
+        }
+        let prev = null;
+        function figBox(p) {   // 人影、鐮刀、刀光與陰影的範圍（裝置像素）
+            const x0 = Math.max(0, Math.floor((p.x - 210 * S - 24) * dpr)), y0 = Math.max(0, Math.floor((p.y - 270 * S - 24) * dpr));
+            const x1 = Math.min(cv.width, Math.ceil((p.x + 210 * S + 24) * dpr)), y1 = Math.min(cv.height, Math.ceil((p.y + 80 * S + 24) * dpr));
+            return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
         }
 
         // 月亮與高樓只畫一次
@@ -1105,24 +1126,29 @@
         function frame(now) {
             const t = reduce ? 9000 : (now - t0) % CYCLE;
             const p = pose(t);
+            const b = figBox(p);
             ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.clearRect(0, 0, cv.width, cv.height);
-            ctx.drawImage(bg, 0, 0);
             fx.setTransform(1, 0, 0, 1, 0, 0);
-            fx.clearRect(0, 0, fig.width, fig.height);
-            fx.setTransform(-S * dpr, 0, 0, S * dpr, p.x * dpr, p.y * dpr);
-            drawFigure(fx, p, now);
-            ctx.save();
-            ctx.globalAlpha = p.alpha;
-            ctx.shadowColor = "rgba(150,190,255,0.55)"; ctx.shadowBlur = 10 * dpr;
-            ctx.drawImage(fig, 0, 0);
-            ctx.restore();
-            if (!reduce) requestAnimationFrame(frame);
+            if (prev) { ctx.clearRect(prev[0], prev[1], prev[2], prev[3]); fx.clearRect(prev[0], prev[1], prev[2], prev[3]); }
+            ctx.clearRect(b[0], b[1], b[2], b[3]); fx.clearRect(b[0], b[1], b[2], b[3]);
+            prev = b;
+            if (b[2] > 0 && b[3] > 0) {
+                fx.setTransform(-S * dpr, 0, 0, S * dpr, p.x * dpr, p.y * dpr);
+                drawFigure(fx, p, now);
+                ctx.save();
+                ctx.beginPath(); ctx.rect(b[0], b[1], b[2], b[3]); ctx.clip();
+                ctx.globalAlpha = p.alpha;
+                ctx.shadowColor = "rgba(150,190,255,0.55)"; ctx.shadowBlur = 10 * dpr;
+                ctx.drawImage(fig, b[0], b[1], b[2], b[3], b[0], b[1], b[2], b[3]);
+                ctx.restore();
+            }
+            if (!reduce) loop(frame);
         }
 
         let rt = 0;
         window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { layout(); if (reduce) frame(performance.now()); }, 150); });
         layout();
+        const loop = pauseOffscreen(cv);
         requestAnimationFrame(frame);
     })();
 
@@ -1265,6 +1291,9 @@
             o.shadowColor = "rgba(245,222,179,0.35)"; o.shadowBlur = fs * 0.12;
             o.fillText(TEXT, 1, box.h / 2 + 1);
             textCanvas = off;
+            // 標語只在上方，畫布不用跟整個區塊一樣高
+            H = Math.min(H, Math.ceil(box.y + box.h + 220));
+            cv.height = Math.round(H * dpr); cv.style.height = H + "px";
             const data = o.getImageData(0, 0, off.width, off.height).data;
             const step = Math.max(2, Math.round(2 * dpr));
             parts = [];
@@ -1316,8 +1345,9 @@
                     ctx.globalAlpha = 1;
                 }
             }
-            requestAnimationFrame(frame);
+            loop(frame);
         }
+        const loop = pauseOffscreen(cv);
         let rt = 0;
         window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
         (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { layout(); requestAnimationFrame(frame); });
