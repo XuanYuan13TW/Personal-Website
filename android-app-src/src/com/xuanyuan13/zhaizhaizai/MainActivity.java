@@ -116,6 +116,20 @@ public class MainActivity extends Activity {
                 if (county != null && town != null && county.length() < 10 && town.length() < 10)
                     WeatherWidget.setPlace(app, county, town);
             }
+
+            @android.webkit.JavascriptInterface
+            public void checkUpdate() {
+                Updater.checkNow(MainActivity.this, new Updater.Report() {
+                    public void say(final String msg) {
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                String js = "window.onZZUpdate&&window.onZZUpdate(" + org.json.JSONObject.quote(msg) + ")";
+                                if (web != null) web.evaluateJavascript(js, null);
+                            }
+                        });
+                    }
+                });
+            }
         }, "ZZ13App");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);

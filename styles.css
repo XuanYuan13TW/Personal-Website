@@ -735,3 +735,13 @@ width: 100%;    /* 讓標題占滿整行 */
     .container > .sidebar { margin-top: 30px !important; min-height: calc(100vh - 188px) !important; }
     .container > .sidebar ~ .main-content { margin-top: 0 !important; }
 }
+
+/* App 內「一鍵更新軟體」 */
+.nav-update { color: #F5DEB3; }
+.zz-toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    padding: 0.7rem 1.1rem; border-radius: 12px; background: rgba(4, 9, 15, 0.95); color: #F5DEB3;
+    border: 1px solid rgba(245, 222, 179, 0.45); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    font-size: 0.95rem; z-index: 3000; transition: opacity 0.25s, transform 0.25s; max-width: 90vw; text-align: center;
+}
+.zz-toast.show { opacity: 1; transform: translate(-50%, 0); }

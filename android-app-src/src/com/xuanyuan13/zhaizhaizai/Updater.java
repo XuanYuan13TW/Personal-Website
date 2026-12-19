@@ -58,39 +58,70 @@ public class Updater extends BroadcastReceiver {
         }
     }
 
-    /** 開 App 時呼叫：背景檢查並下載 */
+    /** 開 App 時呼叫：背景檢查並下載（30 分鐘內查過就略過） */
     static void check(final Activity a) {
         if (busy || ready != null) return;
         final Context app = a.getApplicationContext();
         android.content.SharedPreferences p = app.getSharedPreferences("app", Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
-        if (now - p.getLong("upd_checked", 0) < 30 * 60 * 1000L) return;   // 30 分鐘內查過就不再查
+        if (now - p.getLong("upd_checked", 0) < 30 * 60 * 1000L) return;
         p.edit().putLong("upd_checked", now).apply();
         busy = true;
         new Thread(new Runnable() {
             public void run() {
+                try { run(app, false); } finally { busy = false; }
+            }
+        }).start();
+    }
+
+    interface Report { void say(String msg); }
+
+    /** 「一鍵更新軟體」：不管多久前查過都馬上查，結果用 report 回報 */
+    static void checkNow(final Activity a, final Report report) {
+        final Context app = a.getApplicationContext();
+        if (busy) { report.say("正在檢查更新，請稍候"); return; }
+        busy = true;
+        report.say("檢查更新中…");
+        new Thread(new Runnable() {
+            public void run() {
                 try {
-                    JSONObject j = new JSONObject(readText(VERSION_URL + "?t=" + System.currentTimeMillis()));
-                    JSONObject an = j.getJSONObject("android");
-                    long code = an.getLong("versionCode");
-                    if (code <= currentCode(app)) return;
-                    String url = an.getString("url");
-                    if (!url.startsWith("http")) url = MainActivity.HOME + url.replaceFirst("^/", "");
-                    String sha = an.getString("sha256").toLowerCase();
-                    File f = new File(app.getCacheDir(), "update.apk");
-                    if (!(f.exists() && sha.equals(sha256(f)))) {
-                        download(url, f);
-                        if (!sha.equals(sha256(f))) { f.delete(); return; }
-                    }
-                    readyName = an.optString("versionName", "");
-                    ready = f;
-                    if (!canSilent(app)) install(app, false);   // 需要使用者按一下，就趁 App 在前景時馬上跳出
-                } catch (Exception ignored) {
+                    app.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putLong("upd_checked", System.currentTimeMillis()).apply();
+                    int r = run(app, true);
+                    String cur = "";
+                    try { cur = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName; } catch (Exception ignored) { }
+                    if (r == 0) report.say("已經是最新版 " + cur);
+                    else if (r == 1) report.say("已下載新版 " + readyName + "，請在跳出的視窗按「更新」");
+                    else report.say("連不上更新伺服器，請確認網路後再試");
                 } finally {
                     busy = false;
                 }
             }
         }).start();
+    }
+
+    /** 0 = 已是最新，1 = 新版已下載並開始安裝，-1 = 失敗 */
+    static int run(Context app, boolean userAsked) {
+        try {
+            JSONObject j = new JSONObject(readText(VERSION_URL + "?t=" + System.currentTimeMillis()));
+            JSONObject an = j.getJSONObject("android");
+            long code = an.getLong("versionCode");
+            if (code <= currentCode(app)) return 0;
+            String url = an.getString("url");
+            if (!url.startsWith("http")) url = MainActivity.HOME + url.replaceFirst("^/", "");
+            String sha = an.getString("sha256").toLowerCase();
+            File f = new File(app.getCacheDir(), "update.apk");
+            if (!(f.exists() && sha.equals(sha256(f)))) {
+                download(url, f);
+                if (!sha.equals(sha256(f))) { f.delete(); return -1; }
+            }
+            readyName = an.optString("versionName", "");
+            ready = f;
+            // 使用者按了一鍵更新，或需要使用者確認：趁 App 在前景時馬上安裝
+            if (userAsked || !canSilent(app)) install(app, false);
+            return 1;
+        } catch (Exception e) {
+            return -1;
+        }
     }
 
     /** App 退到背景時呼叫：能靜默更新就在這時候裝 */
