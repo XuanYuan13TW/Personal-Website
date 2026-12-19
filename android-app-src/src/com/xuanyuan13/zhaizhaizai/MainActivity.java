@@ -108,6 +108,15 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setAllowFileAccess(false);
         s.setUserAgentString(s.getUserAgentString() + " ZhaiZhaiZai13App/1.0");
+        // 首頁天氣卡選了地點，天氣小工具跟著換
+        final android.content.Context app = getApplicationContext();
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void setWeatherPlace(String county, String town) {
+                if (county != null && town != null && county.length() < 10 && town.length() < 10)
+                    WeatherWidget.setPlace(app, county, town);
+            }
+        }, "ZZ13App");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 

@@ -76,6 +76,20 @@
   .set-check input { margin: 0; width: 15px; height: 15px; accent-color: #F5DEB3; }
   .set-note { margin: -2px 0 8px 23px; font-size: 11px; color: var(--muted); line-height: 1.5; }
   body.setting .tabs, body.setting .hol { display: none; }
+  .wx-pick { display: flex; gap: 6px; }
+  .wx-pick select { flex: 1; min-width: 0; padding: 3px 4px; border-radius: 8px; border: 1px solid rgba(245,222,179,.3); background: var(--card2); color: var(--accent); font: inherit; font-size: 12px; }
+  .wx-now { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .wx-now .mono { font-size: 36px; font-weight: 700; line-height: 1; }
+  #wxText { color: var(--accent); }
+  .wx-sub { color: var(--muted); font-size: 11px; }
+  .wx-st { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: 10px; color: var(--muted); text-align: center; }
+  .wx-st div { background: rgba(245,222,179,.06); border-radius: 8px; padding: 3px 0; }
+  .wx-st b { display: block; color: #fff; font-size: 13px; }
+  .wx-week { margin-top: 6px; font-size: 12px; }
+  .wx-week div { display: grid; grid-template-columns: 34px 24px 1fr auto; align-items: center; padding: 2px 2px; border-top: 1px solid var(--border); }
+  .wx-week .lo { color: var(--muted); }
+  .wx-week .p { color: #8ecae6; font-size: 11px; text-align: right; }
+  .wx-foot { margin-top: 4px; color: var(--muted); font-size: 10px; }
 </style>
 </head>
 <body>
@@ -98,6 +112,7 @@
     <button type="button" data-p="sw" class="active">碼錶</button>
     <button type="button" data-p="cd">倒數</button>
     <button type="button" data-p="cal">行事曆</button>
+    <button type="button" data-p="wx">天氣</button>
   </div>
 
   <div class="panel" id="p-sw">
@@ -128,6 +143,14 @@
     <div class="wk"><span class="we">日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span></div>
     <div class="days" id="calDays"></div>
     <div class="info" id="calInfo">點日期看是什麼日子</div>
+  </div>
+
+  <div class="panel" id="p-wx" hidden>
+    <div class="wx-pick"><select id="wxC" aria-label="縣市"></select><select id="wxT" aria-label="鄉鎮市區"></select></div>
+    <div class="wx-now"><span class="mono" id="wxTemp">--</span><div><div id="wxText">讀取中…</div><div class="wx-sub" id="wxRange"></div></div></div>
+    <div class="wx-st"><div>濕度<b id="wxHum">--</b></div><div>降雨機率<b id="wxPop">--</b></div><div>今日雨量<b id="wxRain">--</b></div><div>紫外線<b id="wxUv">--</b></div></div>
+    <div class="wx-week" id="wxWeek"></div>
+    <div class="wx-foot" id="wxFoot"></div>
   </div>
 
   <div class="panel" id="p-set" hidden>
@@ -178,7 +201,7 @@
   // 分頁
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
     document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("active", x === b));
-    ["sw", "cd", "cal"].forEach(k => $("p-" + k).hidden = k !== b.dataset.p);
+    ["sw", "cd", "cal", "wx"].forEach(k => $("p-" + k).hidden = k !== b.dataset.p);
     $("p-set").hidden = true; document.body.classList.remove("setting");
   });
 
@@ -258,7 +281,7 @@
     if (on) {
       if (document.body.classList.contains("collapsed")) $("wFold").click();
       lastTab = document.querySelector(".tabs button.active").dataset.p;
-      ["sw", "cd", "cal"].forEach(k => $("p-" + k).hidden = true);
+      ["sw", "cd", "cal", "wx"].forEach(k => $("p-" + k).hidden = true);
       $("p-set").hidden = false;
     } else {
       $("p-set").hidden = true; $("p-" + lastTab).hidden = false;
@@ -279,6 +302,67 @@
     $("topmost").onchange = () => { $("wPin").classList.toggle("on", $("topmost").checked); window.widgetTopmost($("topmost").checked); };
     $("autoStart").onchange = () => window.widgetSetAutoStart($("autoStart").checked);
   }
+  // 天氣：讀網站的 data/weather.json（中央氣象署資料），每 20 分鐘更新
+  (function () {
+    const has = v => v !== null && v !== undefined;
+    const UV = [[11, "危險級"], [8, "過量級"], [6, "高量級"], [3, "中量級"], [0, "低量級"]];
+    const icon = c => c === 1 ? "☀️" : c <= 3 ? "🌤️" : c <= 4 ? "⛅" : c <= 7 ? "☁️"
+      : [15, 16, 17, 18, 21, 22, 33, 34, 35, 36, 41].includes(c) ? "⛈️"
+      : [23, 37, 42].includes(c) ? "🌨️" : (c >= 24 && c <= 28) ? "🌫️" : "🌧️";
+    const names = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
+    const selC = $("wxC"), selT = $("wxT");
+    let data = null;
+    function show() {
+      const t = (data.counties[selC.value] || {})[selT.value];
+      if (!t) return;
+      $("wxTemp").textContent = has(t.temp) ? Math.round(t.temp) + "°" : "--";
+      const code = t.week && t.week[0] ? t.week[0][1] : 0;
+      $("wxText").textContent = (code ? icon(code) + " " : "") + (t.weather || "");
+      $("wxRange").textContent = (has(t.minT) && has(t.maxT) ? Math.round(t.minT) + "° ～ " + Math.round(t.maxT) + "°" : "") + (t.ci ? "　" + t.ci : "");
+      $("wxHum").textContent = has(t.humidity) ? t.humidity + "%" : "--";
+      $("wxPop").textContent = has(t.pop) ? t.pop + "%" : "--";
+      $("wxRain").textContent = has(t.rain) ? t.rain + "mm" : "--";
+      $("wxUv").textContent = has(t.uv) ? Math.round(t.uv) + " " + UV.find(([m]) => t.uv >= m)[1].replace("級", "") : "--";
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date()).slice(5).replace("-", "/");
+      const now = new Date();
+      $("wxWeek").innerHTML = "";
+      (t.week || []).filter(w => w[0] >= today || (today.startsWith("12") && w[0].startsWith("01"))).forEach(w => {
+        const [m, d] = w[0].split("/").map(Number);
+        const y = now.getFullYear() + (m < now.getMonth() + 1 ? 1 : 0);
+        const row = document.createElement("div");
+        row.title = w[2];
+        row.innerHTML = "<span>" + (w[0] === today ? "今天" : names[new Date(y, m - 1, d).getDay()]) + "</span><span>" + icon(w[1]) + "</span>" +
+          "<span>" + (has(w[3]) ? Math.round(w[3]) + "°" : "--") + ' <span class="lo">' + (has(w[4]) ? Math.round(w[4]) + "°" : "") + "</span></span>" +
+          '<span class="p">' + (has(w[5]) ? "💧" + w[5] + "%" : "") + "</span>";
+        $("wxWeek").appendChild(row);
+      });
+      const tm = new Date(t.obsTime || data.updated);
+      $("wxFoot").textContent = "中央氣象署" + (t.station ? "　" + t.station + "測站" : "") +
+        (isNaN(tm) ? "" : "　" + new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(tm) + " 更新");
+    }
+    function fillTowns(keep) {
+      selT.innerHTML = "";
+      Object.keys(data.counties[selC.value] || {}).forEach(n => selT.add(new Option(n, n)));
+      if (keep && data.counties[selC.value][keep]) selT.value = keep;
+    }
+    function load() {
+      fetch("data/weather.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => {
+        const first = !data;
+        data = j;
+        if (first) {
+          Object.keys(j.counties).forEach(n => selC.add(new Option(n, n)));
+          let c = localStorage.getItem("wxCounty"), t = localStorage.getItem("wxTown");
+          if (!c || !j.counties[c]) { c = "臺北市"; t = "中正區"; }
+          selC.value = c; fillTowns(t);
+          const save = () => { localStorage.setItem("wxCounty", selC.value); localStorage.setItem("wxTown", selT.value); };
+          selC.onchange = () => { fillTowns(); save(); show(); };
+          selT.onchange = () => { save(); show(); };
+        }
+        show();
+      }).catch(() => { if (!data) $("wxText").textContent = "連不上網路"; });
+    }
+    load(); setInterval(load, 20 * 60000);
+  })();
 </script>
 </body>
 </html>

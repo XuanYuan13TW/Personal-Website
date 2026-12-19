@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wx_main"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView android:id="@+id/wx_place" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:textColor="#F5DEB3" android:textSize="12sp" android:singleLine="true" android:text="臺北市 中正區" />
+        <TextView android:id="@+id/wx_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#80FFFFFF" android:textSize="11sp" android:paddingStart="12dp" android:paddingBottom="4dp" android:text="↻" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView android:id="@+id/wx_temp" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFFFFF" android:textSize="40sp" android:textStyle="bold" android:fontFamily="monospace" android:text="--" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:paddingStart="10dp">
+            <TextView android:id="@+id/wx_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#F5DEB3" android:textSize="14sp" android:singleLine="true" android:text="讀取中…" />
+            <TextView android:id="@+id/wx_range" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#99FFFFFF" android:textSize="11sp" android:singleLine="true" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="end">
+            <TextView android:id="@+id/wx_hum" style="@style/WxStat" />
+            <TextView android:id="@+id/wx_pop" style="@style/WxStat" />
+            <TextView android:id="@+id/wx_uv" style="@style/WxStat" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/wx_d0" style="@style/WxDay" />
+        <TextView android:id="@+id/wx_d1" style="@style/WxDay" />
+        <TextView android:id="@+id/wx_d2" style="@style/WxDay" />
+        <TextView android:id="@+id/wx_d3" style="@style/WxDay" />
+        <TextView android:id="@+id/wx_d4" style="@style/WxDay" />
+        <TextView android:id="@+id/wx_d5" style="@style/WxDay" />
+        <TextView android:id="@+id/wx_d6" style="@style/WxDay" />
+    </LinearLayout>
+</LinearLayout>

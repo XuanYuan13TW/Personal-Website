@@ -1215,7 +1215,9 @@
                 selC.value = c;
                 fillTowns(t);
                 show();
-                const save = () => { localStorage.setItem("wxCounty", selC.value); localStorage.setItem("wxTown", selT.value); };
+                const tellApp = () => { try { window.ZZ13App && window.ZZ13App.setWeatherPlace(selC.value, selT.value); } catch (e) { } };   // 手機版天氣小工具跟著換地點
+                tellApp();
+                const save = () => { localStorage.setItem("wxCounty", selC.value); localStorage.setItem("wxTown", selT.value); tellApp(); };
                 selC.addEventListener("change", () => { fillTowns(); save(); show(); });
                 selT.addEventListener("change", () => { save(); show(); });
             })
