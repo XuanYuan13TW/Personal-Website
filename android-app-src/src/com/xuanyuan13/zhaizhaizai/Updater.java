@@ -69,7 +69,7 @@ public class Updater extends BroadcastReceiver {
         busy = true;
         new Thread(new Runnable() {
             public void run() {
-                try { run(app, false); } finally { busy = false; }
+                try { runCheck(app, false); } finally { busy = false; }
             }
         }).start();
     }
@@ -86,7 +86,7 @@ public class Updater extends BroadcastReceiver {
             public void run() {
                 try {
                     app.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putLong("upd_checked", System.currentTimeMillis()).apply();
-                    int r = run(app, true);
+                    int r = runCheck(app, true);
                     String cur = "";
                     try { cur = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName; } catch (Exception ignored) { }
                     if (r == 0) report.say("已經是最新版 " + cur);
@@ -100,7 +100,7 @@ public class Updater extends BroadcastReceiver {
     }
 
     /** 0 = 已是最新，1 = 新版已下載並開始安裝，-1 = 失敗 */
-    static int run(Context app, boolean userAsked) {
+    static int runCheck(Context app, boolean userAsked) {
         try {
             JSONObject j = new JSONObject(readText(VERSION_URL + "?t=" + System.currentTimeMillis()));
             JSONObject an = j.getJSONObject("android");
