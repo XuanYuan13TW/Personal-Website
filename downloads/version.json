@@ -7,10 +7,10 @@
     "notes": "選單加一鍵更新軟體"
   },
   "android": {
-    "versionCode": 12,
-    "versionName": "1.9.1",
+    "versionCode": 13,
+    "versionName": "2.0",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "88b2cfb2a636e8d224018245401948b97aceba7c03ec059ea1b10a69e5ec29d6",
-    "notes": "更換天氣小工具預覽圖"
+    "sha256": "9452bd50264b0a3d9072d9a7bf888e9bd693da01c6cb1ad1446afdc42d5d395d",
+    "notes": "天氣小工具濕度、降雨、紫外線放大"
   }
 }

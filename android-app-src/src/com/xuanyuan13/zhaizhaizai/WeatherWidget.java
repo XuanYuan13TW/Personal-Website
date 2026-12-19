@@ -164,6 +164,15 @@ public class WeatherWidget extends AppWidgetProvider {
         return "🌧️";
     }
 
+    /** 上面一行小字標籤，下面粗體數值 */
+    static CharSequence stat(String label, String value) {
+        android.text.SpannableString sp = new android.text.SpannableString(label + "\n" + value);
+        sp.setSpan(new android.text.style.RelativeSizeSpan(0.7f), 0, label.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(0xB3F5DEB3), 0, label.length(), 0);
+        sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), label.length() + 1, sp.length(), 0);
+        return sp;
+    }
+
     static String uvLevel(double v) {
         return v >= 11 ? "危險" : v >= 8 ? "過量" : v >= 6 ? "高" : v >= 3 ? "中" : "低";
     }
@@ -210,9 +219,9 @@ public class WeatherWidget extends AppWidgetProvider {
                 v.setTextViewText(R.id.wx_text, (code > 0 ? icon(code) + " " : "") + wx);
                 String range = t.isNull("minT") || t.isNull("maxT") ? "" : n(t, "minT", "°") + " ～ " + n(t, "maxT", "°");
                 v.setTextViewText(R.id.wx_range, range + (t.optString("ci").isEmpty() ? "" : "  " + t.optString("ci")));
-                v.setTextViewText(R.id.wx_hum, "濕度 " + n(t, "humidity", "%"));
-                v.setTextViewText(R.id.wx_pop, "降雨 " + n(t, "pop", "%"));
-                v.setTextViewText(R.id.wx_uv, "紫外線 " + (t.isNull("uv") ? "--" : Math.round(t.optDouble("uv")) + " " + uvLevel(t.optDouble("uv"))));
+                v.setTextViewText(R.id.wx_hum, stat("濕度", n(t, "humidity", "%")));
+                v.setTextViewText(R.id.wx_pop, stat("降雨機率", n(t, "pop", "%")));
+                v.setTextViewText(R.id.wx_uv, stat("紫外線", t.isNull("uv") ? "--" : Math.round(t.optDouble("uv")) + " " + uvLevel(t.optDouble("uv"))));
                 String[] names = {"週日", "週一", "週二", "週三", "週四", "週五", "週六"};
                 SimpleDateFormat key = new SimpleDateFormat("MM/dd", Locale.US);
                 key.setTimeZone(TimeZone.getTimeZone("Asia/Taipei"));
