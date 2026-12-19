@@ -156,7 +156,16 @@
             b.addEventListener("click", function (e) { e.stopPropagation(); window.ZZTheme.set(k); });
             pop.appendChild(b);
         });
-        wrap.firstChild.addEventListener("click", function (e) { e.stopPropagation(); wrap.classList.toggle("open"); });
+        // 打開時依螢幕寬度擺放，不讓選單超出畫面
+        function place() {
+            pop.style.left = "0px";
+            var r = pop.getBoundingClientRect(), pad = 8, dx = 0;
+            if (r.right > innerWidth - pad) dx = innerWidth - pad - r.right;
+            if (r.left + dx < pad) dx = pad - r.left;
+            pop.style.left = dx + "px";
+        }
+        wrap.firstChild.addEventListener("click", function (e) { e.stopPropagation(); wrap.classList.toggle("open"); if (wrap.classList.contains("open")) place(); });
+        addEventListener("resize", function () { if (wrap.classList.contains("open")) place(); });
         document.addEventListener("click", function () { wrap.classList.remove("open"); });
         var after = box.querySelector(".dl-btns");
         box.appendChild(wrap);
