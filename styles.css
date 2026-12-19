@@ -739,9 +739,9 @@ width: 100%;    /* 讓標題占滿整行 */
 /* App 內「一鍵更新軟體」 */
 .nav-update { color: #F5DEB3; }
 .zz-toast {
-    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
-    padding: 0.7rem 1.1rem; border-radius: 12px; background: rgba(4, 9, 15, 0.95); color: #F5DEB3;
-    border: 1px solid rgba(245, 222, 179, 0.45); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-    font-size: 0.95rem; z-index: 3000; transition: opacity 0.25s, transform 0.25s; max-width: 90vw; text-align: center;
+    position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 50%); transform: translate(-50%, -40%) scale(.96); opacity: 0; pointer-events: none;
+    padding: 1rem 1.5rem; border-radius: 16px; background: #0D1B2A; color: #F5DEB3;
+    border: 2px solid #F5DEB3; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.6);
+    font-size: 1.1rem; font-weight: 700; z-index: 9000; transition: opacity 0.25s, transform 0.25s; width: max-content; max-width: 86vw; text-align: center; line-height: 1.5;
 }
-.zz-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.zz-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
