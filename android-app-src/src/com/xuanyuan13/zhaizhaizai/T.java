@@ -40,6 +40,18 @@ final class T {
         return r != 0 ? r : base;
     }
 
+    /** App 視窗用的樣式（啟動畫面底色、狀態列），預設配色回傳 0。 */
+    static int appStyle(Context c) {
+        int i = idx(c);
+        return i == 0 ? 0 : c.getResources().getIdentifier("AppTheme_" + IDS[i], "style", c.getPackageName());
+    }
+
+    /** App 底色，跟網站 theme.js 先蓋上的底色相同。 */
+    static int bg(Context c) {
+        int[] p = PAL[idx(c)];
+        return p == null ? 0xFF0D1B2A : 0xFF000000 | mix(p[1], p[2], .4);
+    }
+
     static int layout(Context c, int base) { return res(c, base, "layout"); }
     static int drawable(Context c, int base) { return res(c, base, "drawable"); }
 

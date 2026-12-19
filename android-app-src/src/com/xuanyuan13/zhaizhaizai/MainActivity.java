@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     static final String HOST = "xuanyuan13tw.github.io";
     static final String HOME = "https://" + HOST + "/Personal-Website/";
     static final int REQ_FILE = 13;
-    static final int BG = Color.parseColor("#0D1B2A");
+    int BG = Color.parseColor("#0D1B2A");
     static final int GOLD = Color.parseColor("#F5DEB3");
 
     FrameLayout root;
@@ -49,6 +49,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        int st = T.appStyle(this);   // 跟著網站配色，開啟時不會先閃原本的藍色
+        if (st != 0) setTheme(st);
+        BG = T.bg(this);
         super.onCreate(state);
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
@@ -71,6 +74,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         setupWeb();
+        applyTheme();
         askNotificationOnce();
 
         if (state != null) web.restoreState(state);
@@ -138,7 +142,9 @@ public class MainActivity extends Activity {
 
             @android.webkit.JavascriptInterface
             public void setTheme(String k) {
-                if (T.set(app, k)) refreshWidgets(app);
+                if (!T.set(app, k)) return;
+                refreshWidgets(app);
+                runOnUiThread(new Runnable() { public void run() { applyTheme(); } });
             }
 
             @android.webkit.JavascriptInterface
@@ -381,5 +387,27 @@ public class MainActivity extends Activity {
         try { CountdownWidget.render(c); } catch (Throwable ignored) { }
         try { StopwatchWidget.render(c); } catch (Throwable ignored) { }
         try { WeatherWidget.render(c); } catch (Throwable ignored) { }
+    }
+
+    /** 換配色後：視窗、狀態列馬上換，Android 13 起下次開啟的啟動畫面也換。 */
+    void applyTheme() {
+        BG = T.bg(this);
+        int st = T.appStyle(this);
+        android.content.res.TypedArray a = obtainStyledAttributes(st != 0 ? st : R.style.AppTheme,
+                new int[]{android.R.attr.statusBarColor, android.R.attr.windowLightStatusBar});
+        int barColor = a.getColor(0, 0xFF070F18);
+        boolean light = a.getBoolean(1, false);
+        a.recycle();
+        getWindow().setStatusBarColor(barColor);
+        getWindow().setNavigationBarColor(barColor);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));
+        View d = getWindow().getDecorView();
+        int f = d.getSystemUiVisibility();
+        d.setSystemUiVisibility(light ? f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        if (root != null) root.setBackgroundColor(BG);
+        if (web != null) web.setBackgroundColor(BG);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            try { getSplashScreen().setSplashScreenTheme(st != 0 ? st : R.style.AppTheme); } catch (Throwable ignored) { }
+        }
     }
 }

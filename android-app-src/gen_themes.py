@@ -55,6 +55,15 @@ for k, T in THEMES.items():
     for m in re.finditer(r'<style name="([A-Za-z]+)">(.*?)</style>', styles_xml, re.S):
         if m.group(1) == "AppTheme": continue
         gen.append(f'    <style name="{m.group(1)}_{k}">' + rename_refs(map_hex(T, m.group(2)), k) + "</style>")
+    # App 本身（啟動畫面、狀態列）的配色，底色跟 theme.js 先蓋上的底色一樣
+    hx = lambda c: "#%02X%02X%02X" % c
+    light = "true" if T["light"] else "false"
+    gen.append(f'    <style name="AppTheme_{k}" parent="AppTheme">'
+               f'<item name="android:windowBackground">{hx(mix(T["bgA"], T["bgB"], .4))}</item>'
+               f'<item name="android:statusBarColor">{hx(T["bgA"])}</item>'
+               f'<item name="android:navigationBarColor">{hx(T["bgA"])}</item>'
+               f'<item name="android:colorAccent">{hx(T["accent"])}</item>'
+               f'<item name="android:windowLightStatusBar">{light}</item></style>')
 gen.append("</resources>")
 open(f"{out}/values/themes_gen.xml", "w", encoding="utf-8").write("\n".join(gen) + "\n")
 print("配色資源：", len(THEMES), "套 ×", len(layouts), "個版面")
