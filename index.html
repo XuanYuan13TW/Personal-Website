@@ -160,6 +160,7 @@
         @media (prefers-reduced-motion: reduce) {
             .crowd, .ghost { animation: none; }
         }
+        .is-scrolling .crowd, .is-scrolling .ghost { animation-play-state: paused; }
         .widget-row {
             display: flex; gap: 1.2rem; justify-content: center; align-items: flex-start; flex-wrap: wrap;
             margin-top: 1.2rem; position: relative; z-index: 1; width: min(96vw, 900px);
@@ -511,13 +512,25 @@
     <script src="js/site.js?v=20261219j"></script>
     <script>
         // 動畫畫布捲出畫面就暫停，回到畫面再繼續，捲動時手機比較順
+        // 手指捲動時也先暫停動畫，停下來 0.2 秒後再繼續，讓捲動優先
+        let scrolling = false, scrollTimer = 0, zzPaused = 0, pauseAt = 0;   // zzPaused：暫停的總時間，動畫接著原本的進度播
+        const resumers = [];
+        window.addEventListener("scroll", () => {
+            if (!scrolling) { scrolling = true; pauseAt = performance.now(); document.documentElement.classList.add("is-scrolling"); }
+            clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(() => {
+                scrolling = false; zzPaused += performance.now() - pauseAt; document.documentElement.classList.remove("is-scrolling");
+                resumers.forEach(r => r());
+            }, 200);
+        }, { passive: true });
         function pauseOffscreen(el) {
             let visible = true, waiting = null;
+            const resume = () => { if (visible && !scrolling && waiting) { const f = waiting; waiting = null; requestAnimationFrame(f); } };
+            resumers.push(resume);
             if ("IntersectionObserver" in window) new IntersectionObserver(es => {
-                visible = es[es.length - 1].isIntersecting;
-                if (visible && waiting) { const f = waiting; waiting = null; requestAnimationFrame(f); }
+                visible = es[es.length - 1].isIntersecting; resume();
             }).observe(el);
-            return fn => { if (visible) requestAnimationFrame(fn); else waiting = fn; };
+            return fn => { if (visible && !scrolling) requestAnimationFrame(fn); else waiting = fn; };
         }
         window.addEventListener("load", function () {
             document.body.classList.add("fade-in-active");
@@ -1139,7 +1152,7 @@
         }
 
         function frame(now) {
-            const t = reduce ? 9000 : (now - t0) % CYCLE;
+            const t = reduce ? 9000 : (now - t0 - zzPaused) % CYCLE;
             const p = pose(t);
             const b = figBox(p);
             ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1350,7 +1363,7 @@
             }
         }
         function frame(now) {
-            const t = (now - t0) % CYCLE;
+            const t = (now - t0 - zzPaused) % CYCLE;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, W, H);
             if (textCanvas) {
