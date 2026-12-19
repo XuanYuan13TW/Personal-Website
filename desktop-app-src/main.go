@@ -246,6 +246,16 @@ func runMain() {
 	defer v.Destroy()
 	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
 	_ = v.Bind("openWidget", func() { startWidgetProcess() })
+	_ = v.Bind("zzCheckUpdate", func() {
+		manualUpdate(func(msg string) {
+			v.Dispatch(func() { v.Eval("window.onZZUpdate&&window.onZZUpdate(" + fmt.Sprintf("%q", msg) + ")") })
+		}, func() {
+			v.Dispatch(func() {
+				restartSelf()
+				v.Terminate()
+			})
+		})
+	})
 	v.Init(linkScript)
 	v.Init(widgetButtonScript)
 	load(v, siteURL)

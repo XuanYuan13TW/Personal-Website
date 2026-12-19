@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 3,
-    "name": "2.1",
+    "version": 4,
+    "name": "2.2",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "8f9b1951a19ecf51682bd5c100687785ece477ef78b3408275458785f9b242cb",
-    "notes": "改名為宅十三助手"
+    "sha256": "c9701ed1f873814c7edd7006bb699ef81e2466373a438ea64dcb5277418ede0f",
+    "notes": "選單加一鍵更新軟體"
   },
   "android": {
-    "versionCode": 8,
-    "versionName": "1.7",
+    "versionCode": 9,
+    "versionName": "1.8",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "d4f1f812c1651fe983ec0fed6e28acae4f5cd0e71c3190bc31e872fbe028f244",
-    "notes": "天氣小工具更新按鈕更明顯、更新更快"
+    "sha256": "92236bcd51c69d62fc60c7c6f322724cea365eb88d6fde51d2a8bb1b1709f3d2",
+    "notes": "選單加一鍵更新軟體"
   }
 }
