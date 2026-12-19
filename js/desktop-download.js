@@ -18,12 +18,12 @@
     var a = document.createElement("a");
     a.className = "desktop-download";
     if (android) {
-        a.href = base + "downloads/ZhaiZhaiZai13.apk";
+        a.href = base + "downloads/宅十三助手.apk";
         a.setAttribute("download", "宅十三助手.apk");
         a.title = "宅十三助手 Android 版，內容和網站同步，會自動更新";
         a.textContent = "⬇ 手機版下載";
     } else {
-        a.href = base + "downloads/ZhaiZhaiZai13.exe";
+        a.href = base + "downloads/宅十三助手.exe";
         a.setAttribute("download", "宅十三助手.exe");
         a.title = "宅十三助手 Windows 10／11 版，內容和網站同步，會自動更新";
         a.textContent = "⬇ 電腦版下載";
