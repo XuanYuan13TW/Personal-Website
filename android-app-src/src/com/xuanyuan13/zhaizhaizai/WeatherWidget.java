@@ -1,0 +1,173 @@
+package com.xuanyuan13.zhaizhaizai;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.widget.RemoteViews;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/**
+ * 天氣小工具：讀網站的 data/weather.json（GitHub 定時從中央氣象署更新）。
+ * 地點跟著 App 首頁天氣卡選的縣市和區（App 透過 JS 介面存起來），預設臺北市中正區。
+ * 系統每 30 分鐘叫一次 onUpdate，點右上角的時間可以馬上重新整理。
+ */
+public class WeatherWidget extends AppWidgetProvider {
+    static final String REFRESH = "com.xuanyuan13.zhaizhaizai.WX_REFRESH";
+    static final String DATA_URL = MainActivity.HOME + "data/weather.json";
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        render(c);
+        fetch(c, goAsync());
+    }
+
+    @Override
+    public void onReceive(Context c, Intent intent) {
+        super.onReceive(c, intent);
+        if (REFRESH.equals(intent.getAction())) {
+            W.prefs(c).edit().putString("wx_status", "更新中…").apply();
+            render(c);
+            fetch(c, goAsync());
+        }
+    }
+
+    /** App 首頁換了地點時呼叫 */
+    static void setPlace(Context c, String county, String town) {
+        SharedPreferences p = W.prefs(c);
+        if (county.equals(p.getString("wx_county", "")) && town.equals(p.getString("wx_town", ""))) return;
+        p.edit().putString("wx_county", county).putString("wx_town", town).apply();
+        if (W.ids(c, WeatherWidget.class).length > 0) fetch(c, null);
+    }
+
+    static void fetch(final Context ctx, final PendingResult pr) {
+        final Context c = ctx.getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                SharedPreferences p = W.prefs(c);
+                try {
+                    JSONObject all = new JSONObject(Updater.readText(DATA_URL + "?t=" + System.currentTimeMillis()));
+                    JSONObject counties = all.getJSONObject("counties");
+                    String county = p.getString("wx_county", "臺北市"), town = p.getString("wx_town", "中正區");
+                    JSONObject cj = counties.optJSONObject(county);
+                    if (cj == null || cj.optJSONObject(town) == null) {
+                        county = "臺北市"; town = "中正區"; cj = counties.getJSONObject(county);
+                    }
+                    p.edit().putString("wx_data", cj.getJSONObject(town).toString())
+                            .putString("wx_place", county + " " + town)
+                            .putString("wx_updated", all.optString("updated"))
+                            .putString("wx_status", "").apply();
+                } catch (Exception e) {
+                    p.edit().putString("wx_status", "連不上網路").apply();
+                }
+                render(c);
+                if (pr != null) pr.finish();
+            }
+        }).start();
+    }
+
+    static String icon(int code) {
+        if (code == 1) return "☀️";
+        if (code <= 3) return "🌤️";
+        if (code == 4) return "⛅";
+        if (code <= 7) return "☁️";
+        int[] storm = {15, 16, 17, 18, 21, 22, 33, 34, 35, 36, 41};
+        for (int s : storm) if (s == code) return "⛈️";
+        if (code == 23 || code == 37 || code == 42) return "🌨️";
+        if (code >= 24 && code <= 28) return "🌫️";
+        return "🌧️";
+    }
+
+    static String uvLevel(double v) {
+        return v >= 11 ? "危險" : v >= 8 ? "過量" : v >= 6 ? "高" : v >= 3 ? "中" : "低";
+    }
+
+    static String n(JSONObject o, String k, String unit) {
+        if (o.isNull(k) || !o.has(k)) return "--";
+        return Math.round(o.optDouble(k)) + unit;
+    }
+
+    static String hhmm(String iso) {
+        try {
+            String s = iso.length() > 19 ? iso.substring(0, 19) : iso;
+            SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            in.setTimeZone(TimeZone.getTimeZone(iso.endsWith("Z") ? "UTC" : "Asia/Taipei"));
+            Date d = in.parse(s);
+            SimpleDateFormat out = new SimpleDateFormat("HH:mm", Locale.US);
+            out.setTimeZone(TimeZone.getTimeZone("Asia/Taipei"));
+            return out.format(d);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    static void render(Context c) {
+        SharedPreferences p = W.prefs(c);
+        AppWidgetManager mgr = AppWidgetManager.getInstance(c);
+        JSONObject t = null;
+        try { t = new JSONObject(p.getString("wx_data", "")); } catch (Exception ignored) { }
+        String status = p.getString("wx_status", "");
+        for (int id : W.ids(c, WeatherWidget.class)) {
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_weather);
+            v.setTextViewText(R.id.wx_place, p.getString("wx_place", "臺北市 中正區"));
+            if (t == null) {
+                v.setTextViewText(R.id.wx_temp, "--");
+                v.setTextViewText(R.id.wx_text, status.isEmpty() ? "讀取中…" : status);
+            } else {
+                v.setTextViewText(R.id.wx_temp, n(t, "temp", "°"));
+                String wx = t.optString("weather");
+                JSONArray week = t.optJSONArray("week");
+                int code = week != null && week.length() > 0 ? week.optJSONArray(0).optInt(1) : 0;
+                v.setTextViewText(R.id.wx_text, (code > 0 ? icon(code) + " " : "") + wx);
+                String range = t.isNull("minT") || t.isNull("maxT") ? "" : n(t, "minT", "°") + " ～ " + n(t, "maxT", "°");
+                v.setTextViewText(R.id.wx_range, range + (t.optString("ci").isEmpty() ? "" : "  " + t.optString("ci")));
+                v.setTextViewText(R.id.wx_hum, "濕度 " + n(t, "humidity", "%"));
+                v.setTextViewText(R.id.wx_pop, "降雨 " + n(t, "pop", "%"));
+                v.setTextViewText(R.id.wx_uv, "紫外線 " + (t.isNull("uv") ? "--" : Math.round(t.optDouble("uv")) + " " + uvLevel(t.optDouble("uv"))));
+                String[] names = {"週日", "週一", "週二", "週三", "週四", "週五", "週六"};
+                SimpleDateFormat key = new SimpleDateFormat("MM/dd", Locale.US);
+                key.setTimeZone(TimeZone.getTimeZone("Asia/Taipei"));
+                String today = key.format(new Date());
+                int shown = 0;
+                for (int i = 0; week != null && i < week.length() && shown < 7; i++) {
+                    JSONArray w = week.optJSONArray(i);
+                    if (w == null) continue;
+                    boolean past = w.optString(0).compareTo(today) < 0;
+                    boolean nextYear = today.startsWith("12") && w.optString(0).startsWith("01");
+                    if (past && !nextYear) continue;
+                    String label;
+                    if (w.optString(0).equals(today)) label = "今天";
+                    else {
+                        Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Taipei"));
+                        int m = Integer.parseInt(w.optString(0).substring(0, 2)), d = Integer.parseInt(w.optString(0).substring(3));
+                        int y = cal.get(Calendar.YEAR) + (m < cal.get(Calendar.MONTH) + 1 ? 1 : 0);
+                        cal.clear();
+                        cal.set(y, m - 1, d);
+                        label = names[cal.get(Calendar.DAY_OF_WEEK) - 1];
+                    }
+                    String hi = w.isNull(3) ? "--" : Math.round(w.optDouble(3)) + "°";
+                    String lo = w.isNull(4) ? "" : Math.round(w.optDouble(4)) + "°";
+                    int cell = c.getResources().getIdentifier("wx_d" + shown, "id", c.getPackageName());
+                    v.setTextViewText(cell, label + "\n" + icon(w.optInt(1)) + "\n" + hi + "\n" + lo);
+                    shown++;
+                }
+                for (int i = shown; i < 7; i++)
+                    v.setTextViewText(c.getResources().getIdentifier("wx_d" + i, "id", c.getPackageName()), "");
+            }
+            String upd = t == null ? "" : hhmm(t.optString("obsTime").isEmpty() ? p.getString("wx_updated", "") : t.optString("obsTime"));
+            v.setTextViewText(R.id.wx_time, !status.isEmpty() && t != null ? status : (upd.isEmpty() ? "↻" : upd + " ↻"));
+            v.setOnClickPendingIntent(R.id.wx_time, W.action(c, WeatherWidget.class, REFRESH, id, 300));
+            v.setOnClickPendingIntent(R.id.wx_main, W.open(c, 30, ""));
+            mgr.updateAppWidget(id, v);
+        }
+    }
+}
