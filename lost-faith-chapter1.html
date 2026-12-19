@@ -102,14 +102,24 @@
         <!-- 索引標籤 -->
         <ul class="nav-links">
             <li><a href="index.html">首頁</a></li>
-            <li><a href="writing.html" class="active">寫作專區</a></li>
-            <li><a href="art.html">繪圖專區</a></li>
-            <li><a href="videos.html">影音專區</a></li>
+            <li class="nav-drop open-active">
+                <button type="button" class="nav-parent active" aria-haspopup="true" aria-expanded="false">圖文專區<span class="caret">▾</span></button>
+                <ul class="nav-sub">
+                    <li><a href="writing.html" class="active">寫作專區</a></li>
+                    <li><a href="art.html">繪圖專區</a></li>
+                    <li><a href="videos.html">影音專區</a></li>
+                </ul>
+            </li>
             <li><a href="toolkit.html">十三工具包</a></li>
             <li><a href="game-guides.html">遊戲攻略專區</a></li>
-            <li><a href="recommend-sites.html">大推網站</a></li>
-            <li><a href="recommend-software.html">大推軟體</a></li>
-            <li><a href="top-shopping-picks.html">大推購物</a></li>
+            <li class="nav-drop">
+                <button type="button" class="nav-parent" aria-haspopup="true" aria-expanded="false">大推專區<span class="caret">▾</span></button>
+                <ul class="nav-sub">
+                    <li><a href="recommend-sites.html">大推網站</a></li>
+                    <li><a href="recommend-software.html">大推軟體</a></li>
+                    <li><a href="top-shopping-picks.html">大推購物</a></li>
+                </ul>
+            </li>
             <li><a href="https://xuanyuan13tw.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a></li>
             <li><a href="design-service.html">找我設計</a></li>
         </ul>

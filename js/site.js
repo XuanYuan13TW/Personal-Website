@@ -6,6 +6,21 @@
         menuToggle.addEventListener("click", () => navLinks.classList.toggle("active"));
     }
 
+    // 導覽列下拉選單（圖文專區、大推專區）：電腦滑過展開，點按也能開關；手機選單裡點了展開
+    const drops = document.querySelectorAll(".nav-drop");
+    drops.forEach(li => {
+        const btn = li.querySelector(".nav-parent");
+        if (!btn) return;
+        btn.addEventListener("click", e => {
+            e.stopPropagation();
+            const open = !li.classList.contains("open");
+            drops.forEach(o => { o.classList.remove("open"); o.querySelector(".nav-parent")?.setAttribute("aria-expanded", "false"); });
+            li.classList.toggle("open", open);
+            btn.setAttribute("aria-expanded", String(open));
+        });
+    });
+    if (drops.length) document.addEventListener("click", () => drops.forEach(o => o.classList.remove("open")));
+
     const sidebar = document.getElementById("sidebar");
     const sidebarToggle = document.getElementById("sidebar-toggle");
     if (sidebar && sidebarToggle) {
