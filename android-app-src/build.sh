@@ -12,7 +12,8 @@ OUT=build
 SITE=${SITE:-..}
 rm -rf $OUT && mkdir -p $OUT/cls $OUT/gen assets
 cp "$SITE/js/tw-holidays.js" assets/tw-holidays.js   # 小工具的連假資料跟網站同一份
-"$AAPT2" compile --dir res -o $OUT/res.zip
+python3 gen_themes.py res $OUT/res   # 各配色的小工具版面
+"$AAPT2" compile --dir $OUT/res -o $OUT/res.zip
 "$AAPT2" link -o $OUT/base.apk -I "$FW" --manifest AndroidManifest.xml \
   --min-sdk-version 24 --target-sdk-version 34 --version-code $VCODE --version-name $VNAME -A assets --java $OUT/gen $OUT/res.zip
 javac -nowarn -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -classpath "$ANDROID_JAR" -d $OUT/cls $(find src $OUT/gen -name '*.java') 2>&1 | grep -v "warning\|^Picked up\|^Note" || true

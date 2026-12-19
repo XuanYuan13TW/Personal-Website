@@ -165,10 +165,10 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     /** 上面一行小字標籤，下面粗體數值 */
-    static CharSequence stat(String label, String value) {
+    static CharSequence stat(Context c, String label, String value) {
         android.text.SpannableString sp = new android.text.SpannableString(label + "\n" + value);
         sp.setSpan(new android.text.style.RelativeSizeSpan(0.7f), 0, label.length(), 0);
-        sp.setSpan(new android.text.style.ForegroundColorSpan(0xB3F5DEB3), 0, label.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(T.col(c, 0xB3F5DEB3)), 0, label.length(), 0);
         sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), label.length() + 1, sp.length(), 0);
         return sp;
     }
@@ -205,7 +205,7 @@ public class WeatherWidget extends AppWidgetProvider {
         // 「更新中…」超過 90 秒還沒結果就不再顯示，避免一直卡著
         if (status.startsWith("更新中") && System.currentTimeMillis() - p.getLong("wx_status_at", 0) > 90 * 1000L) status = "";
         for (int id : W.ids(c, WeatherWidget.class)) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_weather);
+            RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_weather));
             v.setTextViewText(R.id.wx_place, p.getString("wx_place", "臺北市 中正區"));
             if (t == null) {
                 v.setTextViewText(R.id.wx_temp, "--");
@@ -219,9 +219,9 @@ public class WeatherWidget extends AppWidgetProvider {
                 v.setTextViewText(R.id.wx_text, (code > 0 ? icon(code) + " " : "") + wx);
                 String range = t.isNull("minT") || t.isNull("maxT") ? "" : n(t, "minT", "°") + " ～ " + n(t, "maxT", "°");
                 v.setTextViewText(R.id.wx_range, range + (t.optString("ci").isEmpty() ? "" : "  " + t.optString("ci")));
-                v.setTextViewText(R.id.wx_hum, stat("濕度", n(t, "humidity", "%")));
-                v.setTextViewText(R.id.wx_pop, stat("降雨機率", n(t, "pop", "%")));
-                v.setTextViewText(R.id.wx_uv, stat("紫外線", t.isNull("uv") ? "--" : Math.round(t.optDouble("uv")) + " " + uvLevel(t.optDouble("uv"))));
+                v.setTextViewText(R.id.wx_hum, stat(c, "濕度", n(t, "humidity", "%")));
+                v.setTextViewText(R.id.wx_pop, stat(c, "降雨機率", n(t, "pop", "%")));
+                v.setTextViewText(R.id.wx_uv, stat(c, "紫外線", t.isNull("uv") ? "--" : Math.round(t.optDouble("uv")) + " " + uvLevel(t.optDouble("uv"))));
                 String[] names = {"週日", "週一", "週二", "週三", "週四", "週五", "週六"};
                 SimpleDateFormat key = new SimpleDateFormat("MM/dd", Locale.US);
                 key.setTimeZone(TimeZone.getTimeZone("Asia/Taipei"));

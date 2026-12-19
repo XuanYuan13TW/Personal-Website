@@ -7,10 +7,10 @@
     "notes": "選單加一鍵更新軟體"
   },
   "android": {
-    "versionCode": 13,
-    "versionName": "2.0",
+    "versionCode": 14,
+    "versionName": "2.1",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "9452bd50264b0a3d9072d9a7bf888e9bd693da01c6cb1ad1446afdc42d5d395d",
-    "notes": "天氣小工具濕度、降雨、紫外線放大"
+    "sha256": "a45fc6fe41d7e4e2038da730243f27a294feb129d2d5b00b3bbe61f0c128c2f1",
+    "notes": "桌面小工具跟著網站配色切換"
   }
 }

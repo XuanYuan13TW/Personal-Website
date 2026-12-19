@@ -59,7 +59,7 @@ public class CalendarWidget extends AppWidgetProvider {
         int lead = first.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY;
         int days = first.getActualMaximum(Calendar.DAY_OF_MONTH);
 
-        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_calendar);
+        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_calendar));
         v.setTextViewText(R.id.cal_title, y + " 年 " + m + " 月" + (off != 0 ? "  ⟲" : ""));
         v.setOnClickPendingIntent(R.id.cal_prev, W.action(c, CalendarWidget.class, PREV, id, 300));
         v.setOnClickPendingIntent(R.id.cal_next, W.action(c, CalendarWidget.class, NEXT, id, 301));
@@ -80,17 +80,17 @@ public class CalendarWidget extends AppWidgetProvider {
             String ln = W.lunar(day);
             String num = String.valueOf(d);
             SpannableString s = new SpannableString(ln.isEmpty() ? num : num + "\n" + ln);
-            int color = off2 ? GOLD : WHITE;
+            int color = T.col(c, off2 ? GOLD : WHITE);
             s.setSpan(new ForegroundColorSpan(color), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (off2) s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (!ln.isEmpty()) {
                 s.setSpan(new RelativeSizeSpan(0.58f), num.length() + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                s.setSpan(new ForegroundColorSpan(named ? 0xCCF1C40F : (off2 ? 0x8CF1C40F : 0x73FFFFFF)),
+                s.setSpan(new ForegroundColorSpan(T.col(c, named ? 0xCCF1C40F : (off2 ? 0x8CF1C40F : 0x73FFFFFF))),
                         num.length() + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             v.setTextViewText(cell, s);
             boolean isToday = y == ty && m == tm && d == td;
-            v.setInt(cell, "setBackgroundResource", isToday ? R.drawable.cal_today : 0);
+            v.setInt(cell, "setBackgroundResource", isToday ? T.drawable(c, R.drawable.cal_today) : 0);
             v.setOnClickPendingIntent(cell, openApp);
         }
         AppWidgetManager.getInstance(c).updateAppWidget(id, v);

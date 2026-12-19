@@ -89,7 +89,7 @@ public class WidgetProvider extends AppWidgetProvider {
     }
 
     static RemoteViews build(Context ctx) {
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget);
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), T.layout(ctx, R.layout.widget));
         v.setTextViewText(R.id.w_lunar, lunar());
 
         Holidays.Result h = null;

@@ -118,11 +118,11 @@ public class CountdownWidget extends AppWidgetProvider {
         boolean done = p.getBoolean("cd_done", false);
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
         for (int id : W.ids(c, CountdownWidget.class)) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_countdown);
+            RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_countdown));
             v.setChronometerCountDown(R.id.cd_time, true);
             // 倒數用的基準時間是「結束那一刻」，暫停時固定顯示剩餘時間
             v.setChronometer(R.id.cd_time, now + Math.max(0, remain) + (running ? 0 : 999), null, running);
-            v.setTextColor(R.id.cd_time, done ? 0xFFF1C40F : 0xFFFFFFFF);
+            v.setTextColor(R.id.cd_time, T.col(c, done ? 0xFFF1C40F : 0xFFFFFFFF));
             v.setTextViewText(R.id.cd_title, done ? "時間到！" : "倒數計時");
             v.setTextViewText(R.id.cd_toggle, running ? "暫停" : "開始");
             v.setOnClickPendingIntent(R.id.cd_toggle, W.action(c, CountdownWidget.class, TOGGLE, id, 200));
