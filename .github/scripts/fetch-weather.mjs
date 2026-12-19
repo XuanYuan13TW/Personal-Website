@@ -58,7 +58,7 @@ for (const [list, kind] of [[syn?.Station || [], "syn"], [auto?.Station || [], "
         const pos = coord(s);
         if (!pos) continue;
         stations.push({
-            name: s.StationName, county: s.GeoInfo?.CountyName, town: s.GeoInfo?.TownName, pos, kind,
+            name: s.StationName, id: s.StationId, county: s.GeoInfo?.CountyName, town: s.GeoInfo?.TownName, pos, kind,
             alt: parseFloat(s.GeoInfo?.StationAltitude) || 0,
             time: s.ObsTime?.DateTime || "",
             temp: num(we.AirTemperature), hum: num(we.RelativeHumidity), rain: num(we.Now?.Precipitation),
@@ -140,7 +140,7 @@ for (const [county, code] of Object.entries(COUNTIES)) {
             uv: uvSt ? uvSt.uv : null,
             minT: c36.minT ?? null, maxT: c36.maxT ?? null,
             ci: fCI || c36.ci || "",
-            station: obs ? obs.name : "", obsTime: (obs || rainSt)?.time || "",
+            station: obs ? obs.name : "", sid: obs?.id || "", rid: rainSt?.id || "", uid: uvSt?.id || "", obsTime: (obs || rainSt)?.time || "",
             src: obs ? "觀測" : "預報"
         };
     }
