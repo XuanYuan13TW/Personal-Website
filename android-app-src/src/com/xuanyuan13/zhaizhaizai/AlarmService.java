@@ -36,6 +36,7 @@ public class AlarmService extends Service {
     static AlarmService inst;
 
     MediaPlayer player;
+    android.media.audiofx.LoudnessEnhancer boost;
     Vibrator vib;
     AudioManager am;
     AudioFocusRequest focus;
@@ -101,16 +102,17 @@ public class AlarmService extends Service {
 
     void applyVolume() {
         int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
-        int want = Math.max(1, Math.round(max * Alarms.volume(this) / 100f));
+        int want = Math.max(1, Math.round(max * Math.min(100, Alarms.volume(this)) / 100f));
         try { am.setStreamVolume(AudioManager.STREAM_ALARM, want, 0); } catch (Exception ignored) { }
     }
 
     void play(JSONObject al, AudioAttributes attr) {
         try {
+            if (boost != null) { boost.release(); boost = null; }
             if (player != null) { player.release(); player = null; }
             player = new MediaPlayer();
             player.setAudioAttributes(attr);
-            player.setDataSource(this, Alarms.soundUri(this, al.optString("sound")));
+            Alarms.setSource(this, player, al.optString("sound"));
             player.setLooping(true);
             player.prepare();
             if (inCall() && Build.VERSION.SDK_INT >= 28) {
@@ -119,6 +121,7 @@ public class AlarmService extends Service {
                     if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { player.setPreferredDevice(d); break; }
             }
             player.setVolume(ramp, ramp);
+            boost = Alarms.boost(player, Alarms.volume(this));
             player.start();
         } catch (Exception e) {
             // 鈴聲讀不到就用系統預設鬧鈴
@@ -156,7 +159,7 @@ public class AlarmService extends Service {
                 applyVolume();
                 play(current, attr);
                 if (call && vib == null) vibrate(true);
-            } else if (am.getStreamVolume(AudioManager.STREAM_ALARM) < Math.round(am.getStreamMaxVolume(AudioManager.STREAM_ALARM) * Alarms.volume(AlarmService.this) / 100f) - 1) {
+            } else if (am.getStreamVolume(AudioManager.STREAM_ALARM) < Math.round(am.getStreamMaxVolume(AudioManager.STREAM_ALARM) * Math.min(100, Alarms.volume(AlarmService.this)) / 100f) - 1) {
                 applyVolume();   // 被通話或其他程式調小，拉回來
             }
             if (ramp < 1f && player != null) { ramp = Math.min(1f, ramp + 0.03f); player.setVolume(ramp, ramp); }
@@ -191,6 +194,7 @@ public class AlarmService extends Service {
 
     void stopRing() {
         h.removeCallbacks(tick);
+        if (boost != null) { boost.release(); boost = null; }
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
         if (vib != null) { vib.cancel(); vib = null; }
         if (am != null) {

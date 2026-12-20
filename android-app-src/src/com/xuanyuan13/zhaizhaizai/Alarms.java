@@ -27,7 +27,57 @@ final class Alarms {
         try { return new JSONArray(p(c).getString("list", "[]")); } catch (Exception e) { return new JSONArray(); }
     }
 
+    /** 音量 10～200%。超過 100% 用 LoudnessEnhancer 再放大。 */
     static int volume(Context c) { return p(c).getInt("vol", 80); }
+
+    /** 自己上傳的鈴聲：[{id:"c_….mp3", name}]，檔案在 filesDir/sounds/。 */
+    static JSONArray sounds(Context c) {
+        try { return new JSONArray(p(c).getString("sounds", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+
+    static java.io.File soundFile(Context c, String id) {
+        return new java.io.File(new java.io.File(c.getFilesDir(), "sounds"), id);
+    }
+
+    static void addSound(Context c, String id, String name) {
+        try {
+            JSONArray a = sounds(c);
+            a.put(new JSONObject().put("id", id).put("name", name));
+            p(c).edit().putString("sounds", a.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** 刪掉自訂鈴聲，用到它的鬧鐘改回晨光鋼琴。 */
+    static void removeSound(Context c, String id) {
+        if (id == null || !id.startsWith("c_") || id.contains("/")) return;
+        soundFile(c, id).delete();
+        JSONArray a = sounds(c), keep = new JSONArray();
+        for (int i = 0; i < a.length(); i++) if (!id.equals(a.optJSONObject(i).optString("id"))) keep.put(a.optJSONObject(i));
+        JSONArray list = list(c);
+        try { for (int i = 0; i < list.length(); i++) if (id.equals(list.optJSONObject(i).optString("sound"))) list.optJSONObject(i).put("sound", "ring_piano"); } catch (Exception ignored) { }
+        p(c).edit().putString("sounds", keep.toString()).putString("list", list.toString()).apply();
+    }
+
+    /** 播放器設定鈴聲來源（內建或自訂）。 */
+    static void setSource(Context c, android.media.MediaPlayer mp, String name) throws java.io.IOException {
+        if (name != null && name.startsWith("c_") && !name.contains("/")) {
+            java.io.File f = soundFile(c, name);
+            if (f.exists()) { mp.setDataSource(f.getAbsolutePath()); return; }
+            name = "ring_piano";
+        }
+        mp.setDataSource(c, soundUri(c, name));
+    }
+
+    /** 超過 100% 的部分用 LoudnessEnhancer 加大（最多 +12 dB）。 */
+    static android.media.audiofx.LoudnessEnhancer boost(android.media.MediaPlayer mp, int vol) {
+        if (vol <= 100) return null;
+        try {
+            android.media.audiofx.LoudnessEnhancer le = new android.media.audiofx.LoudnessEnhancer(mp.getAudioSessionId());
+            le.setTargetGain((vol - 100) * 12);
+            le.setEnabled(true);
+            return le;
+        } catch (Throwable t) { return null; }
+    }
 
     /** 網頁存進來的設定：{alarms:[...], vol}。 */
     static void save(Context c, String json) {
@@ -36,7 +86,7 @@ final class Alarms {
             JSONArray a = o.optJSONArray("alarms");
             SharedPreferences.Editor e = p(c).edit();
             if (a != null) e.putString("list", a.toString());
-            if (o.has("vol")) e.putInt("vol", Math.max(10, Math.min(100, o.optInt("vol", 80))));
+            if (o.has("vol")) e.putInt("vol", Math.max(10, Math.min(200, o.optInt("vol", 80))));
             e.apply();
             // 改了設定，原本的貪睡就取消（避免響到已刪除的鬧鐘）
             JSONObject sn = snooze(c);

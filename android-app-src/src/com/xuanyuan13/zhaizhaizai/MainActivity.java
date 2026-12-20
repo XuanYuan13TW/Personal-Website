@@ -35,7 +35,7 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     static final String HOST = "xuanyuan13tw.github.io";
     static final String HOME = "https://" + HOST + "/Personal-Website/";
-    static final int REQ_FILE = 13;
+    static final int REQ_FILE = 13, REQ_SOUND = 14;
     int BG = Color.parseColor("#0D1B2A");
     static final int GOLD = Color.parseColor("#F5DEB3");
 
@@ -161,6 +161,17 @@ public class MainActivity extends Activity {
 
             @android.webkit.JavascriptInterface
             public void stopRing() { preview(app, null, 0); }
+
+            @android.webkit.JavascriptInterface
+            public void pickSound() {
+                runOnUiThread(new Runnable() { public void run() {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*");
+                    try { startActivityForResult(i, REQ_SOUND); } catch (Exception e) { soundResult(false, null, null, "找不到可以選檔案的程式"); }
+                } });
+            }
+
+            @android.webkit.JavascriptInterface
+            public String deleteSound(String id) { Alarms.removeSound(app, id); Alarms.schedule(app); return alarmState(app); }
 
             @android.webkit.JavascriptInterface
             public void alarmPermission(String kind) {
@@ -352,8 +363,63 @@ public class MainActivity extends Activity {
         return box;
     }
 
+    /** 鬧鐘頁上傳鈴聲：複製到 App 裡，確認能播放才收下。 */
+    void importSound(final Uri u) {
+        new Thread(new Runnable() { public void run() {
+            String name = "自訂鈴聲", ext = "";
+            try (android.database.Cursor cur = getContentResolver().query(u, null, null, null, null)) {
+                if (cur != null && cur.moveToFirst()) {
+                    int ni = cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    int si = cur.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                    if (ni >= 0 && cur.getString(ni) != null) name = cur.getString(ni);
+                    if (si >= 0 && cur.getLong(si) > 30L * 1024 * 1024) { soundResult(false, null, null, "檔案太大，請選 30 MB 以內的音檔"); return; }
+                }
+            } catch (Exception ignored) { }
+            int dot = name.lastIndexOf('.');
+            if (dot > 0 && name.length() - dot <= 5) { ext = name.substring(dot).toLowerCase(java.util.Locale.US).replaceAll("[^.a-z0-9]", ""); name = name.substring(0, dot); }
+            if (name.length() > 40) name = name.substring(0, 40);
+            String id = "c_" + System.currentTimeMillis() + ext;
+            java.io.File dir = new java.io.File(getFilesDir(), "sounds");
+            dir.mkdirs();
+            java.io.File f = new java.io.File(dir, id);
+            long total = 0;
+            try (java.io.InputStream in = getContentResolver().openInputStream(u); java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+                byte[] buf = new byte[65536]; int r;
+                while ((r = in.read(buf)) > 0) {
+                    total += r;
+                    if (total > 30L * 1024 * 1024) throw new java.io.IOException("too big");
+                    out.write(buf, 0, r);
+                }
+            } catch (Exception e) {
+                f.delete();
+                soundResult(false, null, null, total > 30L * 1024 * 1024 ? "檔案太大，請選 30 MB 以內的音檔" : "讀不到這個檔案");
+                return;
+            }
+            android.media.MediaPlayer mp = new android.media.MediaPlayer();
+            try { mp.setDataSource(f.getAbsolutePath()); mp.prepare(); }
+            catch (Exception e) { f.delete(); soundResult(false, null, null, "這個檔案無法播放，請換 mp3、m4a、ogg 或 wav"); return; }
+            finally { mp.release(); }
+            Alarms.addSound(MainActivity.this, id, name);
+            soundResult(true, id, name, "已加入「" + name + "」");
+        } }).start();
+    }
+
+    void soundResult(final boolean ok, final String id, final String name, final String msg) {
+        runOnUiThread(new Runnable() { public void run() {
+            try {
+                String js = "window.onZZSound&&window.onZZSound(" + new org.json.JSONObject().put("ok", ok).put("id", id == null ? "" : id)
+                        .put("name", name == null ? "" : name).put("msg", msg).toString() + ")";
+                if (web != null) web.evaluateJavascript(js, null);
+            } catch (Exception ignored) { }
+        } });
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_SOUND) {
+            if (res == RESULT_OK && data != null && data.getData() != null) importSound(data.getData());
+            return;
+        }
         if (req == REQ_FILE && fileCallback != null) {
             fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             fileCallback = null;
@@ -422,19 +488,22 @@ public class MainActivity extends Activity {
 
     /** 換配色後讓桌面上所有小工具重畫 */
     static android.media.MediaPlayer previewPlayer;
+    static android.media.audiofx.LoudnessEnhancer previewBoost;
 
     /** 鬧鐘頁試聽鈴聲，name 是 null 就停止。 */
     static synchronized void preview(android.content.Context c, String name, int vol) {
+        if (previewBoost != null) { previewBoost.release(); previewBoost = null; }
         if (previewPlayer != null) { try { previewPlayer.stop(); } catch (Exception ignored) { } previewPlayer.release(); previewPlayer = null; }
         if (name == null) return;
         try {
             android.media.MediaPlayer mp = new android.media.MediaPlayer();
             mp.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-            mp.setDataSource(c, Alarms.soundUri(c, name));
+            Alarms.setSource(c, mp, name);
             mp.prepare();
             float v = Math.max(0.1f, Math.min(1f, vol / 100f));
             mp.setVolume(v, v);
+            previewBoost = Alarms.boost(mp, vol);
             mp.start();
             previewPlayer = mp;
         } catch (Exception ignored) { }
@@ -443,7 +512,7 @@ public class MainActivity extends Activity {
     static String alarmState(android.content.Context c) {
         try {
             org.json.JSONObject o = new org.json.JSONObject();
-            o.put("alarms", Alarms.list(c)).put("vol", Alarms.volume(c));
+            o.put("alarms", Alarms.list(c)).put("vol", Alarms.volume(c)).put("sounds", Alarms.sounds(c));
             long[] n = Alarms.next(c);
             if (n != null) o.put("next", new org.json.JSONObject().put("id", n[0]).put("at", n[1]).put("when", Alarms.when(n[1]))
                     .put("left", Alarms.left(n[1])).put("snooze", n[2] == 1));
