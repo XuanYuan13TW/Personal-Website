@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>鬧鐘 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/13.png" type="image/png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <script src="../../js/theme.js?v=20261219i"></script>
+  <style>
+    main { max-width: 640px; }
+    .next { margin: 6px 0 14px; padding: 14px 16px; border-radius: 16px; background: var(--accent-bg); border: 1px solid var(--border); }
+    .next b { display: block; font-size: 1.5rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .next span { color: var(--muted); font-size: .88rem; }
+    .warn { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,107,107,.5); background: rgba(255,107,107,.08); font-size: .88rem; display: flex; gap: .6rem; align-items: center; }
+    .warn span { flex: 1; }
+    .vol { display: flex; align-items: center; gap: .6rem; margin: 6px 0 16px; font-size: .9rem; }
+    .vol input { flex: 1; padding: 0; accent-color: #F5DEB3; }
+    .vol output { min-width: 3em; text-align: right; color: var(--accent); }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .al { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--border); background: rgba(255,255,255,.02); cursor: pointer; }
+    .al.off { opacity: .5; }
+    .al .tm { font: 700 2rem/1 Consolas, "SFMono-Regular", Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .al .info { order: 3; flex-basis: 100%; min-width: 0; }
+    .al .sw { margin-left: auto; }
+    .al .lb { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .al .dy { font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sw { position: relative; width: 52px; height: 30px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255,255,255,.1); flex: none; cursor: pointer; padding: 0; }
+    .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; }
+    .sw.on { background: #F5DEB3; border-color: #F5DEB3; }
+    .sw.on::after { left: 25px; background: #0D1B2A; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+    .fab { position: fixed; right: 20px; bottom: 24px; z-index: 30; width: 60px; height: 60px; border-radius: 50%; border: none; background: var(--accent); color: #0D1B2A; font-size: 2rem; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+    /* 編輯視窗 */
+    .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+    .sheet .box { width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; background: var(--card); border: 1px solid var(--border); border-radius: 22px 22px 0 0; padding: 18px 18px 24px; }
+    .sheet h2 { margin: 0 0 10px; color: var(--accent); }
+    .time { display: flex; justify-content: center; margin: 4px 0 14px; }
+    .time input { font: 700 2.6rem Consolas, "SFMono-Regular", Menlo, monospace; text-align: center; width: auto; padding: .2rem .8rem; }
+    .f { margin: 12px 0; }
+    .f > div:first-child { font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
+    .days { display: flex; gap: 6px; flex-wrap: wrap; }
+    .days button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; font: inherit; }
+    .days button.on { background: #F5DEB3; color: #0D1B2A; border-color: #F5DEB3; font-weight: 700; }
+    .quick { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .quick .btn { padding: .3rem .8rem; font-size: .82rem; }
+    .sounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: 8px; }
+    .snd { position: relative; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; font: inherit; }
+    .snd b { display: block; font-size: .95rem; }
+    .snd small { color: var(--muted); font-size: .75rem; }
+    .snd.on { border-color: #F5DEB3; background: var(--accent-bg); }
+    .snd.on b::after { content: " ✓"; color: var(--accent); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chips button { padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; font: inherit; font-size: .88rem; }
+    .chips button.on { background: #F5DEB3; color: #0D1B2A; border-color: #F5DEB3; font-weight: 700; }
+    .tog { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+    .tog span { flex: 1; }
+    .tog small { display: block; color: var(--muted); font-size: .78rem; }
+    .acts { display: flex; gap: 8px; margin-top: 18px; }
+    .acts .btn { flex: 1; }
+    .acts .del { flex: none; color: #ff8a80; }
+    /* 一般瀏覽器、電腦版：只支援手機 */
+    .only { text-align: center; padding: 30px 10px; }
+    .only .big { font-size: 3.4rem; }
+    .only h2 { color: var(--accent); margin: 10px 0 6px; }
+    .only p { color: var(--muted); line-height: 1.7; }
+    .only .btn { display: inline-block; margin-top: 12px; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../index.html">← 返回主站</a>
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+  </nav>
+  <main>
+    <h1>⏰ 鬧鐘</h1>
+
+    <!-- 不是手機 App：說明只支援手機 -->
+    <section id="only" class="only" hidden style="margin:0;padding:30px 10px;border:0">
+      <div class="big">📱</div>
+      <h2>鬧鐘僅支援手機</h2>
+      <p>網頁和電腦版關掉分頁、電腦睡眠時不會響，鬧鐘容易漏掉。<br>請在 Android 手機安裝「宅十三助手」App，鬧鐘會用系統排程準時響，關螢幕、沒開 App 也一樣。</p>
+      <a id="dl" class="btn primary" href="../../downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk" download hidden>下載手機版 App</a>
+      <p id="pcTip" class="small" hidden>用手機開啟這個網站，就能下載 App。</p>
+    </section>
+
+    <!-- 手機 App -->
+    <section id="app" hidden style="margin:0;padding:0;border:0">
+      <div id="warns"></div>
+      <div class="next" id="next"></div>
+      <div class="vol">🔊 鬧鐘音量 <input type="range" id="vol" min="10" max="100" step="5"><output id="volOut"></output></div>
+      <div class="list" id="list"></div>
+      <p class="small muted" style="margin-top:16px">通話中響鈴時會改用手機喇叭、維持上面設定的音量並加強震動，掛斷電話後立刻恢復正常響鈴。</p>
+      <button class="fab" id="add" aria-label="新增鬧鐘">＋</button>
+    </section>
+  </main>
+
+  <div class="sheet" id="sheet" hidden>
+    <div class="box">
+      <h2 id="edTitle">新增鬧鐘</h2>
+      <div class="time"><input type="time" id="edTime" value="07:00"></div>
+      <div class="f"><div>名稱</div><input id="edLabel" maxlength="30" placeholder="例如：起床、吃藥"></div>
+      <div class="f">
+        <div>重複（都不選就只響一次）</div>
+        <div class="days" id="edDays"></div>
+        <div class="quick">
+          <button type="button" class="btn" data-q="0,1,2,3,4,5,6">每天</button>
+          <button type="button" class="btn" data-q="1,2,3,4,5">平日</button>
+          <button type="button" class="btn" data-q="0,6">週末</button>
+          <button type="button" class="btn" data-q="">只響一次</button>
+        </div>
+      </div>
+      <div class="f"><div>鈴聲（點一下試聽）</div><div class="sounds" id="edSounds"></div></div>
+      <div class="f"><div>貪睡</div><div class="chips" id="edSnooze"></div></div>
+      <div class="tog"><span>震動</span><button type="button" class="sw" id="edVib" aria-label="震動"></button></div>
+      <div class="tog"><span>漸強響起<small>從小聲開始，30 秒內慢慢變大聲</small></span><button type="button" class="sw" id="edRamp" aria-label="漸強響起"></button></div>
+      <div class="acts">
+        <button type="button" class="btn del" id="edDel">刪除</button>
+        <button type="button" class="btn" id="edCancel">取消</button>
+        <button type="button" class="btn primary" id="edSave">儲存</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const app = window.ZZ13App;
+    const isApp = !!(app && app.getAlarms);
+    const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+    const SOUNDS = [
+      ["ring_piano", "晨光鋼琴", "溫柔分解和弦"], ["ring_musicbox", "八音盒", "清脆輕快"], ["ring_marimba", "輕快木琴", "活潑跳躍"],
+      ["ring_guitar", "民謠吉他", "刷弦節奏"], ["ring_birds", "森林鳥鳴", "鳥叫加和聲"], ["ring_edm", "電子節拍", "鼓點有精神"],
+      ["ring_fanfare", "漸強號角", "越來越響亮"], ["ring_bell", "經典鈴鐺", "老式電話鈴"], ["ring_beep", "數位嗶嗶", "電子鬧鐘聲"]
+    ];
+    const SNOOZE = [[0, "不貪睡"], [5, "5 分"], [10, "10 分"], [15, "15 分"], [20, "20 分"], [30, "30 分"]];
+    const p2 = n => String(n).padStart(2, "0");
+    function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2000); }
+
+    if (!isApp) {
+      $("only").hidden = false;
+      const android = /Android/i.test(navigator.userAgent);
+      $("dl").hidden = !android; $("pcTip").hidden = android;
+    } else {
+      $("app").hidden = false;
+      let st = { alarms: [], vol: 80 };
+      const load = () => { try { st = JSON.parse(app.getAlarms()) || st; } catch (e) { } st.alarms = st.alarms || []; };
+      const save = () => { try { st = JSON.parse(app.setAlarms(JSON.stringify({ alarms: st.alarms, vol: st.vol }))) || st; } catch (e) { } draw(); };
+      const daysText = d => !d || !d.length ? "只響一次" : d.length === 7 ? "每天" : d.join() === "1,2,3,4,5" ? "平日" : d.join() === "0,6" ? "週末" : "每週" + d.map(x => WEEK[x]).join("、");
+      const soundName = s => (SOUNDS.find(x => x[0] === s) || SOUNDS[0])[1];
+
+      function draw() {
+        $("next").innerHTML = st.next
+          ? "<span>下一個鬧鐘" + (st.next.snooze ? "（貪睡中）" : "") + "</span><b>" + st.next.when + "</b><span>" + st.next.left + "</span>"
+          : "<span>目前沒有開啟的鬧鐘</span><b>--:--</b><span>按右下角 ＋ 新增</span>";
+        const w = $("warns"); w.innerHTML = "";
+        const warn = (t, k) => { const d = document.createElement("div"); d.className = "warn"; d.innerHTML = "<span>" + t + "</span>"; const b = document.createElement("button"); b.className = "btn small"; b.textContent = "去開啟"; b.onclick = () => app.alarmPermission(k); d.appendChild(b); w.appendChild(d); };
+        if (st.notif === false) warn("通知被關閉，鬧鐘響時看不到畫面和按鈕。", "notif");
+        if (st.full === false) warn("沒有「全螢幕通知」權限，鎖定時響鈴不會亮出鬧鐘畫面。", "full");
+        if (st.exact === false) warn("沒有「鬧鐘與提醒」權限，鬧鐘可能不準時。", "exact");
+        $("vol").value = st.vol; $("volOut").textContent = st.vol + "%";
+        const list = $("list"); list.innerHTML = "";
+        const arr = st.alarms.slice().sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
+        if (!arr.length) list.innerHTML = '<div class="empty">還沒有鬧鐘</div>';
+        for (const a of arr) {
+          const el = document.createElement("div"); el.className = "al" + (a.on ? "" : " off");
+          el.innerHTML = '<div class="tm">' + p2(a.h) + ":" + p2(a.m) + '</div><div class="info"><div class="lb"></div><div class="dy"></div></div>';
+          el.querySelector(".lb").textContent = a.label || "鬧鐘";
+          el.querySelector(".dy").textContent = daysText(a.days) + " · " + soundName(a.sound) + (a.snooze ? " · 貪睡 " + a.snooze + " 分" : "");
+          const sw = document.createElement("button"); sw.type = "button"; sw.className = "sw" + (a.on ? " on" : ""); sw.setAttribute("aria-label", "開關");
+          sw.onclick = e => { e.stopPropagation(); a.on = !a.on; save(); if (a.on && st.next && st.next.id === a.id) toast(st.next.left + "響"); };
+          el.appendChild(sw);
+          el.onclick = () => edit(a);
+          list.appendChild(el);
+        }
+      }
+
+      // ===== 編輯 =====
+      let cur = null, ed = null;
+      SOUNDS.forEach(([k, n, d]) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "snd"; b.dataset.k = k;
+        b.innerHTML = "<b></b><small></small>"; b.querySelector("b").textContent = "♪ " + n; b.querySelector("small").textContent = d;
+        b.onclick = () => { ed.sound = k; paint(); app.previewRing(k, st.vol); };
+        $("edSounds").appendChild(b);
+      });
+      WEEK.forEach((w, i) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = w; b.dataset.d = i;
+        b.onclick = () => { const s = new Set(ed.days); s.has(i) ? s.delete(i) : s.add(i); ed.days = [...s].sort(); paint(); };
+        $("edDays").appendChild(b);
+      });
+      document.querySelectorAll(".quick .btn").forEach(b => b.onclick = () => { ed.days = b.dataset.q ? b.dataset.q.split(",").map(Number) : []; paint(); });
+      SNOOZE.forEach(([v, t]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.v = v;
+        b.onclick = () => { ed.snooze = v; paint(); };
+        $("edSnooze").appendChild(b);
+      });
+      $("edVib").onclick = () => { ed.vib = !ed.vib; paint(); };
+      $("edRamp").onclick = () => { ed.ramp = !ed.ramp; paint(); };
+      function paint() {
+        document.querySelectorAll("#edDays button").forEach(b => b.classList.toggle("on", ed.days.includes(+b.dataset.d)));
+        document.querySelectorAll("#edSounds .snd").forEach(b => b.classList.toggle("on", b.dataset.k === ed.sound));
+        document.querySelectorAll("#edSnooze button").forEach(b => b.classList.toggle("on", +b.dataset.v === ed.snooze));
+        $("edVib").classList.toggle("on", ed.vib); $("edRamp").classList.toggle("on", ed.ramp);
+      }
+      function edit(a) {
+        cur = a;
+        ed = a ? JSON.parse(JSON.stringify(a)) : { id: Date.now() % 1e9, h: 7, m: 0, days: [1, 2, 3, 4, 5], on: true, label: "", sound: "ring_piano", snooze: 5, vib: true, ramp: false };
+        ed.days = ed.days || [];
+        $("edTitle").textContent = a ? "編輯鬧鐘" : "新增鬧鐘";
+        $("edTime").value = p2(ed.h) + ":" + p2(ed.m);
+        $("edLabel").value = ed.label || "";
+        $("edDel").hidden = !a;
+        paint();
+        $("sheet").hidden = false;
+      }
+      const close = () => { app.stopRing(); $("sheet").hidden = true; };
+      $("edCancel").onclick = close;
+      $("sheet").onclick = e => { if (e.target === $("sheet")) close(); };
+      $("edDel").onclick = () => { if (!confirm("確定刪除這個鬧鐘？")) return; st.alarms = st.alarms.filter(x => x !== cur); close(); save(); toast("已刪除"); };
+      $("edSave").onclick = () => {
+        const [h, m] = ($("edTime").value || "07:00").split(":").map(Number);
+        Object.assign(ed, { h, m, label: $("edLabel").value.trim(), on: true });
+        if (cur) Object.assign(cur, ed); else st.alarms.push(ed);
+        close(); save();
+        if (st.next && st.next.id === ed.id) toast("鬧鐘 " + st.next.left + "響");
+        else toast("已儲存");
+      };
+      $("add").onclick = () => edit(null);
+      let vt = 0;
+      $("vol").oninput = () => { st.vol = +$("vol").value; $("volOut").textContent = st.vol + "%"; clearTimeout(vt); vt = setTimeout(save, 400); };
+      $("vol").onchange = () => app.previewRing(ed && !$("sheet").hidden ? ed.sound : "ring_beep", st.vol);
+      load(); draw();
+      // 回到頁面時更新「還有幾小時」和權限狀態
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); draw(); } else app.stopRing(); });
+      setInterval(() => { load(); draw(); }, 30000);
+      if (location.hash === "#new") edit(null);
+    }
+  </script>
+</body>
+</html>

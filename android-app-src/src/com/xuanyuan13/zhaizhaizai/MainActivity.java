@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -143,6 +144,39 @@ public class MainActivity extends Activity {
             @android.webkit.JavascriptInterface
             public void saveNotes(String json) {
                 if (json != null && json.length() < 8_000_000) NotesWidget.save(app, json);
+            }
+
+            // ===== 鬧鐘（tools/alarm 頁面） =====
+            @android.webkit.JavascriptInterface
+            public String getAlarms() { return alarmState(app); }
+
+            @android.webkit.JavascriptInterface
+            public String setAlarms(String json) {
+                if (json != null && json.length() < 200_000) Alarms.save(app, json);
+                return alarmState(app);
+            }
+
+            @android.webkit.JavascriptInterface
+            public void previewRing(String name, int vol) { preview(app, name, vol); }
+
+            @android.webkit.JavascriptInterface
+            public void stopRing() { preview(app, null, 0); }
+
+            @android.webkit.JavascriptInterface
+            public void alarmPermission(String kind) {
+                Intent i = null;
+                if ("notif".equals(kind)) {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 8);
+                        return;
+                    }
+                    i = new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
+                } else if ("full".equals(kind) && Build.VERSION.SDK_INT >= 34) {
+                    i = new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:" + getPackageName()));
+                } else if ("exact".equals(kind) && Build.VERSION.SDK_INT >= 31) {
+                    i = new Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM", Uri.parse("package:" + getPackageName()));
+                }
+                if (i != null) try { startActivity(i); } catch (Exception ignored) { }
             }
 
             @android.webkit.JavascriptInterface
@@ -362,6 +396,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        try { Alarms.schedule(this); } catch (Throwable ignored) { }
         Updater.front = this;
         Updater.check(this);
         // App 在前景時網路一定能用，順便更新天氣小工具（10 分鐘內更新過就略過）
@@ -386,7 +421,44 @@ public class MainActivity extends Activity {
     }
 
     /** 換配色後讓桌面上所有小工具重畫 */
+    static android.media.MediaPlayer previewPlayer;
+
+    /** 鬧鐘頁試聽鈴聲，name 是 null 就停止。 */
+    static synchronized void preview(android.content.Context c, String name, int vol) {
+        if (previewPlayer != null) { try { previewPlayer.stop(); } catch (Exception ignored) { } previewPlayer.release(); previewPlayer = null; }
+        if (name == null) return;
+        try {
+            android.media.MediaPlayer mp = new android.media.MediaPlayer();
+            mp.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            mp.setDataSource(c, Alarms.soundUri(c, name));
+            mp.prepare();
+            float v = Math.max(0.1f, Math.min(1f, vol / 100f));
+            mp.setVolume(v, v);
+            mp.start();
+            previewPlayer = mp;
+        } catch (Exception ignored) { }
+    }
+
+    static String alarmState(android.content.Context c) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("alarms", Alarms.list(c)).put("vol", Alarms.volume(c));
+            long[] n = Alarms.next(c);
+            if (n != null) o.put("next", new org.json.JSONObject().put("id", n[0]).put("at", n[1]).put("when", Alarms.when(n[1]))
+                    .put("left", Alarms.left(n[1])).put("snooze", n[2] == 1));
+            android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+            o.put("notif", nm.areNotificationsEnabled());
+            o.put("full", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent());
+            o.put("exact", Alarms.exactOk(c));
+            return o.toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
     static void refreshWidgets(android.content.Context c) {
+        try { AlarmWidget.refresh(c); } catch (Throwable ignored) { }
         try { WidgetProvider.refreshAll(c); } catch (Throwable ignored) { }
         try { for (int id : W.ids(c, CalendarWidget.class)) CalendarWidget.render(c, id); } catch (Throwable ignored) { }
         try { CountdownWidget.render(c); } catch (Throwable ignored) { }

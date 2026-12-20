@@ -114,6 +114,12 @@
             letter-spacing: 0.12em;
             color: rgba(255, 255, 255, 0.6);
         }
+        .clock-alarm {
+            display: inline-flex; align-items: center; gap: 0.3rem; margin-top: 0.6rem; padding: 0.3rem 0.9rem;
+            border: 1px solid rgba(245, 222, 179, 0.4); border-radius: 999px; color: #F5DEB3; text-decoration: none; font-size: 0.85rem;
+        }
+        .clock-alarm:hover { background: rgba(245, 222, 179, 0.12); }
+        .clock-alarm small { color: rgba(255, 255, 255, 0.5); font-size: 0.72rem; }
         /* 都市街景與人海 */
         .city-scene {
             position: absolute;
@@ -412,6 +418,7 @@
             <div class="live-clock" aria-label="目前時間">
                 <span id="clockTime">--:--:--</span>
                 <span id="clockDate" class="live-clock-date"></span>
+                <a href="tools/alarm/" class="clock-alarm" id="clockAlarm">⏰ 鬧鐘<small id="clockAlarmTip">（僅支援手機）</small></a>
             </div>
             <div class="stopwatch" aria-label="碼錶">
                 <div class="sw-title">碼錶</div>
@@ -635,6 +642,14 @@
 
     // 首頁時鐘（台灣時間，每秒更新）
     (function () {
+        // 鬧鐘按鈕：App 裡顯示下一個鬧鐘時間，其他地方註明只支援手機
+        (function () {
+            const a = window.ZZ13App;
+            if (!a || !a.getAlarms) return;
+            const tip = document.getElementById("clockAlarmTip");
+            const upd = () => { try { const s = JSON.parse(a.getAlarms()); tip.textContent = s.next ? "　下一個 " + s.next.when : ""; } catch (e) { tip.textContent = ""; } };
+            upd(); document.addEventListener("visibilitychange", () => { if (!document.hidden) upd(); });
+        })();
         const timeEl = document.getElementById("clockTime");
         const dateEl = document.getElementById("clockDate");
         const timeFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
