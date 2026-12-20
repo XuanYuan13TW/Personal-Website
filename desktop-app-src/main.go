@@ -221,7 +221,15 @@ func load(v webview2.WebView, url string) {
 			})
 		}()
 	})
+	// 網站有離線快取（sw.js）：曾經在有網路時打開過，就算現在沒網路也直接開，用存著的頁面
+	mark := filepath.Join(dataDir(""), "offline_ready_"+filepath.Base(url))
+	if url == siteURL {
+		mark = filepath.Join(dataDir(""), "offline_ready_main")
+	}
 	if online() {
+		v.Navigate(url)
+		_ = os.WriteFile(mark, []byte("1"), 0o644)
+	} else if _, err := os.Stat(mark); err == nil {
 		v.Navigate(url)
 	} else {
 		v.SetHtml(offlinePage)
