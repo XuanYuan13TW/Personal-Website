@@ -9,9 +9,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.icu.util.ChineseCalendar;
 import android.net.Uri;
+import android.os.Build;
+import android.util.ArrayMap;
+import android.util.SizeF;
 import android.widget.RemoteViews;
 
 import java.util.Calendar;
+import java.util.Map;
 
 /** 手機桌面小工具：時鐘、日期、農曆、下一個連假、常用專區捷徑。 */
 public class WidgetProvider extends AppWidgetProvider {
@@ -88,8 +92,18 @@ public class WidgetProvider extends AppWidgetProvider {
         }
     }
 
+    // Android 12 起依小工具大小自動挑版面：縮到一列高時用矮版面
     static RemoteViews build(Context ctx) {
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), T.layout(ctx, R.layout.widget));
+        RemoteViews full = fill(ctx, R.layout.widget, false);
+        if (Build.VERSION.SDK_INT < 31) return full;
+        Map<SizeF, RemoteViews> m = new ArrayMap<>();
+        m.put(new SizeF(150f, 30f), fill(ctx, R.layout.widget_clock_small, true));
+        m.put(new SizeF(150f, 95f), full);
+        return new RemoteViews(m);
+    }
+
+    static RemoteViews fill(Context ctx, int layout, boolean small) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), T.layout(ctx, layout));
         v.setTextViewText(R.id.w_lunar, lunar());
 
         Holidays.Result h = null;
@@ -98,7 +112,10 @@ public class WidgetProvider extends AppWidgetProvider {
             v.setTextViewText(R.id.w_holiday, "下一個連假：尚未公告");
             v.setTextViewText(R.id.w_holiday_range, "");
         } else {
-            v.setTextViewText(R.id.w_holiday, h.inProgress
+            if (small) v.setTextViewText(R.id.w_holiday, h.inProgress
+                    ? h.name + " 進行中，剩 " + h.days + " 天"
+                    : h.name + " 還有 " + h.days + " 天（" + h.startM + "/" + h.startD + "～" + h.endM + "/" + h.endD + "）");
+            else v.setTextViewText(R.id.w_holiday, h.inProgress
                     ? h.name + " 進行中，還剩 " + h.days + " 天"
                     : "下一個連假：" + h.name + "，還有 " + h.days + " 天");
             v.setTextViewText(R.id.w_holiday_range, h.startM + "/" + h.startD + " ～ " + h.endM + "/" + h.endD + "，共 " + h.len + " 天");

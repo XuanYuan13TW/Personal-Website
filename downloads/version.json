@@ -7,10 +7,10 @@
     "notes": "加入檔案版本資訊"
   },
   "android": {
-    "versionCode": 21,
-    "versionName": "2.8",
+    "versionCode": 22,
+    "versionName": "2.9",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "fd261d363145fd9be5c10d713bc287b9cb86f686d05ed6ab4c453b79eae85b07",
-    "notes": "修正隨手筆記小工具無法新增"
+    "sha256": "4ee37a2d4cbbe0c39980463682858167a6682eb7dcec0a5d13c7af9e588ac86c",
+    "notes": "時鐘小工具可縮到一列高"
   }
 }
