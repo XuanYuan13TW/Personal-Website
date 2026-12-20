@@ -31,7 +31,7 @@ public class CalendarWidget extends AppWidgetProvider {
         String a = intent.getAction();
         if (a == null || !a.startsWith(P)) return;
         if (MIDNIGHT.equals(a)) {
-            for (int id : W.ids(c, CalendarWidget.class)) render(c, id);
+            renderAll(c);
             W.scheduleMidnight(c, CalendarWidget.class, MIDNIGHT);
             return;
         }
@@ -48,7 +48,29 @@ public class CalendarWidget extends AppWidgetProvider {
         for (int id : ids) W.prefs(c).edit().remove("cal_off_" + id).apply();
     }
 
+    static void renderAll(Context c) {
+        for (int id : W.ids(c, CalendarWidget.class)) render(c, id);
+        for (int id : W.ids(c, ClockCalWidget.class)) render(c, id);
+    }
+
     static void render(Context c, int id) {
+        android.appwidget.AppWidgetProviderInfo info = AppWidgetManager.getInstance(c).getAppWidgetInfo(id);
+        boolean combo = info != null && info.provider != null && info.provider.getClassName().endsWith("ClockCalWidget");
+        int layout = combo ? R.layout.widget_clock_cal : R.layout.widget_calendar;
+        int extra = combo ? 80 : 0;   // 融合版上面多了時間區
+        RemoteViews full = build(c, id, layout, 2, combo);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            // 縮矮時先拿掉節日，再拿掉農曆，格子才放得下
+            java.util.Map<android.util.SizeF, RemoteViews> m = new android.util.ArrayMap<>();
+            m.put(new android.util.SizeF(150f, 110f + extra), build(c, id, layout, 0, combo));
+            m.put(new android.util.SizeF(150f, 175f + extra), build(c, id, layout, 1, combo));
+            m.put(new android.util.SizeF(150f, 235f + extra), full);
+            AppWidgetManager.getInstance(c).updateAppWidget(id, new RemoteViews(m));
+        } else AppWidgetManager.getInstance(c).updateAppWidget(id, full);
+    }
+
+    /** level 0：只有日期，1：加農曆，2：再加節日。 */
+    static RemoteViews build(Context c, int id, int layout, int level, boolean combo) {
         Holidays.load(c);
         int off = W.prefs(c).getInt("cal_off_" + id, 0);
         Calendar now = Calendar.getInstance(Holidays.TW);
@@ -59,7 +81,11 @@ public class CalendarWidget extends AppWidgetProvider {
         int lead = first.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY;
         int days = first.getActualMaximum(Calendar.DAY_OF_MONTH);
 
-        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_calendar));
+        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        if (combo) {
+            WidgetProvider.clockText(c, v, true);
+            v.setOnClickPendingIntent(R.id.w_root, W.open(c, 31, ""));
+        }
         v.setTextViewText(R.id.cal_title, y + " 年 " + m + " 月" + (off != 0 ? "  ⟲" : ""));
         v.setOnClickPendingIntent(R.id.cal_prev, W.action(c, CalendarWidget.class, PREV, id, 300));
         v.setOnClickPendingIntent(R.id.cal_next, W.action(c, CalendarWidget.class, NEXT, id, 301));
@@ -77,9 +103,9 @@ public class CalendarWidget extends AppWidgetProvider {
             Calendar day = Holidays.day(y, m, d);
             boolean off2 = Holidays.isOff(day);
             boolean named = Holidays.nameOf(day) != null;
-            String ln = W.lunar(day);
+            String ln = level >= 1 ? W.lunar(day) : "";
             String num = String.valueOf(d);
-            String[] fest = Festivals.of(day);
+            String[] fest = level >= 2 ? Festivals.of(day) : null;
             String fl = fest == null ? "" : "\n" + fest[0] + fest[1];
             SpannableString s = new SpannableString((ln.isEmpty() ? num : num + "\n" + ln) + fl);
             int lnEnd = s.length() - fl.length();
@@ -104,6 +130,6 @@ public class CalendarWidget extends AppWidgetProvider {
             v.setInt(cell, "setBackgroundResource", isToday ? T.drawable(c, R.drawable.cal_today) : 0);
             v.setOnClickPendingIntent(cell, openApp);
         }
-        AppWidgetManager.getInstance(c).updateAppWidget(id, v);
+        return v;
     }
 }

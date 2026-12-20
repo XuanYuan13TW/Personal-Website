@@ -13,9 +13,16 @@ public class AlarmWidget extends AppWidgetProvider {
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c); }
 
     static void refresh(Context c) {
+        try { ComboWidget.renderAll(c); } catch (Throwable ignored) { }
         int[] ids = W.ids(c, AlarmWidget.class);
         if (ids.length == 0) return;
         RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_alarm));
+        fill(c, v);
+        AppWidgetManager mgr = AppWidgetManager.getInstance(c);
+        for (int id : ids) mgr.updateAppWidget(id, v);
+    }
+
+    static void fill(Context c, RemoteViews v) {
         long[] n = Alarms.next(c);
         if (n == null) {
             v.setTextViewText(R.id.al_time, "--:--");
@@ -28,7 +35,5 @@ public class AlarmWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.al_sub, w.substring(0, w.indexOf(' ')) + (n[2] == 1 ? " · 貪睡中" : "") + (label.isEmpty() ? "" : " · " + label));
         }
         v.setOnClickPendingIntent(R.id.al_root, W.open(c, 7010, "tools/alarm/"));
-        AppWidgetManager mgr = AppWidgetManager.getInstance(c);
-        for (int id : ids) mgr.updateAppWidget(id, v);
     }
 }

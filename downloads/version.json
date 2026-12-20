@@ -7,10 +7,10 @@
     "notes": "版本名稱改成測試版"
   },
   "android": {
-    "versionCode": 29,
-    "versionName": "測試版 3.6",
+    "versionCode": 30,
+    "versionName": "測試版 3.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "08d18b906a0718bafd710c88ae93eeb57526157d61d00ed9605e5db07f1520e5",
-    "notes": "倒數計時可選鈴聲、倒數與碼錶小工具可縮矮"
+    "sha256": "848b407be39f5b279040a2d481db8bcaea756676306c14aa381784aae3b85e8d",
+    "notes": "新增時間＋月曆、時間＋鬧鐘、時間＋碼錶＋鬧鐘融合小工具，月曆可縮更矮"
   }
 }

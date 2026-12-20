@@ -529,7 +529,8 @@ public class MainActivity extends Activity {
     static void refreshWidgets(android.content.Context c) {
         try { AlarmWidget.refresh(c); } catch (Throwable ignored) { }
         try { WidgetProvider.refreshAll(c); } catch (Throwable ignored) { }
-        try { for (int id : W.ids(c, CalendarWidget.class)) CalendarWidget.render(c, id); } catch (Throwable ignored) { }
+        try { CalendarWidget.renderAll(c); } catch (Throwable ignored) { }
+        try { ComboWidget.renderAll(c); } catch (Throwable ignored) { }
         try { CountdownWidget.render(c); } catch (Throwable ignored) { }
         try { StopwatchWidget.render(c); } catch (Throwable ignored) { }
         try { WeatherWidget.render(c); } catch (Throwable ignored) { }

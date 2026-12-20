@@ -47,6 +47,7 @@ public class StopwatchWidget extends AppWidgetProvider {
     }
 
     static void render(Context c) {
+        try { ComboWidget.renderAll(c); } catch (Throwable ignored) { }
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();
         boolean running = p.getBoolean("sw_run", false);
