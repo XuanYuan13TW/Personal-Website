@@ -15,8 +15,9 @@
     .warn { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,107,107,.5); background: rgba(255,107,107,.08); font-size: .88rem; display: flex; gap: .6rem; align-items: center; }
     .warn span { flex: 1; }
     .vol { display: flex; align-items: center; gap: .6rem; margin: 6px 0 16px; font-size: .9rem; }
-    .vol input { flex: 1; padding: 0; accent-color: #F5DEB3; }
-    .vol output { min-width: 3em; text-align: right; color: var(--accent); }
+    .vol { flex-wrap: wrap; }
+    .vol input { flex: 1 1 100%; order: 3; padding: 0; accent-color: #F5DEB3; }
+    .vol output { margin-left: auto; min-width: 3em; text-align: right; color: var(--accent); }
     .list { display: flex; flex-direction: column; gap: 10px; }
     .al { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--border); background: rgba(255,255,255,.02); cursor: pointer; }
     .al.off { opacity: .5; }
@@ -95,7 +96,7 @@
     <section id="app" hidden style="margin:0;padding:0;border:0">
       <div id="warns"></div>
       <div class="next" id="next"></div>
-      <div class="vol">🔊 鬧鐘音量 <input type="range" id="vol" min="10" max="200" step="5"><output id="volOut"></output></div>
+      <div class="vol">🔊 鬧鐘音量 <input type="range" id="vol" min="10" max="200" step="5"><output id="volOut"></output><button type="button" class="btn small" id="volPlay" aria-label="用這個音量試聽">▶ 試聽</button></div>
       <p class="small muted" id="volTip" style="margin:-10px 0 14px"></p>
       <div class="tog" style="margin:0 0 16px"><span>通知欄顯示下一個鬧鐘<small>有開啟的鬧鐘時，常駐在通知欄，點一下回到這裡</small></span><button type="button" class="sw" id="pin" aria-label="通知欄顯示下一個鬧鐘"></button></div>
       <div class="list" id="list"></div>
@@ -199,9 +200,15 @@
         return pl;
       }
       function markPlay() {
+        const vp = $("volPlay"); if (vp) vp.textContent = playing ? "■ 停止" : "▶ 試聽";
         document.querySelectorAll(".snd .pl").forEach(x => { const on = x.dataset.k === playing; x.classList.toggle("on", on); x.textContent = on ? "■" : "▶"; x.setAttribute("aria-label", on ? "停止試聽" : "試聽"); });
       }
       function stopPreview() { app.stopRing(); playing = null; markPlay(); }
+      // 音量試聽：用下一個鬧鐘的鈴聲，沒有就用第一個鬧鐘或預設鈴聲
+      function volSound() {
+        const nx = st.next && st.alarms.find(a => a.id === st.next.id);
+        return (nx && nx.sound) || (st.alarms[0] && st.alarms[0].sound) || SOUNDS[0][0];
+      }
 
       // ===== 編輯 =====
       let cur = null, ed = null;
@@ -291,6 +298,7 @@
       $("pin").onclick = () => { st.pin = st.pin === false; save(); toast(st.pin ? "已常駐在通知欄" : "已從通知欄移除"); };
       let vt = 0;
       $("vol").oninput = () => { st.vol = +$("vol").value; volText(); clearTimeout(vt); vt = setTimeout(save, 400); };
+      $("volPlay").onclick = () => { if (playing) return stopPreview(); const k = volSound(); app.previewRing(k, st.vol); playing = k; markPlay(); };
       $("vol").onchange = () => { if (playing) app.previewRing(playing, st.vol); };
       load(); draw();
       // 回到頁面時更新「還有幾小時」和權限狀態
