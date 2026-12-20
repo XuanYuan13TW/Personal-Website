@@ -1407,5 +1407,17 @@
     </script>
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>
+    <!-- 隨手筆記漂浮按鈕 -->
+    <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+    <style>
+        .note-fab {
+            position: fixed; left: 18px; bottom: 22px; z-index: 900; display: inline-flex; align-items: center; gap: .4rem;
+            padding: .7rem 1.1rem .7rem .9rem; border-radius: 999px; background: #F5DEB3; color: #0D1B2A; font-weight: 700;
+            text-decoration: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); font-size: .95rem; transition: transform .2s;
+        }
+        .note-fab:hover { transform: translateY(-2px); }
+        .note-fab span { font-size: 1.15rem; }
+        footer { padding-bottom: 76px !important; } /* 頁尾留位置給漂浮按鈕 */
+    </style>
 </body>
 </html>
