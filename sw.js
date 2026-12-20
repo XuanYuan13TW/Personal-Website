@@ -1,0 +1,83 @@
+// 離線快取：有網路時一律拿最新的（順便存一份），沒網路或太慢時用存著的那份。
+// 安裝時先把基礎功能（首頁、工具包、隨手筆記、鬧鐘、桌面精靈）和它們用到的檔案存起來，
+// 其他頁面打開過一次之後也能離線看。下載檔（APK、EXE）太大，不存。
+const CACHE = "zz13-offline-v1";
+const CORE = ["./", "index.html", "toolkit.html", "widget.html", "tools/quick-notes/", "tools/alarm/"];
+const SKIP = /\/downloads\/(?!version\.json)/;
+
+function offlinePage() {
+    return new Response('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>目前離線</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0D1B2A;color:#fff;font-family:sans-serif;text-align:center}' +
+        'a,button{color:#0D1B2A;background:#F5DEB3;border:0;border-radius:10px;padding:.6rem 1.2rem;font-size:1rem;margin:.3rem;text-decoration:none;display:inline-block}</style></head>' +
+        '<body><div><h2>目前沒有網路</h2><p>這一頁還沒存到裝置上，連上網路後打開一次，之後就能離線使用。</p>' +
+        '<a href="' + self.registration.scope + '">回首頁</a><button onclick="location.reload()">重新整理</button></div></body></html>',
+        { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
+// 從頁面原始碼找出同網站的 CSS、JS、圖片，一起存
+function assetsOf(html, base) {
+    const out = new Set();
+    const re = /(?:src|href)\s*=\s*["']([^"'#]+)["']/g;
+    let m;
+    while ((m = re.exec(html))) {
+        try {
+            const u = new URL(m[1], base);
+            if (u.origin !== location.origin || !u.href.startsWith(self.registration.scope) || SKIP.test(u.pathname)) continue;
+            if (/\.(css|js|png|jpe?g|svg|webp|gif|ico|json|woff2?)$/i.test(u.pathname)) out.add(u.href);
+        } catch (e) { }
+    }
+    return [...out];
+}
+
+self.addEventListener("install", e => {
+    e.waitUntil((async () => {
+        const c = await caches.open(CACHE);
+        for (const p of CORE) {
+            const url = new URL(p, self.registration.scope).href;
+            try {
+                const r = await fetch(url, { cache: "no-cache" });
+                if (!r.ok) continue;
+                await c.put(url, r.clone());
+                const list = assetsOf(await r.text(), url);
+                await Promise.all(list.map(a => fetch(a).then(x => x.ok && c.put(a, x)).catch(() => { })));
+            } catch (err) { }
+        }
+        await self.skipWaiting();
+    })());
+});
+
+self.addEventListener("activate", e => {
+    e.waitUntil((async () => {
+        for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+        await self.clients.claim();
+    })());
+});
+
+async function fromCache(req) {
+    const c = await caches.open(CACHE);
+    return (await c.match(req)) || (await c.match(req, { ignoreSearch: true })) ||
+        (req.mode === "navigate" ? (await c.match(new URL(req.url).pathname.replace(/\/$/, "/index.html"), { ignoreSearch: true })) : null);
+}
+
+self.addEventListener("fetch", e => {
+    const req = e.request;
+    if (req.method !== "GET") return;
+    const url = new URL(req.url);
+    if (url.origin !== location.origin || !req.url.startsWith(self.registration.scope) || SKIP.test(url.pathname)) return;
+    e.respondWith((async () => {
+        const net = fetch(req).then(async r => {
+            if (r.ok && r.type === "basic") { const c = await caches.open(CACHE); await c.put(req, r.clone()); }
+            return r;
+        });
+        // 網路太慢（4 秒沒回應）就先用存著的，網路回來的那份照樣更新進快取
+        const slow = new Promise(res => setTimeout(res, 4000)).then(() => fromCache(req));
+        try {
+            const r = await Promise.race([net, slow.then(x => x || net)]);
+            if (r) return r;
+        } catch (err) { }
+        const cached = await fromCache(req);
+        if (cached) return cached;
+        if (req.mode === "navigate") return offlinePage();
+        return Response.error();
+    })());
+});

@@ -172,3 +172,14 @@
         if (after) box.insertBefore(wrap, after);
     }
 })();
+
+// 離線快取：基礎功能沒網路也能打開（見 sw.js）
+(function () {
+    if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+    var me = document.currentScript && document.currentScript.src;
+    if (!me) return;
+    var sw = new URL("../sw.js", me);
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register(sw.href, { scope: new URL("../", me).pathname }).catch(function () { });
+    });
+})();

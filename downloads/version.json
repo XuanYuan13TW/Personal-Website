@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 7,
-    "name": "測試版 2.5",
+    "version": 8,
+    "name": "測試版 2.6",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "2a766a713e09120541867921ff62f8d1a2a97d9f2dd14e31b3e265595541d52a",
-    "notes": "版本名稱改成測試版"
+    "sha256": "7272ad9eb5c62ca5d4431900c994a825e6812ee34cb6d59bdd196ed1a775e4a0",
+    "notes": "沒網路時也能打開曾經開過的頁面（隨手筆記、鬧鐘等）"
   },
   "android": {
     "versionCode": 34,
