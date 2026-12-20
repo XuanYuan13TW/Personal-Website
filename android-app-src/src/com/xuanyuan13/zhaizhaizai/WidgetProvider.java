@@ -104,11 +104,7 @@ public class WidgetProvider extends AppWidgetProvider {
             v.setTextViewText(R.id.w_holiday_range, h.startM + "/" + h.startD + " ～ " + h.endM + "/" + h.endD + "，共 " + h.len + " 天");
         }
 
-        v.setOnClickPendingIntent(R.id.w_top, open(ctx, 1, ""));
-        v.setOnClickPendingIntent(R.id.w_b1, open(ctx, 2, ""));
-        v.setOnClickPendingIntent(R.id.w_b2, open(ctx, 3, "toolkit.html"));
-        v.setOnClickPendingIntent(R.id.w_b3, open(ctx, 4, "game-guides.html"));
-        v.setOnClickPendingIntent(R.id.w_b4, open(ctx, 5, "recommend-sites.html"));
+        v.setOnClickPendingIntent(R.id.w_root, open(ctx, 1, ""));
         return v;
     }
 }

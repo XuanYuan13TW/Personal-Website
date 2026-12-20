@@ -7,10 +7,10 @@
     "notes": "加入檔案版本資訊"
   },
   "android": {
-    "versionCode": 17,
-    "versionName": "2.4",
+    "versionCode": 18,
+    "versionName": "2.5",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "35f6fb41b0f75f80d50fb50845f2b1a974f27d2dfa59bc41f1869188ac5fed62",
-    "notes": "小工具可加到鎖定畫面"
+    "sha256": "737574c8a6671b57709aebe245f6a5e25c801d3409824ce27b5bf1762e13db04",
+    "notes": "新增隨手筆記小工具；天氣小工具縮矮；時鐘小工具拿掉按鈕"
   }
 }
