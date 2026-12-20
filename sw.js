@@ -1,8 +1,8 @@
 // 離線快取：有網路時一律拿最新的（順便存一份），沒網路或太慢時用存著的那份。
 // 安裝時先把基礎功能（首頁、工具包、隨手筆記、鬧鐘、桌面精靈）和它們用到的檔案存起來，
 // 其他頁面打開過一次之後也能離線看。下載檔（APK、EXE）太大，不存。
-const CACHE = "zz13-offline-v1";   // sw.js 有改就會自動換新版
-const CORE = ["./", "index.html", "toolkit.html", "widget.html", "tools/quick-notes/", "tools/alarm/"];
+const CACHE = "zz13-offline-v2";   // sw.js 有改就會自動換新版
+const CORE = ["./", "index.html", "toolkit.html", "widget.html", "tools/quick-notes/", "tools/quick-notes/index.html", "tools/alarm/", "tools/alarm/index.html"];
 const SKIP = /\/downloads\/(?!version\.json)/;
 
 function offlinePage() {
@@ -55,8 +55,12 @@ self.addEventListener("activate", e => {
 
 async function fromCache(req) {
     const c = await caches.open(CACHE);
-    return (await c.match(req)) || (await c.match(req, { ignoreSearch: true })) ||
-        (req.mode === "navigate" ? (await c.match(new URL(req.url).pathname.replace(/\/$/, "/index.html"), { ignoreSearch: true })) : null);
+    const hit = (await c.match(req)) || (await c.match(req, { ignoreSearch: true }));
+    if (hit || req.mode !== "navigate") return hit;
+    // 「資料夾/」和「資料夾/index.html」是同一頁，互相找
+    const u = new URL(req.url); u.search = ""; u.hash = "";
+    const alt = u.pathname.endsWith("/") ? u.href + "index.html" : u.pathname.endsWith("/index.html") ? u.href.slice(0, -10) : null;
+    return alt ? await c.match(alt, { ignoreSearch: true }) : null;
 }
 
 self.addEventListener("fetch", e => {
