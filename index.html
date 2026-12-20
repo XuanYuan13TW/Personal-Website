@@ -213,7 +213,11 @@
         .cal-day .fest.solar i { border-color: rgba(255,255,255,0.45); }
         .cal-tip .tip-fest { display: block; font-size: 0.75rem; color: #F5DEB3; }
         .cal-day.off { color: #f1c40f; font-weight: 700; }
-        .cal-day:hover, .cal-day.picked { background: rgba(245, 222, 179, 0.14); }
+        .cal-day.picked { background: rgba(245, 222, 179, 0.14); }
+        /* 手機用手指滑過月曆時，不要讓格子閃一下（觸控會短暫觸發 hover 和點擊高亮） */
+        @media (hover: hover) { .cal-day:hover { background: rgba(245, 222, 179, 0.14); } }
+        .mini-cal, .mini-cal button { -webkit-tap-highlight-color: transparent; }
+        @media (hover: none) { .cal-day { transition: none; } }
         .cal-day.today { box-shadow: inset 0 0 0 1.5px #F5DEB3; }
         .cal-day.named::after {
             content: ""; position: absolute; right: 4px; top: 4px; width: 4px; height: 4px;
