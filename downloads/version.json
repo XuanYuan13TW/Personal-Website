@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 5,
-    "name": "2.3",
+    "version": 6,
+    "name": "2.4",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "2966fa06e1f32725bc9215a912da8418de263b45cdc825d89d4d8b718b75e923",
-    "notes": "加入檔案版本資訊"
+    "sha256": "a7f6cb51cb1437132fb9a0c15e06a4eaa984f0e6a7ee2a2c99054a6c7350235f",
+    "notes": "換新圖示"
   },
   "android": {
-    "versionCode": 24,
-    "versionName": "3.1",
+    "versionCode": 25,
+    "versionName": "3.2",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "ced87e77f320ec04aa97303c5c457a89dfac255ba5c08d34966856c7612a13ec",
-    "notes": "新增鬧鐘：多組時間、重複星期、貪睡、9 種原創鈴聲、鬧鐘小工具"
+    "sha256": "38c3297cbfd94a7b162f784fac257dd646ae3f1c34392392d1aa7fd9771968a1",
+    "notes": "換新圖示"
   }
 }
