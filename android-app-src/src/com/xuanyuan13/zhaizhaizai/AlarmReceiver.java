@@ -32,6 +32,8 @@ public class AlarmReceiver extends BroadcastReceiver {
             Alarms.schedule(c);
             return;
         }
+        if (Alarms.SKIP.equals(a)) { Alarms.skip(c, intent.getIntExtra("id", -1), intent.getLongExtra("at", 0)); return; }
+        if (Alarms.UNSKIP.equals(a)) { Alarms.unskip(c, intent.getIntExtra("id", -1)); return; }
         if (AlarmService.SNOOZE.equals(a)) { AlarmService.snoozeNow(); return; }
         if (AlarmService.DISMISS.equals(a)) { AlarmService.dismissNow(); return; }
         if ("com.xuanyuan13.zhaizhaizai.ALARM_CANCEL_SNOOZE".equals(a)) {

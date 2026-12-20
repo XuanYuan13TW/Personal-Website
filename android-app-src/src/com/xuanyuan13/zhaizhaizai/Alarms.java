@@ -118,7 +118,10 @@ final class Alarms {
     static void clearSnooze(Context c) { p(c).edit().remove("snooze").apply(); schedule(c); }
 
     /** 這組鬧鐘下一次響的時間（毫秒），關閉的回傳 0。 */
-    static long nextOf(JSONObject a, long now) {
+    static long nextOf(JSONObject a, long now) { return nextOf(a, now, 0); }
+
+    /** skip：被「跳過這次」的那一次響鈴時間，算下一次時略過它。 */
+    static long nextOf(JSONObject a, long now, long skip) {
         if (a == null || !a.optBoolean("on", true)) return 0;
         JSONArray days = a.optJSONArray("days");
         Calendar t = Calendar.getInstance();
@@ -127,24 +130,74 @@ final class Alarms {
         t.set(Calendar.MINUTE, a.optInt("m"));
         t.set(Calendar.SECOND, 0);
         t.set(Calendar.MILLISECOND, 0);
-        for (int k = 0; k < 8; k++) {
+        for (int k = 0; k < 15; k++) {   // 跳過這次後最遠會排到兩週後
             if (t.getTimeInMillis() > now) {
-                if (days == null || days.length() == 0) return t.getTimeInMillis();
+                long at = t.getTimeInMillis();
+                if (days == null || days.length() == 0) return at == skip ? 0 : at;
                 int wd = t.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY;
-                for (int i = 0; i < days.length(); i++) if (days.optInt(i) == wd) return t.getTimeInMillis();
+                for (int i = 0; i < days.length(); i++) if (days.optInt(i) == wd && at != skip) return at;
             }
             t.add(Calendar.DAY_OF_MONTH, 1);
         }
         return 0;
     }
 
+    // ===== 跳過這次：skips = {"鬧鐘id": 被跳過的那次時間} =====
+    static JSONObject skips(Context c) {
+        try { return new JSONObject(p(c).getString("skips", "{}")); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    static long skipOf(Context c, int id) { return skips(c).optLong(String.valueOf(id), 0); }
+
+    static void skip(Context c, int id, long at) {
+        try {
+            JSONObject s = skips(c).put(String.valueOf(id), at);
+            p(c).edit().putString("skips", s.toString()).putInt("skip_last", id).apply();
+        } catch (Exception ignored) { }
+        schedule(c);
+    }
+
+    static void unskip(Context c, int id) {
+        JSONObject s = skips(c);
+        s.remove(String.valueOf(id));
+        p(c).edit().putString("skips", s.toString()).remove("skip_last").apply();
+        schedule(c);
+    }
+
+    /** 被跳過的那次時間已經過了：清掉紀錄，只響一次的鬧鐘順便關掉。 */
+    static void cleanSkips(Context c) {
+        JSONObject s = skips(c);
+        long now = System.currentTimeMillis();
+        boolean changed = false;
+        JSONArray list = list(c);
+        java.util.Iterator<String> it = s.keys();
+        java.util.List<String> gone = new java.util.ArrayList<>();
+        while (it.hasNext()) { String k = it.next(); if (s.optLong(k) <= now) gone.add(k); }
+        for (String k : gone) {
+            s.remove(k);
+            changed = true;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.optJSONObject(i);
+                JSONArray d = o.optJSONArray("days");
+                if (String.valueOf(o.optInt("id")).equals(k) && (d == null || d.length() == 0)) try { o.put("on", false); } catch (Exception ignored) { }
+            }
+        }
+        if (changed) {
+            SharedPreferences.Editor e = p(c).edit().putString("skips", s.toString()).putString("list", list.toString());
+            if (!s.has(String.valueOf(p(c).getInt("skip_last", -1)))) e.remove("skip_last");
+            e.apply();
+        }
+    }
+
     /** {id, at, snooze}，沒有鬧鐘回傳 null。 */
     static long[] next(Context c) {
+        cleanSkips(c);
         long now = System.currentTimeMillis(), best = 0, bestId = -1, isSnooze = 0;
         JSONArray a = list(c);
+        JSONObject sk = skips(c);
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
-            long t = nextOf(o, now);
+            long t = nextOf(o, now, sk.optLong(String.valueOf(o.optInt("id")), 0));
             if (t > 0 && (best == 0 || t < best)) { best = t; bestId = o.optInt("id"); }
         }
         JSONObject sn = snooze(c);
@@ -182,11 +235,15 @@ final class Alarms {
     static boolean pinned(Context c) { return p(c).getBoolean("pin", true); }
 
     static final int PIN_ID = 7200;
+    static final String SKIP = "com.xuanyuan13.zhaizhaizai.ALARM_SKIP";
+    static final String UNSKIP = "com.xuanyuan13.zhaizhaizai.ALARM_UNSKIP";
 
     /** 通知欄常駐「下一個鬧鐘」，鬧鐘頁可以關掉。過午夜更新「今天/明天」。 */
     static void pinNote(Context c, long[] n) {
         android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (n == null || !pinned(c)) { nm.cancel(PIN_ID); return; }
+        int lastSkip = p(c).getInt("skip_last", -1);
+        long lastAt = lastSkip < 0 ? 0 : skipOf(c, lastSkip);
+        if (!pinned(c) || (n == null && lastAt == 0)) { nm.cancel(PIN_ID); return; }
         android.app.Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             if (nm.getNotificationChannel("alarm_next") == null) {
@@ -196,11 +253,12 @@ final class Alarms {
             }
             b = new android.app.Notification.Builder(c, "alarm_next");
         } else b = new android.app.Notification.Builder(c).setPriority(android.app.Notification.PRIORITY_LOW);
-        JSONObject a = find(c, (int) n[0]);
+        JSONObject a = n == null ? null : find(c, (int) n[0]);
         String label = a == null ? "" : a.optString("label", "");
+        String skipped = lastAt > 0 ? "已跳過 " + when(lastAt) : "";
         b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("下一個鬧鐘 " + when(n[1]) + (n[2] == 1 ? "（貪睡中）" : ""))
-                .setContentText(label.isEmpty() ? "點這裡管理鬧鐘" : label)
+                .setContentTitle(n == null ? "沒有接下來的鬧鐘" : "下一個鬧鐘 " + when(n[1]) + (n[2] == 1 ? "（貪睡中）" : ""))
+                .setContentText(skipped.isEmpty() ? (label.isEmpty() ? "點這裡管理鬧鐘" : label) : skipped + (label.isEmpty() ? "" : "・" + label))
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setOnlyAlertOnce(true)
@@ -209,6 +267,18 @@ final class Alarms {
                 .setDeleteIntent(android.app.PendingIntent.getBroadcast(c, 7202,
                         new android.content.Intent(c, AlarmReceiver.class).setAction("com.xuanyuan13.zhaizhaizai.ALARM_REPIN"),
                         android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE));
+        // 跳過這次：下一個是貪睡就取消貪睡，否則略過這一次；跳過後可以復原
+        if (n != null) {
+            Intent sk = new Intent(c, AlarmReceiver.class).setAction(n[2] == 1 ? "com.xuanyuan13.zhaizhaizai.ALARM_CANCEL_SNOOZE" : SKIP)
+                    .putExtra("id", (int) n[0]).putExtra("at", n[1]);
+            b.addAction(new android.app.Notification.Action.Builder(null, n[2] == 1 ? "取消貪睡" : "跳過這次",
+                    PendingIntent.getBroadcast(c, 7203, sk, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
+        }
+        if (lastAt > 0) {
+            Intent un = new Intent(c, AlarmReceiver.class).setAction(UNSKIP).putExtra("id", lastSkip);
+            b.addAction(new android.app.Notification.Action.Builder(null, "復原跳過",
+                    PendingIntent.getBroadcast(c, 7204, un, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
+        }
         android.app.Notification note = b.build();
         note.flags |= android.app.Notification.FLAG_NO_CLEAR | android.app.Notification.FLAG_ONGOING_EVENT;
         nm.notify(PIN_ID, note);
