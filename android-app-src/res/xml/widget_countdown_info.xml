@@ -6,4 +6,4 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_countdown"
     android:previewImage="@drawable/widget_countdown_preview"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen|keyguard" />

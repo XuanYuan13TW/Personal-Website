@@ -8,4 +8,4 @@
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget"
     android:previewImage="@drawable/widget_preview"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen|keyguard" />
