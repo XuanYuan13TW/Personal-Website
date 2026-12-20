@@ -203,8 +203,15 @@ final class Alarms {
                 .setContentText(label.isEmpty() ? "點這裡管理鬧鐘" : label)
                 .setOngoing(true)
                 .setShowWhen(false)
-                .setContentIntent(W.open(c, 7201, "tools/alarm/"));
-        nm.notify(PIN_ID, b.build());
+                .setOnlyAlertOnce(true)
+                .setContentIntent(W.open(c, 7201, "tools/alarm/"))
+                // Android 14 起「全部清除」也能滑掉常駐通知，被清掉就馬上補回來
+                .setDeleteIntent(android.app.PendingIntent.getBroadcast(c, 7202,
+                        new android.content.Intent(c, AlarmReceiver.class).setAction("com.xuanyuan13.zhaizhaizai.ALARM_REPIN"),
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE));
+        android.app.Notification note = b.build();
+        note.flags |= android.app.Notification.FLAG_NO_CLEAR | android.app.Notification.FLAG_ONGOING_EVENT;
+        nm.notify(PIN_ID, note);
         W.scheduleMidnight(c, AlarmReceiver.class, "com.xuanyuan13.zhaizhaizai.ALARM_REFRESH");
     }
 
