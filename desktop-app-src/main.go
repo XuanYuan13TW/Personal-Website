@@ -745,11 +745,8 @@ func runWidget() {
 
 // 主程式右下角的「已更新」提示
 func updatedToast(name string) string {
-	msg := "宅十三助手已自動更新"
-	if name != "" {
-		msg += "到 " + name
-	}
-	msg += "，下次開啟生效"
+	_ = name
+	msg := "宅十三助手測試版有新內容，已自動更新，下次開啟生效"
 	return `(function(){var d=document.createElement("div");d.textContent=` + fmt.Sprintf("%q", msg) + `;` +
 		`d.style.cssText="position:fixed;right:20px;bottom:24px;z-index:99999;padding:10px 16px;border-radius:12px;background:rgba(6,14,26,.92);color:#F5DEB3;border:1px solid rgba(245,222,179,.5);font:600 14px 'Microsoft JhengHei',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45)";` +
 		`document.body.appendChild(d);setTimeout(function(){d.remove()},8000)})()`
