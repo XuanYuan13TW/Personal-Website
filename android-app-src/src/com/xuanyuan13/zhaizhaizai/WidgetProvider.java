@@ -45,12 +45,15 @@ public class WidgetProvider extends AppWidgetProvider {
     }
 
     static void refreshAll(Context ctx) {
+        try { CalendarWidget.renderAll(ctx); } catch (Throwable ignored) { }
+        try { ComboWidget.renderAll(ctx); } catch (Throwable ignored) { }
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, WidgetProvider.class));
+        if (ids.length == 0 && W.ids(ctx, ClockAlarmWidget.class).length == 0 && W.ids(ctx, ClockSwAlarmWidget.class).length == 0) return;
+        scheduleMidnight(ctx);
         if (ids.length == 0) return;
         RemoteViews v = build(ctx);
         for (int id : ids) mgr.updateAppWidget(id, v);
-        scheduleMidnight(ctx);
     }
 
     static PendingIntent refreshIntent(Context ctx) {
@@ -104,6 +107,13 @@ public class WidgetProvider extends AppWidgetProvider {
 
     static RemoteViews fill(Context ctx, int layout, boolean small) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), T.layout(ctx, layout));
+        clockText(ctx, v, small);
+        v.setOnClickPendingIntent(R.id.w_root, open(ctx, 1, ""));
+        return v;
+    }
+
+    /** 農曆與連假文字（時鐘、融合版小工具共用）。 */
+    static void clockText(Context ctx, RemoteViews v, boolean small) {
         v.setTextViewText(R.id.w_lunar, lunar());
 
         Holidays.Result h = null;
@@ -120,8 +130,5 @@ public class WidgetProvider extends AppWidgetProvider {
                     : "下一個連假：" + h.name + "，還有 " + h.days + " 天");
             v.setTextViewText(R.id.w_holiday_range, h.startM + "/" + h.startD + " ～ " + h.endM + "/" + h.endD + "，共 " + h.len + " 天");
         }
-
-        v.setOnClickPendingIntent(R.id.w_root, open(ctx, 1, ""));
-        return v;
     }
 }

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="12dp" android:gravity="center_vertical">
+    <!-- 時間＋碼錶＋鬧鐘融合版 -->
+    <!-- 時間：點一下打開 App -->
+    <LinearLayout android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textColor="#FFFFFF" android:textSize="30sp"
+            android:textStyle="bold" android:fontFamily="monospace" android:includeFontPadding="false" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="10dp" android:orientation="vertical" android:gravity="end">
+            <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:format12Hour="M月d日 EEEE" android:format24Hour="M月d日 EEEE" android:textColor="#CCFFFFFF" android:textSize="12sp" android:maxLines="1" />
+            <TextView android:id="@+id/w_lunar" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#C8F5DEB3" android:textSize="11sp" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/w_holiday" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingStart="4dp" android:layout_marginTop="2dp" android:textColor="#F1C40F" android:textSize="12sp" android:textStyle="bold"
+        android:singleLine="true" android:ellipsize="end" />
+    <TextView android:id="@+id/w_holiday_range" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+    <!-- 碼錶 -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="8dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_btn" android:paddingStart="10dp" android:paddingEnd="6dp">
+        <TextView android:id="@+id/sw_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="⏱" android:textColor="#F5DEB3" android:textSize="16sp" />
+        <Chronometer android:id="@+id/sw_time" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="8dp" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" android:fontFamily="monospace" />
+        <TextView android:id="@+id/sw_toggle" android:layout_width="52dp" android:layout_height="30dp"
+            android:background="@drawable/widget_btn_main" android:gravity="center" android:text="開始"
+            android:textColor="#1B1B1B" android:textSize="12sp" android:textStyle="bold" />
+        <TextView android:id="@+id/sw_reset" android:layout_width="44dp" android:layout_height="30dp" android:layout_marginStart="6dp"
+            android:background="@drawable/widget_btn" android:gravity="center" android:text="歸零"
+            android:textColor="#F5DEB3" android:textSize="12sp" />
+    </LinearLayout>
+    <!-- 下一個鬧鐘：點一下打開鬧鐘設定 -->
+    <LinearLayout android:id="@+id/al_root" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="8dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_btn" android:paddingStart="10dp" android:paddingEnd="10dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⏰" android:textColor="#F5DEB3" android:textSize="16sp" />
+        <TextView android:id="@+id/al_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:text="--:--" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" android:fontFamily="monospace" />
+        <TextView android:id="@+id/al_sub" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp"
+            android:textColor="#F5DEB3" android:textSize="12sp" android:singleLine="true" android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>
