@@ -97,6 +97,7 @@
       <div class="next" id="next"></div>
       <div class="vol">🔊 鬧鐘音量 <input type="range" id="vol" min="10" max="200" step="5"><output id="volOut"></output></div>
       <p class="small muted" id="volTip" style="margin:-10px 0 14px"></p>
+      <div class="tog" style="margin:0 0 16px"><span>通知欄顯示下一個鬧鐘<small>有開啟的鬧鐘時，常駐在通知欄，點一下回到這裡</small></span><button type="button" class="sw" id="pin" aria-label="通知欄顯示下一個鬧鐘"></button></div>
       <div class="list" id="list"></div>
       <p class="small muted" style="margin-top:16px">音量超過 100% 時，手機鬧鐘音量會開到最大，再用程式額外放大，200% 大約是兩倍多的大聲。通話中響鈴時會改用手機喇叭、維持上面設定的音量並加強震動，掛斷電話後立刻恢復正常響鈴。</p>
       <button class="fab" id="add" aria-label="新增鬧鐘">＋</button>
@@ -154,7 +155,7 @@
       $("app").hidden = false;
       let st = { alarms: [], vol: 80 };
       const load = () => { try { st = JSON.parse(app.getAlarms()) || st; } catch (e) { } st.alarms = st.alarms || []; };
-      const save = () => { try { st = JSON.parse(app.setAlarms(JSON.stringify({ alarms: st.alarms, vol: st.vol }))) || st; } catch (e) { } draw(); };
+      const save = () => { try { st = JSON.parse(app.setAlarms(JSON.stringify({ alarms: st.alarms, vol: st.vol, pin: st.pin !== false }))) || st; } catch (e) { } draw(); };
       const daysText = d => !d || !d.length ? "只響一次" : d.length === 7 ? "每天" : d.join() === "1,2,3,4,5" ? "平日" : d.join() === "0,6" ? "週末" : "每週" + d.map(x => WEEK[x]).join("、");
       const soundName = s => { const c = (st.sounds || []).find(x => x.id === s); return c ? c.name : (SOUNDS.find(x => x[0] === s) || SOUNDS[0])[1]; };
 
@@ -168,6 +169,7 @@
         if (st.full === false) warn("沒有「全螢幕通知」權限，鎖定時響鈴不會亮出鬧鐘畫面。", "full");
         if (st.exact === false) warn("沒有「鬧鐘與提醒」權限，鬧鐘可能不準時。", "exact");
         $("vol").value = st.vol; volText();
+        $("pin").classList.toggle("on", st.pin !== false);
         const list = $("list"); list.innerHTML = "";
         const arr = st.alarms.slice().sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
         if (!arr.length) list.innerHTML = '<div class="empty">還沒有鬧鐘</div>';
@@ -285,6 +287,7 @@
         else toast("已儲存");
       };
       $("add").onclick = () => edit(null);
+      $("pin").onclick = () => { st.pin = st.pin === false; save(); toast(st.pin ? "已常駐在通知欄" : "已從通知欄移除"); };
       let vt = 0;
       $("vol").oninput = () => { st.vol = +$("vol").value; volText(); clearTimeout(vt); vt = setTimeout(save, 400); };
       $("vol").onchange = () => { if (playing) app.previewRing(playing, st.vol); };
