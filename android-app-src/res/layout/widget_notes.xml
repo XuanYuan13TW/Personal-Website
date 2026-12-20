@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="10dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="30dp" android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView android:id="@+id/nt_title" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:gravity="center_vertical" android:paddingStart="4dp" android:text="📝 隨手筆記"
+            android:textColor="#F5DEB3" android:textSize="13sp" android:textStyle="bold" android:singleLine="true" />
+        <TextView android:id="@+id/nt_prev" android:layout_width="34dp" android:layout_height="match_parent"
+            android:background="@drawable/widget_btn" android:gravity="center" android:text="‹"
+            android:textColor="#F5DEB3" android:textSize="18sp" />
+        <TextView android:id="@+id/nt_page" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:minWidth="44dp" android:gravity="center" android:paddingStart="4dp" android:paddingEnd="4dp"
+            android:textColor="#CCFFFFFF" android:textSize="12sp" />
+        <TextView android:id="@+id/nt_next" android:layout_width="34dp" android:layout_height="match_parent"
+            android:background="@drawable/widget_btn" android:gravity="center" android:text="›"
+            android:textColor="#F5DEB3" android:textSize="18sp" />
+    </LinearLayout>
+    <FrameLayout android:id="@+id/nt_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="6dp">
+        <ImageView android:id="@+id/nt_img" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:scaleType="fitStart" android:adjustViewBounds="false" />
+        <TextView android:id="@+id/nt_empty" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:text="還沒有筆記\n點這裡開始寫" android:textColor="#99FFFFFF" android:textSize="13sp"
+            android:background="@drawable/widget_btn" />
+    </FrameLayout>
+</LinearLayout>

@@ -36,7 +36,8 @@
         <item name="android:gravity">center</item>
         <item name="android:textColor">#E6FFFFFF</item>
         <item name="android:textSize">11sp</item>
-        <item name="android:layout_margin">2dp</item>
+        <item name="android:lineSpacingMultiplier">0.92</item>
+        <item name="android:layout_margin">1.5dp</item>
         <item name="android:background">@drawable/widget_btn</item>
     </style>
     <style name="WxStat">
@@ -44,13 +45,13 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
         <item name="android:layout_margin">2dp</item>
-        <item name="android:paddingTop">4dp</item>
-        <item name="android:paddingBottom">4dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
         <item name="android:gravity">center</item>
         <item name="android:background">@drawable/widget_btn</item>
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:lineSpacingMultiplier">0.95</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:lineSpacingMultiplier">0.9</item>
     </style>
     <style name="CalCell">
         <item name="android:layout_width">0dp</item>

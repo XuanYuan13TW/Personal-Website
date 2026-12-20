@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>隨手筆記 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/13.png" type="image/png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <style>
+    main { max-width: 640px; }
+    .bar { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: 12px; }
+    .bar .btn { padding: .4rem .75rem; font-size: .9rem; }
+    .bar .btn.on { background: var(--accent); color: #0D1B2A; }
+    .bar .sp { flex: 1; }
+    .pens { display: flex; gap: .35rem; align-items: center; }
+    .pens button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); cursor: pointer; padding: 0; }
+    .pens button.on { outline: 2px solid #F5DEB3; outline-offset: 2px; }
+    .size { width: 90px; padding: 0; accent-color: #F5DEB3; }
+    .paper {
+      position: relative; width: 100%; aspect-ratio: 3 / 4; margin-top: 12px; border-radius: 14px; overflow: hidden;
+      background: #10243A; border: 1px solid var(--border); box-shadow: inset 0 0 0 1px rgba(0,0,0,.2);
+      background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--lh) - 1px), rgba(245,222,179,.08) calc(var(--lh) - 1px), rgba(245,222,179,.08) var(--lh));
+      background-position: 0 var(--pad);
+    }
+    .paper textarea {
+      position: absolute; inset: 0; width: 100%; height: 100%; resize: none; border: none; border-radius: 0; background: transparent;
+      color: #fff; padding: var(--pad); line-height: var(--lh); font-size: var(--fs); overflow: hidden; outline: none;
+      font-family: Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    }
+    .paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    .paper.typing canvas { pointer-events: none; }
+    .paper.drawing textarea { pointer-events: none; }
+    .nav { display: flex; align-items: center; justify-content: center; gap: .6rem; margin-top: 12px; }
+    .nav .pg { min-width: 4.5em; text-align: center; color: var(--accent); font-weight: 700; }
+    @media (max-width: 480px) {
+      .bar .btn { padding: .35rem .6rem; font-size: .85rem; }
+      .pens button { width: 24px; height: 24px; }
+      .size { width: 70px; }
+      .nav { gap: .4rem; }
+      .nav .btn { padding: .45rem .7rem; }
+    }
+    .full { color: #ffb4a8; font-size: .85rem; text-align: center; margin-top: 6px; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>隨手筆記</h1>
+    <p class="muted small">打字或用畫筆寫，自動存在這台裝置。手機 App 的「隨手筆記」桌面小工具會顯示這裡的內容。</p>
+
+    <div class="bar">
+      <button class="btn on" id="mType" type="button">⌨ 打字</button>
+      <button class="btn" id="mPen" type="button">🖊 畫筆</button>
+      <button class="btn" id="mErase" type="button">🧽 橡皮擦</button>
+    </div>
+    <div class="bar" id="penBar">
+      <span class="pens" id="pens"></span>
+      <input type="range" class="size" id="size" min="2" max="24" value="5" aria-label="筆粗細">
+      <span class="sp"></span>
+      <button class="btn" id="undo" type="button" title="復原畫筆">↶ 復原</button>
+      <button class="btn" id="clearInk" type="button">清除筆跡</button>
+    </div>
+
+    <div class="paper typing" id="paper">
+      <textarea id="text" placeholder="在這裡打字…" spellcheck="false"></textarea>
+      <canvas id="ink" width="720" height="960"></canvas>
+    </div>
+    <div class="full" id="full"></div>
+
+    <div class="nav">
+      <button class="btn" id="prev" type="button">‹ 上一頁</button>
+      <span class="pg" id="pg">1 / 1</span>
+      <button class="btn" id="next" type="button">下一頁 ›</button>
+    </div>
+    <div class="nav">
+      <button class="btn" id="add" type="button">＋ 新增下一頁</button>
+      <button class="btn" id="del" type="button">🗑 刪除這頁</button>
+    </div>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const KEY = "zzNotes", CW = 720, CH = 960;
+    const PEN_COLORS = ["#FFFFFF", "#F5DEB3", "#FF6B6B", "#4FC3F7", "#81C784", "#FFD54F", "#CE93D8"];
+    const paper = $("paper"), ta = $("text"), cv = $("ink"), ctx = cv.getContext("2d");
+    let book = { cur: 0, pages: [{ text: "", ink: "" }] };
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.pages) && s.pages.length) book = s; } catch (e) { }
+    book.cur = Math.min(Math.max(0, book.cur | 0), book.pages.length - 1);
+    let mode = "type", color = PEN_COLORS[0], history = [];
+
+    function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 1600); }
+
+    // 字體大小跟著紙張寬度縮放，跟小工具畫出來的版面一致
+    function metrics(w) { return { fs: w * 0.045, lh: w * 0.045 * 1.5, pad: w * 0.05 }; }
+    function sizePaper() {
+      const m = metrics(paper.clientWidth);
+      paper.style.setProperty("--fs", m.fs + "px"); paper.style.setProperty("--lh", m.lh + "px"); paper.style.setProperty("--pad", m.pad + "px");
+    }
+
+    function loadPage() {
+      const p = book.pages[book.cur];
+      ta.value = p.text || "";
+      ctx.clearRect(0, 0, CW, CH); history = [];
+      if (p.ink) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, CW, CH); im.src = p.ink; }
+      $("pg").textContent = (book.cur + 1) + " / " + book.pages.length;
+      $("prev").disabled = book.cur === 0; $("next").disabled = book.cur === book.pages.length - 1;
+      checkFull();
+    }
+    function checkFull() { $("full").textContent = ta.scrollHeight > ta.clientHeight + 2 ? "這頁寫滿了，按「＋ 新增下一頁」接著寫" : ""; }
+
+    let saveT = 0;
+    function save(now) {
+      clearTimeout(saveT);
+      const run = () => {
+        try { localStorage.setItem(KEY, JSON.stringify(book)); } catch (e) { toast("存檔空間不夠，刪掉幾頁再試"); }
+        syncApp();
+      };
+      if (now) run(); else saveT = setTimeout(run, 500);
+    }
+
+    // App 裡：把每頁畫成小圖交給桌面小工具
+    const app = window.ZZ13App;
+    function renderThumb(p) {
+      return new Promise(res => {
+        const W = 360, H = 480, c = document.createElement("canvas"); c.width = W; c.height = H;
+        const x = c.getContext("2d"), m = metrics(W);
+        x.fillStyle = "#10243A"; x.fillRect(0, 0, W, H);
+        x.strokeStyle = "rgba(245,222,179,.08)"; x.lineWidth = 1;
+        for (let y = m.pad + m.lh; y < H; y += m.lh) { x.beginPath(); x.moveTo(0, y - .5); x.lineTo(W, y - .5); x.stroke(); }
+        x.fillStyle = "#fff"; x.font = m.fs + 'px Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif'; x.textBaseline = "middle";
+        const maxW = W - m.pad * 2; let y = m.pad + m.lh / 2;
+        for (const para of (p.text || "").split("\n")) {
+          let line = "";
+          for (const ch of para.match(/[A-Za-z0-9_'’.,!?-]+\s*|\s|./gu) || [""]) {
+            if (x.measureText(line + ch).width > maxW && line) { x.fillText(line, m.pad, y); y += m.lh; line = ch.trimStart(); }
+            else line += ch;
+          }
+          x.fillText(line, m.pad, y); y += m.lh;
+          if (y > H) break;
+        }
+        if (!p.ink) return res(c.toDataURL("image/jpeg", .82).split(",")[1]);
+        const im = new Image(); im.onload = () => { x.drawImage(im, 0, 0, W, H); res(c.toDataURL("image/jpeg", .82).split(",")[1]); }; im.src = p.ink;
+      });
+    }
+    let syncT = 0;
+    function syncApp() {
+      if (!app || !app.saveNotes) return;
+      clearTimeout(syncT);
+      syncT = setTimeout(async () => {
+        const imgs = [];
+        for (const p of book.pages) imgs.push(await renderThumb(p));
+        app.saveNotes(JSON.stringify({ cur: book.cur, pages: imgs }));
+      }, 300);
+    }
+
+    ta.addEventListener("input", () => { book.pages[book.cur].text = ta.value; checkFull(); save(); });
+
+    // 畫筆
+    let drawing = false, last = null;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * CW / r.width, (e.clientY - r.top) * CH / r.height]; };
+    cv.addEventListener("pointerdown", e => {
+      if (mode === "type") return;
+      e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      history.push(ctx.getImageData(0, 0, CW, CH)); if (history.length > 30) history.shift();
+      drawing = true; last = pos(e);
+      ctx.globalCompositeOperation = mode === "erase" ? "destination-out" : "source-over";
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(last[0], last[1], lineW() / 2, 0, Math.PI * 2); ctx.fill();
+    });
+    const lineW = () => +$("size").value * (mode === "erase" ? 4 : 1) * CW / 360;
+    cv.addEventListener("pointermove", e => {
+      if (!drawing) return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      ctx.strokeStyle = color; ctx.lineWidth = lineW(); ctx.lineCap = ctx.lineJoin = "round";
+      for (const ev of evs) { const p = pos(ev); ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); last = p; }
+    });
+    const end = () => { if (!drawing) return; drawing = false; ctx.globalCompositeOperation = "source-over"; storeInk(); };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    function inkEmpty() { const d = ctx.getImageData(0, 0, CW, CH).data; for (let i = 3; i < d.length; i += 16) if (d[i]) return false; return true; }
+    function storeInk() { book.pages[book.cur].ink = inkEmpty() ? "" : cv.toDataURL("image/png"); save(); }
+
+    function setMode(m) {
+      mode = m;
+      paper.classList.toggle("typing", m === "type"); paper.classList.toggle("drawing", m !== "type");
+      $("mType").classList.toggle("on", m === "type"); $("mPen").classList.toggle("on", m === "pen"); $("mErase").classList.toggle("on", m === "erase");
+      if (m === "type") ta.focus({ preventScroll: true }); else { ta.blur(); getSelection().removeAllRanges(); }
+    }
+    $("mType").onclick = () => setMode("type");
+    $("mPen").onclick = () => setMode("pen");
+    $("mErase").onclick = () => setMode("erase");
+    PEN_COLORS.forEach((c, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.style.background = c; b.setAttribute("aria-label", "筆色 " + c);
+      if (!i) b.classList.add("on");
+      b.onclick = () => { color = c; document.querySelectorAll("#pens button").forEach(x => x.classList.toggle("on", x === b)); setMode("pen"); };
+      $("pens").appendChild(b);
+    });
+    $("undo").onclick = () => { const h = history.pop(); if (!h) return toast("沒有可以復原的筆跡"); ctx.putImageData(h, 0, 0); storeInk(); };
+    $("clearInk").onclick = () => { if (inkEmpty()) return; history.push(ctx.getImageData(0, 0, CW, CH)); ctx.clearRect(0, 0, CW, CH); storeInk(); toast("已清除這頁筆跡，可按復原"); };
+
+    // 換頁、新增、刪除
+    $("prev").onclick = () => { if (book.cur > 0) { book.cur--; loadPage(); save(true); } };
+    $("next").onclick = () => { if (book.cur < book.pages.length - 1) { book.cur++; loadPage(); save(true); } };
+    $("add").onclick = () => { book.pages.splice(book.cur + 1, 0, { text: "", ink: "" }); book.cur++; loadPage(); save(true); setMode("type"); toast("已新增第 " + (book.cur + 1) + " 頁"); };
+    $("del").onclick = () => {
+      const p = book.pages[book.cur];
+      if ((p.text || p.ink) && !confirm("確定刪除第 " + (book.cur + 1) + " 頁？刪掉就救不回來。")) return;
+      if (book.pages.length === 1) book.pages[0] = { text: "", ink: "" };
+      else { book.pages.splice(book.cur, 1); book.cur = Math.min(book.cur, book.pages.length - 1); }
+      loadPage(); save(true); toast("已刪除");
+    };
+
+    window.addEventListener("resize", () => { sizePaper(); checkFull(); });
+    // 從小工具點進來時，帶 #p=頁碼 直接翻到那頁
+    const m = location.hash.match(/p=(\d+)/); if (m) book.cur = Math.min(book.pages.length - 1, Math.max(0, m[1] - 1));
+    sizePaper(); loadPage(); syncApp();
+  </script>
+</body>
+</html>

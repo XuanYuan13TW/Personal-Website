@@ -407,6 +407,12 @@
                 <span class="tool-card-tag">設計工具</span>
             </a>
 
+            <a href="tools/quick-notes/index.html" class="tool-card" data-keywords="筆記 記事 便條 隨手 手寫 畫筆 備忘 memo note">
+                <span class="tool-icon">📝</span>
+                <div class="tool-card-title">隨手筆記</div>
+                <span class="tool-card-tag">記事工具</span>
+            </a>
+
             <a href="tools/solid-wallpaper/index.html" class="tool-card" data-keywords="純色 桌布 背景 手機 電腦 wallpaper 色盤 色卡 顏色 莫蘭迪 馬卡龍 設計">
                 <span class="tool-icon">🖼️</span>
                 <div class="tool-card-title">純色桌布產生器</div>
@@ -475,5 +481,16 @@
     </script>
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>
+    <!-- 隨手筆記漂浮按鈕 -->
+    <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+    <style>
+        .note-fab {
+            position: fixed; left: 18px; bottom: 22px; z-index: 900; display: inline-flex; align-items: center; gap: .4rem;
+            padding: .7rem 1.1rem .7rem .9rem; border-radius: 999px; background: #F5DEB3; color: #0D1B2A; font-weight: 700;
+            text-decoration: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); font-size: .95rem; transition: transform .2s;
+        }
+        .note-fab:hover { transform: translateY(-2px); }
+        .note-fab span { font-size: 1.15rem; }
+    </style>
 </body>
 </html>

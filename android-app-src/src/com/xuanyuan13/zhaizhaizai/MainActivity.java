@@ -141,6 +141,11 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public void saveNotes(String json) {
+                if (json != null && json.length() < 8_000_000) NotesWidget.save(app, json);
+            }
+
+            @android.webkit.JavascriptInterface
             public void setTheme(String k) {
                 if (!T.set(app, k)) return;
                 refreshWidgets(app);
@@ -387,6 +392,7 @@ public class MainActivity extends Activity {
         try { CountdownWidget.render(c); } catch (Throwable ignored) { }
         try { StopwatchWidget.render(c); } catch (Throwable ignored) { }
         try { WeatherWidget.render(c); } catch (Throwable ignored) { }
+        try { NotesWidget.refreshAll(c); } catch (Throwable ignored) { }
     }
 
     /** 換配色後：視窗、狀態列馬上換，Android 13 起下次開啟的啟動畫面也換。 */
