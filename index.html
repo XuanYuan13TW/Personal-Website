@@ -198,17 +198,17 @@
         .cal-week span { font-size: 0.8rem; color: rgba(255,255,255,0.5); padding-bottom: 0.3rem; }
         .cal-week span.we { color: rgba(241, 196, 15, 0.7); }
         .cal-day {
-            position: relative; margin: 2px auto; width: 100%; max-width: 50px; height: 56px; border-radius: 10px; padding: 0;
+            position: relative; margin: 2px auto; width: 100%; max-width: 52px; height: 60px; border-radius: 10px; padding: 0;
             display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 7px; line-height: 1.1;
             border: none; background: transparent; font: inherit; font-size: 0.95rem; font-variant-numeric: tabular-nums;
             color: #fff; cursor: pointer; transition: background 0.15s;
         }
         /* 國曆數字下方的小農曆 */
-        .cal-day .lunar { font-size: 0.6rem; font-weight: 400; color: rgba(255,255,255,0.45); margin-top: 2px; letter-spacing: 0; }
+        .cal-day .lunar { font-size: 0.68rem; font-weight: 400; color: rgba(255,255,255,0.45); margin-top: 2px; letter-spacing: 0; }
         .cal-day.off .lunar { color: rgba(241,196,15,0.55); }
         /* 農曆下方的節日：前面小字標「農」或「公」 */
-        .cal-day .fest { font-size: 0.55rem; font-weight: 700; color: #F5DEB3; margin-top: 1px; letter-spacing: 0; white-space: nowrap; max-width: 100%; overflow: hidden; }
-        .cal-day .fest i { font-style: normal; font-weight: 400; font-size: 0.5rem; padding: 0 2px; margin-right: 1px; border-radius: 3px; border: 1px solid rgba(245,222,179,0.5); }
+        .cal-day .fest { font-size: 0.64rem; font-weight: 700; color: #F5DEB3; margin-top: 1px; letter-spacing: 0; white-space: nowrap; max-width: 100%; overflow: hidden; }
+        .cal-day .fest i { font-style: normal; font-weight: 400; font-size: 0.58rem; padding: 0 2px; margin-right: 1px; border-radius: 3px; border: 1px solid rgba(245,222,179,0.5); }
         .cal-day .fest.solar { color: #fff; }
         .cal-day .fest.solar i { border-color: rgba(255,255,255,0.45); }
         .cal-tip .tip-fest { display: block; font-size: 0.75rem; color: #F5DEB3; }
@@ -219,9 +219,9 @@
             content: ""; position: absolute; right: 4px; top: 4px; width: 4px; height: 4px;
             border-radius: 50%; background: #f1c40f;
         }
-        .cal-blank { height: 60px; }
+        .cal-blank { height: 64px; }
         /* 月曆固定保留 6 列，換月份時高度不變，背景就不會跟著伸縮 */
-        .cal-days { grid-auto-rows: 60px; min-height: 360px; align-content: start; }
+        .cal-days { grid-auto-rows: 64px; min-height: 384px; align-content: start; }
         .cal-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; font-size: 0.8rem; color: rgba(255,255,255,0.6); }
         .cal-today {
             border: 1px solid rgba(245,222,179,0.35); background: transparent; color: #F5DEB3; border-radius: 999px;
@@ -247,7 +247,7 @@
         .cal-tip .tip-lunar:empty { display: none; }
         .cal-tip .tip-off { color: #f1c40f; font-weight: 700; }
         .cal-tip .tip-work { color: #fff; font-weight: 700; }
-        @media (max-width: 480px) { .cal-day { max-width: 44px; height: 52px; } .cal-day .lunar { font-size: 0.55rem; } .cal-day .fest { font-size: 0.5rem; } .cal-blank { height: 56px; } .cal-days { grid-auto-rows: 56px; min-height: 336px; } }
+        @media (max-width: 480px) { .cal-day { max-width: 44px; height: 56px; } .cal-day .lunar { font-size: 0.62rem; } .cal-day .fest { font-size: 0.58rem; } .cal-day .fest i { font-size: 0.52rem; } .cal-blank { height: 60px; } .cal-days { grid-auto-rows: 60px; min-height: 360px; } }
         .left-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 420px); }
         .left-col .stopwatch { width: 100%; }
         /* 天氣卡片：資料由 GitHub 每小時從中央氣象署抓到 data/weather.json */

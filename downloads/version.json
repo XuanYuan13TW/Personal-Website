@@ -7,10 +7,10 @@
     "notes": "換新圖示"
   },
   "android": {
-    "versionCode": 27,
-    "versionName": "3.4",
+    "versionCode": 28,
+    "versionName": "3.5",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "3c4f133c180f5539b016a02be1c1b7bd9ae3fa3c289726f0f67961ca0718ff5e",
-    "notes": "通知欄常駐顯示下一個鬧鐘"
+    "sha256": "019d4c01893e97765e9058e1aaa83e6f45d85005232677b56e875e5f09a9d381",
+    "notes": "月曆小工具農曆與節日字放大"
   }
 }

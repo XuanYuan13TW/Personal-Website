@@ -87,14 +87,14 @@ public class CalendarWidget extends AppWidgetProvider {
             s.setSpan(new ForegroundColorSpan(color), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (off2) s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (!ln.isEmpty()) {
-                s.setSpan(new RelativeSizeSpan(0.58f), num.length() + 1, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new RelativeSizeSpan(0.66f), num.length() + 1, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(T.col(c, named ? 0xCCF1C40F : (off2 ? 0x8CF1C40F : 0x73FFFFFF))),
                         num.length() + 1, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (fest != null) {
                 // 節日：「農」金色、「公」白色，後面接節日名稱
                 int a = lnEnd + 1;
-                s.setSpan(new RelativeSizeSpan(0.52f), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new RelativeSizeSpan(0.6f), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(T.col(c, "農".equals(fest[0]) ? 0xFFF5DEB3 : 0xFFFFFFFF)), a + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(T.col(c, "農".equals(fest[0]) ? 0xB3F5DEB3 : 0x99FFFFFF)), a, a + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
