@@ -7,10 +7,10 @@
     "notes": "版本名稱改成測試版"
   },
   "android": {
-    "versionCode": 33,
-    "versionName": "測試版 4.0",
+    "versionCode": 34,
+    "versionName": "測試版 4.1",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "b845410e45b98bbc5f29f5e40a950fc007aa6c685ea13990e6c86a70edc439a2",
-    "notes": "筆記小工具：內容照寬度顯示可往下滑，☰ 直接在小工具裡切換筆記"
+    "sha256": "31a91066c6502ba3f38cee5dfbba1eb7b650a43d0ac343dce56da44ea2390efc",
+    "notes": "通知欄的下一個鬧鐘被清除後會自動補回"
   }
 }
