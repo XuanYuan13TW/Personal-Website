@@ -32,7 +32,7 @@
             android:gravity="center" android:textColor="#CCFFFFFF" android:textSize="11sp" android:singleLine="true" />
         <TextView android:id="@+id/nt_nnext" android:layout_width="32dp" android:layout_height="match_parent"
             android:background="@drawable/widget_btn" android:gravity="center" android:text="›" android:textColor="#F5DEB3" android:textSize="17sp" />
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <TextView android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
         <LinearLayout android:id="@+id/nt_pgroup" android:layout_width="wrap_content" android:layout_height="match_parent"
             android:orientation="horizontal" android:gravity="center_vertical">
             <TextView android:id="@+id/nt_pprev" android:layout_width="30dp" android:layout_height="match_parent"
