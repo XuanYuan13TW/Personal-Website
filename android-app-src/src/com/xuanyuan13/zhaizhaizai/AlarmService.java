@@ -100,9 +100,15 @@ public class AlarmService extends Service {
         return m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION || m == AudioManager.MODE_CALL_SCREENING;
     }
 
+    /** 倒數計時帶自己的音量，鬧鐘用鬧鐘音量。 */
+    int vol() {
+        JSONObject al = current;
+        return al != null && al.has("vol") ? al.optInt("vol", 100) : Alarms.volume(this);
+    }
+
     void applyVolume() {
         int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
-        int want = Math.max(1, Math.round(max * Math.min(100, Alarms.volume(this)) / 100f));
+        int want = Math.max(1, Math.round(max * Math.min(100, vol()) / 100f));
         try { am.setStreamVolume(AudioManager.STREAM_ALARM, want, 0); } catch (Exception ignored) { }
     }
 
@@ -121,7 +127,7 @@ public class AlarmService extends Service {
                     if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { player.setPreferredDevice(d); break; }
             }
             player.setVolume(ramp, ramp);
-            boost = Alarms.boost(player, Alarms.volume(this));
+            boost = Alarms.boost(player, vol());
             player.start();
         } catch (Exception e) {
             // 鈴聲讀不到就用系統預設鬧鈴
@@ -159,7 +165,7 @@ public class AlarmService extends Service {
                 applyVolume();
                 play(current, attr);
                 if (call && vib == null) vibrate(true);
-            } else if (am.getStreamVolume(AudioManager.STREAM_ALARM) < Math.round(am.getStreamMaxVolume(AudioManager.STREAM_ALARM) * Math.min(100, Alarms.volume(AlarmService.this)) / 100f) - 1) {
+            } else if (am.getStreamVolume(AudioManager.STREAM_ALARM) < Math.round(am.getStreamMaxVolume(AudioManager.STREAM_ALARM) * Math.min(100, vol()) / 100f) - 1) {
                 applyVolume();   // 被通話或其他程式調小，拉回來
             }
             if (ramp < 1f && player != null) { ramp = Math.min(1f, ramp + 0.03f); player.setVolume(ramp, ramp); }
