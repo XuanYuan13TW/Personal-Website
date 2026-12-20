@@ -7,10 +7,10 @@
     "notes": "沒網路時也能打開曾經開過的頁面（隨手筆記、鬧鐘等）"
   },
   "android": {
-    "versionCode": 34,
-    "versionName": "測試版 4.1",
+    "versionCode": 35,
+    "versionName": "測試版 4.2",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "31a91066c6502ba3f38cee5dfbba1eb7b650a43d0ac343dce56da44ea2390efc",
-    "notes": "通知欄的下一個鬧鐘被清除後會自動補回"
+    "sha256": "5048269bd1ee4d206db3814620d05df1699c18ab98201a151059ca7c9ccbd283",
+    "notes": "碼錶、倒數可縮窄並排，新增碼錶＋倒數計時小工具，基礎功能可離線使用"
   }
 }

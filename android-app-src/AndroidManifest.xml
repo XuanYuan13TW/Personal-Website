@@ -126,6 +126,17 @@
                 android:resource="@xml/widget_clock_cal_info" />
         </receiver>
         <receiver
+            android:name=".TimerComboWidget"
+            android:label="@string/w_timer_combo"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_timer_combo_info" />
+        </receiver>
+        <receiver
             android:name=".ClockAlarmWidget"
             android:label="@string/w_combo_alarm"
             android:exported="true">
