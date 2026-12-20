@@ -51,13 +51,16 @@ public class CalendarWidget extends AppWidgetProvider {
     static void renderAll(Context c) {
         for (int id : W.ids(c, CalendarWidget.class)) render(c, id);
         for (int id : W.ids(c, ClockCalWidget.class)) render(c, id);
+        for (int id : W.ids(c, ClockSwAlarmWidget.class)) render(c, id);
     }
 
     static void render(Context c, int id) {
         android.appwidget.AppWidgetProviderInfo info = AppWidgetManager.getInstance(c).getAppWidgetInfo(id);
-        boolean combo = info != null && info.provider != null && info.provider.getClassName().endsWith("ClockCalWidget");
-        int layout = combo ? R.layout.widget_clock_cal : R.layout.widget_calendar;
-        int extra = combo ? 80 : 0;   // 融合版上面多了時間區
+        String cls = info != null && info.provider != null ? info.provider.getClassName() : "";
+        boolean withAlarm = cls.endsWith("ClockSwAlarmWidget");
+        boolean combo = withAlarm || cls.endsWith("ClockCalWidget");
+        int layout = withAlarm ? R.layout.widget_clock_cal_alarm : combo ? R.layout.widget_clock_cal : R.layout.widget_calendar;
+        int extra = withAlarm ? 125 : combo ? 80 : 0;   // 融合版上面多了時間區（和鬧鐘列）
         RemoteViews full = build(c, id, layout, 2, combo);
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             // 縮矮時先拿掉節日，再拿掉農曆，格子才放得下
@@ -85,6 +88,7 @@ public class CalendarWidget extends AppWidgetProvider {
         if (combo) {
             WidgetProvider.clockText(c, v, true);
             v.setOnClickPendingIntent(R.id.w_root, W.open(c, 31, ""));
+            if (layout == R.layout.widget_clock_cal_alarm) AlarmWidget.fill(c, v);
         }
         v.setTextViewText(R.id.cal_title, y + " 年 " + m + " 月" + (off != 0 ? "  ⟲" : ""));
         v.setOnClickPendingIntent(R.id.cal_prev, W.action(c, CalendarWidget.class, PREV, id, 300));

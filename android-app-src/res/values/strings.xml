@@ -10,5 +10,5 @@
     <string name="w_alarm">鬧鐘</string>
     <string name="w_clock_cal">時間＋月曆</string>
     <string name="w_combo_alarm">時間＋鬧鐘</string>
-    <string name="w_combo_sw">時間＋碼錶＋鬧鐘</string>
+    <string name="w_combo_sw">時間＋月曆＋鬧鐘</string>
 </resources>
