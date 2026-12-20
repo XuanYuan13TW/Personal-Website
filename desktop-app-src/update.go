@@ -17,8 +17,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = 8 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
-const appVersionName = "測試版 2.6"
+const appVersion = 9 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
+const appVersionName = "測試版 2.7"
 
 // 最近一次檢查的結果是不是「已經是最新版」
 var updLatest bool
@@ -153,14 +153,14 @@ func manualUpdate(say func(msg string), restart func()) {
 	say("檢查更新中…")
 	go func() {
 		updLatest = false
-		ok, name := checkUpdate()
+		ok, _ := checkUpdate()
 		switch {
 		case ok:
-			say("已更新到 " + name + "，馬上重新開啟")
+			say("測試版有新內容，已更新，馬上重新開啟")
 			time.Sleep(1500 * time.Millisecond)
 			restart()
 		case updLatest:
-			say("已經是最新版 " + appVersionName)
+			say("目前已是最新內容")
 		default:
 			say("更新失敗，請確認網路，或程式所在資料夾可以寫入")
 		}

@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 8,
-    "name": "測試版 2.6",
+    "version": 9,
+    "name": "測試版 2.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "7272ad9eb5c62ca5d4431900c994a825e6812ee34cb6d59bdd196ed1a775e4a0",
-    "notes": "沒網路時也能打開曾經開過的頁面（隨手筆記、鬧鐘等）"
+    "sha256": "d31381eebf942c2d808a4b49ed74affbbd46ef17c99617da2ad3fffdf23da257",
+    "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 35,
-    "versionName": "測試版 4.2",
+    "versionCode": 36,
+    "versionName": "測試版 4.3",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "5048269bd1ee4d206db3814620d05df1699c18ab98201a151059ca7c9ccbd283",
-    "notes": "碼錶、倒數可縮窄並排，新增碼錶＋倒數計時小工具，基礎功能可離線使用"
+    "sha256": "1fbc1c2162f81508a2cdfc04ecb8a3f087572088f6c77ddef4c91b57d48dd6cf",
+    "notes": "更新提示改成「測試版有新內容」"
   }
 }

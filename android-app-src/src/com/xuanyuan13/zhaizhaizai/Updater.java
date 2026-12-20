@@ -87,10 +87,8 @@ public class Updater extends BroadcastReceiver {
                 try {
                     app.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putLong("upd_checked", System.currentTimeMillis()).apply();
                     int r = runCheck(app, true);
-                    String cur = "";
-                    try { cur = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName; } catch (Exception ignored) { }
-                    if (r == 0) report.say("已經是最新版 " + cur);
-                    else if (r == 1) report.say("已下載新版 " + readyName + "，請在跳出的視窗按「更新」");
+                    if (r == 0) report.say("目前已是最新內容");
+                    else if (r == 1) report.say("測試版有新內容，請在跳出的視窗按「更新」");
                     else report.say("連不上更新伺服器，請確認網路後再試");
                 } finally {
                     busy = false;
@@ -181,7 +179,7 @@ public class Updater extends BroadcastReceiver {
             b = new Notification.Builder(c);
         }
         b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("宅十三助手有新版本" + (readyName.isEmpty() ? "" : " " + readyName))
+                .setContentTitle("宅十三助手測試版有新內容，請更新")
                 .setContentText("點一下安裝更新")
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 0, confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
