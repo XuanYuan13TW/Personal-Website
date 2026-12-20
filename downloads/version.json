@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 36,
-    "versionName": "測試版 4.3",
+    "versionCode": 37,
+    "versionName": "測試版 4.4",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "1fbc1c2162f81508a2cdfc04ecb8a3f087572088f6c77ddef4c91b57d48dd6cf",
-    "notes": "更新提示改成「測試版有新內容」"
+    "sha256": "183a9ff1e1357166d368d78574d73077bc82df499bb986a7e8ef565de2513fea",
+    "notes": "修正碼錶、倒數小工具調整大小時數字亂跳和出現負數"
   }
 }

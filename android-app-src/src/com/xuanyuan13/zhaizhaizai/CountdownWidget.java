@@ -161,6 +161,8 @@ public class CountdownWidget extends AppWidgetProvider {
         v.setChronometerCountDown(R.id.cd_time, true);
         // 倒數用的基準時間是「結束那一刻」，暫停時固定顯示剩餘時間
         v.setChronometer(R.id.cd_time, now + Math.max(0, remain) + (running ? 0 : 999), null, running);
+        // 暫停或時間到時寫死文字，不然桌面重畫時會從結束那一刻繼續算，變成 -00:53 這種負數
+        if (!running) v.setTextViewText(R.id.cd_time, android.text.format.DateUtils.formatElapsedTime((Math.max(0, remain) + 999) / 1000));
         v.setTextColor(R.id.cd_time, T.col(c, done ? 0xFFF1C40F : 0xFFFFFFFF));
         v.setTextViewText(R.id.cd_title, done ? "時間到！" : "倒數計時");
         v.setTextViewText(R.id.cd_toggle, running ? "暫停" : "開始");

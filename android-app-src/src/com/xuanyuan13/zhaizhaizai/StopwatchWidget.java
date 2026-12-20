@@ -44,6 +44,8 @@ public class StopwatchWidget extends AppWidgetProvider {
 
     static void apply(Context c, RemoteViews v, int id, SharedPreferences p, long base, boolean running) {
         v.setChronometer(R.id.sw_time, base, null, running);
+        // 沒在跑時直接寫死文字：桌面重畫（例如調整大小）會重新套用 base，不寫死的話數字會自己往上跳
+        if (!running) v.setTextViewText(R.id.sw_time, android.text.format.DateUtils.formatElapsedTime(p.getLong("sw_elapsed", 0) / 1000));
         v.setTextViewText(R.id.sw_toggle, running ? "暫停" : (p.getLong("sw_elapsed", 0) > 0 ? "繼續" : "開始"));
         v.setOnClickPendingIntent(R.id.sw_toggle, W.action(c, StopwatchWidget.class, TOGGLE, id, 100));
         v.setOnClickPendingIntent(R.id.sw_reset, W.action(c, StopwatchWidget.class, RESET, id, 101));
