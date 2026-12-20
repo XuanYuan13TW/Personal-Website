@@ -51,6 +51,10 @@
     .snd.on { border-color: #F5DEB3; background: var(--accent-bg); }
     .snd.on b::after { content: " ✓"; color: var(--accent); }
     .snd .x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(0,0,0,.35); color: #fff; cursor: pointer; font-size: .8rem; }
+    .snd .pl { position: absolute; right: 6px; bottom: 6px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #F5DEB3; background: transparent; color: #F5DEB3; cursor: pointer; font-size: .85rem; padding: 0; }
+    .snd .pl.on { background: #F5DEB3; color: #0D1B2A; }
+    .snd small { padding-right: 38px; display: block; }
+    .snd.up small { padding-right: 0; }
     .snd.up { border-style: dashed; text-align: center; color: var(--accent); }
     .snd.custom b { padding-right: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -114,7 +118,7 @@
           <button type="button" class="btn" data-q="">只響一次</button>
         </div>
       </div>
-      <div class="f"><div>鈴聲（點一下試聽）</div><div class="sounds" id="edSounds"></div>
+      <div class="f"><div>鈴聲（點 ▶ 試聽，再點 ■ 停止）</div><div class="sounds" id="edSounds"></div>
         <div class="f" style="margin-top:10px"><div>我的音檔（mp3、m4a、ogg、wav，30 MB 以內）</div><div class="sounds" id="edCustom"></div></div></div>
       <div class="f"><div>貪睡</div><div class="chips" id="edSnooze"></div></div>
       <div class="tog"><span>震動</span><button type="button" class="sw" id="edVib" aria-label="震動"></button></div>
@@ -180,12 +184,29 @@
         }
       }
 
+      // ===== 試聽：按 ▶ 播放，再按 ■ 停止 =====
+      let playing = null;
+      function playBtn(k) {
+        const pl = document.createElement("button"); pl.type = "button"; pl.className = "pl"; pl.dataset.k = k; pl.textContent = "▶"; pl.setAttribute("aria-label", "試聽");
+        pl.onclick = e => {
+          e.stopPropagation();
+          if (playing === k) stopPreview();
+          else { app.previewRing(k, st.vol); playing = k; markPlay(); }
+        };
+        return pl;
+      }
+      function markPlay() {
+        document.querySelectorAll(".snd .pl").forEach(x => { const on = x.dataset.k === playing; x.classList.toggle("on", on); x.textContent = on ? "■" : "▶"; x.setAttribute("aria-label", on ? "停止試聽" : "試聽"); });
+      }
+      function stopPreview() { app.stopRing(); playing = null; markPlay(); }
+
       // ===== 編輯 =====
       let cur = null, ed = null;
       SOUNDS.forEach(([k, n, d]) => {
         const b = document.createElement("button"); b.type = "button"; b.className = "snd"; b.dataset.k = k;
         b.innerHTML = "<b></b><small></small>"; b.querySelector("b").textContent = "♪ " + n; b.querySelector("small").textContent = d;
-        b.onclick = () => { ed.sound = k; paint(); app.previewRing(k, st.vol); };
+        b.onclick = () => { ed.sound = k; paint(); };
+        b.appendChild(playBtn(k));
         $("edSounds").appendChild(b);
       });
       WEEK.forEach((w, i) => {
@@ -210,27 +231,28 @@
         for (const c of st.sounds || []) {
           const b = document.createElement("button"); b.type = "button"; b.className = "snd custom"; b.dataset.k = c.id;
           b.innerHTML = "<b></b><small>自己上傳</small>"; b.querySelector("b").textContent = "♪ " + c.name;
-          b.onclick = () => { ed.sound = c.id; paint(); app.previewRing(c.id, st.vol); };
+          b.onclick = () => { ed.sound = c.id; paint(); };
+          b.appendChild(playBtn(c.id));
           const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "✕"; x.setAttribute("aria-label", "刪除音檔");
           x.onclick = e => {
             e.stopPropagation();
             if (!confirm("刪除「" + c.name + "」？用到它的鬧鐘會改回晨光鋼琴。")) return;
-            app.stopRing();
+            stopPreview();
             try { st = JSON.parse(app.deleteSound(c.id)) || st; } catch (er) { }
             if (ed.sound === c.id) ed.sound = "ring_piano";
-            drawCustom(); paint(); draw();
+            drawCustom(); paint(); markPlay(); draw();
           };
           b.appendChild(x); box.appendChild(b);
         }
         const up = document.createElement("button"); up.type = "button"; up.className = "snd up"; up.innerHTML = "<b>＋ 上傳音檔</b><small>從手機選一首歌或錄音</small>";
-        up.onclick = () => { app.stopRing(); app.pickSound(); };
+        up.onclick = () => { stopPreview(); app.pickSound(); };
         box.appendChild(up);
       }
       window.onZZSound = r => {
         toast(r.msg);
         if (!r.ok) return;
         load(); draw();
-        if (ed && !$("sheet").hidden) { ed.sound = r.id; drawCustom(); paint(); }
+        if (ed && !$("sheet").hidden) { ed.sound = r.id; drawCustom(); paint(); markPlay(); }
       };
       function paint() {
         document.querySelectorAll("#edDays button").forEach(b => b.classList.toggle("on", ed.days.includes(+b.dataset.d)));
@@ -246,10 +268,10 @@
         $("edTime").value = p2(ed.h) + ":" + p2(ed.m);
         $("edLabel").value = ed.label || "";
         $("edDel").hidden = !a;
-        drawCustom(); paint();
+        drawCustom(); paint(); markPlay();
         $("sheet").hidden = false;
       }
-      const close = () => { app.stopRing(); $("sheet").hidden = true; };
+      const close = () => { stopPreview(); $("sheet").hidden = true; };
       $("edCancel").onclick = close;
       $("sheet").onclick = e => { if (e.target === $("sheet")) close(); };
       $("edDel").onclick = () => { if (!confirm("確定刪除這個鬧鐘？")) return; st.alarms = st.alarms.filter(x => x.id !== cur.id); close(); save(); toast("已刪除"); };
@@ -265,10 +287,10 @@
       $("add").onclick = () => edit(null);
       let vt = 0;
       $("vol").oninput = () => { st.vol = +$("vol").value; volText(); clearTimeout(vt); vt = setTimeout(save, 400); };
-      $("vol").onchange = () => app.previewRing(ed && !$("sheet").hidden ? ed.sound : "ring_beep", st.vol);
+      $("vol").onchange = () => { if (playing) app.previewRing(playing, st.vol); };
       load(); draw();
       // 回到頁面時更新「還有幾小時」和權限狀態
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); draw(); } else app.stopRing(); });
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); draw(); } else stopPreview(); });
       setInterval(() => { load(); draw(); }, 30000);
       if (location.hash === "#new") edit(null);
     }
