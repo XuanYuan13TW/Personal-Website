@@ -7,7 +7,31 @@
   <link rel="icon" href="../../images/13.png" type="image/png">
   <link rel="stylesheet" href="../tool-base.css">
   <style>
-    main { max-width: 640px; }
+    main { max-width: 900px; }
+    .head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+    .head h1 { flex: 1; }
+    .search { max-width: 260px; }
+    /* 儲存區：卡片 */
+    .month { margin: 22px 0 10px; font-weight: 700; color: var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 12px; }
+    .card { position: relative; cursor: pointer; text-align: center; }
+    .card .thumb { position: relative; width: 100%; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #10243A; border: 1px solid var(--border); display: block; text-align: left; }
+    .card .thumb .tx { position: absolute; inset: 0; padding: 12px 14px; font-size: .88rem; line-height: 1.6; color: #fff; white-space: pre-wrap; word-break: break-all; overflow: hidden; }
+    .card .thumb img { position: absolute; left: 0; top: 0; width: 100%; height: auto; display: block; }
+    .card:hover .thumb { border-color: var(--accent); }
+    .card .t { margin-top: .45rem; font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card .d { font-size: .8rem; color: var(--muted); }
+    .card .pc { z-index: 1; position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: .7rem; padding: 1px 7px; border-radius: 999px; }
+    .card .more { z-index: 1; position: absolute; bottom: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(0,0,0,.45); color: #fff; font-size: .8rem; cursor: pointer; opacity: .75; }
+    .card .more:hover { opacity: 1; }
+    .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+    .fab {
+      position: fixed; right: 20px; bottom: 24px; z-index: 30; width: 60px; height: 60px; border-radius: 50%; border: none;
+      background: var(--accent); color: #0D1B2A; font-size: 1.6rem; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.45);
+    }
+    /* 編輯區 */
+    .ed-top { display: flex; align-items: center; gap: .5rem; }
+    .ed-top input { flex: 1; font-size: 1.1rem; font-weight: 700; color: var(--accent); }
     .bar { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: 12px; }
     .bar .btn { padding: .4rem .75rem; font-size: .9rem; }
     .bar .btn.on { background: var(--accent); color: #0D1B2A; }
@@ -17,8 +41,8 @@
     .pens button.on { outline: 2px solid #F5DEB3; outline-offset: 2px; }
     .size { width: 90px; padding: 0; accent-color: #F5DEB3; }
     .paper {
-      position: relative; width: 100%; aspect-ratio: 3 / 4; margin-top: 12px; border-radius: 14px; overflow: hidden;
-      background: #10243A; border: 1px solid var(--border); box-shadow: inset 0 0 0 1px rgba(0,0,0,.2);
+      position: relative; width: 100%; max-width: 600px; margin: 12px auto 0; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden;
+      background: #10243A; border: 1px solid var(--border);
       background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--lh) - 1px), rgba(245,222,179,.08) calc(var(--lh) - 1px), rgba(245,222,179,.08) var(--lh));
       background-position: 0 var(--pad);
     }
@@ -30,16 +54,18 @@
     .paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
     .paper.typing canvas { pointer-events: none; }
     .paper.drawing textarea { pointer-events: none; }
-    .nav { display: flex; align-items: center; justify-content: center; gap: .6rem; margin-top: 12px; }
+    .nav { display: flex; align-items: center; justify-content: center; gap: .6rem; margin-top: 12px; flex-wrap: wrap; }
     .nav .pg { min-width: 4.5em; text-align: center; color: var(--accent); font-weight: 700; }
+    .full { color: #ffb4a8; font-size: .85rem; text-align: center; margin-top: 6px; min-height: 1.2em; }
     @media (max-width: 480px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .bar .btn { padding: .35rem .6rem; font-size: .85rem; }
       .pens button { width: 24px; height: 24px; }
       .size { width: 70px; }
       .nav { gap: .4rem; }
       .nav .btn { padding: .45rem .7rem; }
+      .search { max-width: none; width: 100%; }
     }
-    .full { color: #ffb4a8; font-size: .85rem; text-align: center; margin-top: 6px; min-height: 1.2em; }
   </style>
 </head>
 <body>
@@ -48,37 +74,51 @@
     <a href="../../index.html">← 返回主站</a>
   </nav>
   <main>
-    <h1>隨手筆記</h1>
-    <p class="muted small">打字或用畫筆寫，自動存在這台裝置。手機 App 的「隨手筆記」桌面小工具會顯示這裡的內容。</p>
+    <!-- 儲存區 -->
+    <section id="vList" style="margin:0;padding:0;border:0">
+      <div class="head">
+        <h1>隨手筆記</h1>
+        <input type="search" class="search" id="q" placeholder="搜尋筆記…" aria-label="搜尋筆記">
+      </div>
+      <p class="muted small">筆記存在這台裝置。手機 App 的「隨手筆記」桌面小工具可以翻看、新增和打開這裡的筆記。</p>
+      <div id="list"></div>
+      <button class="fab" id="newNote" type="button" aria-label="新增筆記" title="新增筆記">✎</button>
+    </section>
 
-    <div class="bar">
-      <button class="btn on" id="mType" type="button">⌨ 打字</button>
-      <button class="btn" id="mPen" type="button">🖊 畫筆</button>
-      <button class="btn" id="mErase" type="button">🧽 橡皮擦</button>
-    </div>
-    <div class="bar" id="penBar">
-      <span class="pens" id="pens"></span>
-      <input type="range" class="size" id="size" min="2" max="24" value="5" aria-label="筆粗細">
-      <span class="sp"></span>
-      <button class="btn" id="undo" type="button" title="復原畫筆">↶ 復原</button>
-      <button class="btn" id="clearInk" type="button">清除筆跡</button>
-    </div>
-
-    <div class="paper typing" id="paper">
-      <textarea id="text" placeholder="在這裡打字…" spellcheck="false"></textarea>
-      <canvas id="ink" width="720" height="960"></canvas>
-    </div>
-    <div class="full" id="full"></div>
-
-    <div class="nav">
-      <button class="btn" id="prev" type="button">‹ 上一頁</button>
-      <span class="pg" id="pg">1 / 1</span>
-      <button class="btn" id="next" type="button">下一頁 ›</button>
-    </div>
-    <div class="nav">
-      <button class="btn" id="add" type="button">＋ 新增下一頁</button>
-      <button class="btn" id="del" type="button">🗑 刪除這頁</button>
-    </div>
+    <!-- 編輯 -->
+    <section id="vEdit" hidden style="margin:0;padding:0;border:0">
+      <div class="ed-top">
+        <button class="btn small" id="back" type="button">‹ 全部筆記</button>
+        <input type="text" id="title" maxlength="40" aria-label="筆記標題">
+      </div>
+      <div class="bar">
+        <button class="btn on" id="mType" type="button">⌨ 打字</button>
+        <button class="btn" id="mPen" type="button">🖊 畫筆</button>
+        <button class="btn" id="mErase" type="button">🧽 橡皮擦</button>
+      </div>
+      <div class="bar">
+        <span class="pens" id="pens"></span>
+        <input type="range" class="size" id="size" min="2" max="24" value="5" aria-label="筆粗細">
+        <span class="sp"></span>
+        <button class="btn" id="undo" type="button" title="復原畫筆">↶ 復原</button>
+        <button class="btn" id="clearInk" type="button">清除筆跡</button>
+      </div>
+      <div class="paper typing" id="paper">
+        <textarea id="text" placeholder="在這裡打字…" spellcheck="false"></textarea>
+        <canvas id="ink" width="720" height="960"></canvas>
+      </div>
+      <div class="full" id="full"></div>
+      <div class="nav">
+        <button class="btn" id="prev" type="button">‹ 上一頁</button>
+        <span class="pg" id="pg">1 / 1</span>
+        <button class="btn" id="next" type="button">下一頁 ›</button>
+      </div>
+      <div class="nav">
+        <button class="btn" id="add" type="button">＋ 新增下一頁</button>
+        <button class="btn" id="del" type="button">🗑 刪除這頁</button>
+        <button class="btn" id="delNote" type="button">刪除整本筆記</button>
+      </div>
+    </section>
   </main>
   <div class="toast" id="toast"></div>
 
@@ -87,46 +127,44 @@
     const KEY = "zzNotes", CW = 720, CH = 960;
     const PEN_COLORS = ["#FFFFFF", "#F5DEB3", "#FF6B6B", "#4FC3F7", "#81C784", "#FFD54F", "#CE93D8"];
     const paper = $("paper"), ta = $("text"), cv = $("ink"), ctx = cv.getContext("2d");
-    let book = { cur: 0, pages: [{ text: "", ink: "" }] };
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.pages) && s.pages.length) book = s; } catch (e) { }
-    book.cur = Math.min(Math.max(0, book.cur | 0), book.pages.length - 1);
-    let mode = "type", color = PEN_COLORS[0], history = [];
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const md = t => { const d = new Date(t); return String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0"); };
+    const newNote = () => { const now = Date.now(); return { id: uid(), title: md(now) + " 筆記", created: now, updated: now, pages: [{ text: "", ink: "" }] }; };
+
+    // 資料：{ notes: [...] }，舊版只有一本（{cur, pages}）就轉成一則筆記
+    let store = { notes: [] };
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.notes)) store = s;
+      else if (s && Array.isArray(s.pages)) { const n = newNote(); n.pages = s.pages; n.title = "我的筆記"; store.notes = [n]; }
+    } catch (e) { }
+    let note = null, cur = 0, mode = "type", color = PEN_COLORS[0], history = [];
 
     function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 1600); }
-
-    // 字體大小跟著紙張寬度縮放，跟小工具畫出來的版面一致
     function metrics(w) { return { fs: w * 0.045, lh: w * 0.045 * 1.5, pad: w * 0.05 }; }
     function sizePaper() {
-      const m = metrics(paper.clientWidth);
+      const m = metrics(paper.clientWidth || 360);
       paper.style.setProperty("--fs", m.fs + "px"); paper.style.setProperty("--lh", m.lh + "px"); paper.style.setProperty("--pad", m.pad + "px");
     }
-
-    function loadPage() {
-      const p = book.pages[book.cur];
-      ta.value = p.text || "";
-      ctx.clearRect(0, 0, CW, CH); history = [];
-      if (p.ink) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, CW, CH); im.src = p.ink; }
-      $("pg").textContent = (book.cur + 1) + " / " + book.pages.length;
-      $("prev").disabled = book.cur === 0; $("next").disabled = book.cur === book.pages.length - 1;
-      checkFull();
-    }
-    function checkFull() { $("full").textContent = ta.scrollHeight > ta.clientHeight + 2 ? "這頁寫滿了，按「＋ 新增下一頁」接著寫" : ""; }
 
     let saveT = 0;
     function save(now) {
       clearTimeout(saveT);
       const run = () => {
-        try { localStorage.setItem(KEY, JSON.stringify(book)); } catch (e) { toast("存檔空間不夠，刪掉幾頁再試"); }
+        try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { toast("存檔空間不夠，刪掉幾則筆記再試"); }
         syncApp();
       };
       if (now) run(); else saveT = setTimeout(run, 500);
     }
+    const touch = () => { if (note) note.updated = Date.now(); };
 
-    // App 裡：把每頁畫成小圖交給桌面小工具
-    const app = window.ZZ13App;
-    function renderThumb(p) {
-      return new Promise(res => {
-        const W = 360, H = 480, c = document.createElement("canvas"); c.width = W; c.height = H;
+    // 頁面縮圖（儲存區卡片和桌面小工具共用）
+    const thumbCache = new Map();
+    function renderThumb(p, W) {
+      const key = W + "|" + p.text + "|" + p.ink.length + p.ink.slice(-40);
+      if (thumbCache.has(key)) return thumbCache.get(key);
+      const job = new Promise(res => {
+        const H = W * 4 / 3, c = document.createElement("canvas"); c.width = W; c.height = H;
         const x = c.getContext("2d"), m = metrics(W);
         x.fillStyle = "#10243A"; x.fillRect(0, 0, W, H);
         x.strokeStyle = "rgba(245,222,179,.08)"; x.lineWidth = 1;
@@ -142,26 +180,89 @@
           x.fillText(line, m.pad, y); y += m.lh;
           if (y > H) break;
         }
-        if (!p.ink) return res(c.toDataURL("image/jpeg", .82).split(",")[1]);
-        const im = new Image(); im.onload = () => { x.drawImage(im, 0, 0, W, H); res(c.toDataURL("image/jpeg", .82).split(",")[1]); }; im.src = p.ink;
+        const done = () => res(c.toDataURL("image/jpeg", .82));
+        if (!p.ink) return done();
+        const im = new Image(); im.onload = () => { x.drawImage(im, 0, 0, W, H); done(); }; im.onerror = done; im.src = p.ink;
       });
+      thumbCache.set(key, job);
+      return job;
     }
+
+    // App 裡：把筆記交給桌面小工具（每頁一張小圖）
+    const app = window.ZZ13App;
     let syncT = 0;
     function syncApp() {
       if (!app || !app.saveNotes) return;
       clearTimeout(syncT);
       syncT = setTimeout(async () => {
-        const imgs = [];
-        for (const p of book.pages) imgs.push(await renderThumb(p));
-        app.saveNotes(JSON.stringify({ cur: book.cur, pages: imgs }));
-      }, 300);
+        const notes = [];
+        let total = 0;
+        for (const n of sorted()) {
+          const pages = [];
+          for (const p of n.pages) { if (total++ >= 120) break; pages.push((await renderThumb(p, 360)).split(",")[1]); }
+          notes.push({ id: n.id, title: n.title, date: md(n.updated), pages });
+        }
+        app.saveNotes(JSON.stringify({ notes, open: note ? { id: note.id, page: cur } : null }));
+      }, 400);
     }
 
-    ta.addEventListener("input", () => { book.pages[book.cur].text = ta.value; checkFull(); save(); });
+    // ===== 儲存區 =====
+    const sorted = () => store.notes.slice().sort((a, b) => b.updated - a.updated);
+    function monthLabel(t) { const d = new Date(t), n = new Date(); return (d.getFullYear() !== n.getFullYear() ? d.getFullYear() + "年" : "") + (d.getMonth() + 1) + "月"; }
+    function drawList() {
+      const q = $("q").value.trim().toLowerCase();
+      const box = $("list"); box.innerHTML = "";
+      const list = sorted().filter(n => !q || n.title.toLowerCase().includes(q) || n.pages.some(p => (p.text || "").toLowerCase().includes(q)));
+      if (!list.length) { box.innerHTML = '<div class="empty">' + (q ? "找不到符合的筆記" : "還沒有筆記，按右下角 ✎ 新增") + "</div>"; return; }
+      let lastM = "", grid = null;
+      for (const n of list) {
+        const m = monthLabel(n.updated);
+        if (m !== lastM) {
+          lastM = m;
+          box.insertAdjacentHTML("beforeend", '<div class="month">' + m + "</div>");
+          grid = document.createElement("div"); grid.className = "grid"; box.appendChild(grid);
+        }
+        const c = document.createElement("div"); c.className = "card"; c.tabIndex = 0;
+        const d = new Date(n.updated);
+        c.innerHTML = '<span class="thumb"><span class="tx"></span>' + (n.pages.length > 1 ? '<span class="pc">' + n.pages.length + " 頁</span>" : "") +
+          '<button class="more" type="button" aria-label="刪除筆記" title="刪除">🗑</button></span><div class="t"></div><div class="d">' + (d.getMonth() + 1) + "月" + d.getDate() + "日</div>";
+        c.querySelector(".t").textContent = n.title;
+        // 卡片：第一頁的文字放大顯示，有筆跡就疊上去（跟三星筆記一樣看得清楚）
+        const p0 = n.pages[0];
+        c.querySelector(".tx").textContent = (p0.text || "").slice(0, 300);
+        if (p0.ink) { const im = new Image(); im.alt = ""; im.src = p0.ink; c.querySelector(".thumb").insertBefore(im, c.querySelector(".thumb .tx").nextSibling); }
+        c.onclick = () => go("#n=" + n.id);
+        c.onkeydown = e => { if (e.key === "Enter") go("#n=" + n.id); };
+        c.querySelector(".more").onclick = e => { e.stopPropagation(); removeNote(n); };
+        grid.appendChild(c);
+      }
+    }
+    function removeNote(n) {
+      if (!confirm("確定刪除「" + n.title + "」？刪掉就救不回來。")) return;
+      store.notes = store.notes.filter(x => x !== n);
+      if (note === n) note = null;
+      save(true); toast("已刪除"); go("#list");
+    }
+    $("q").oninput = drawList;
+    $("newNote").onclick = () => go("#new");
 
-    // 畫筆
+    // ===== 編輯 =====
+    function loadPage() {
+      const p = note.pages[cur];
+      ta.value = p.text || "";
+      ctx.clearRect(0, 0, CW, CH); history = [];
+      if (p.ink) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, CW, CH); im.src = p.ink; }
+      $("pg").textContent = (cur + 1) + " / " + note.pages.length;
+      $("prev").disabled = cur === 0; $("next").disabled = cur === note.pages.length - 1;
+      checkFull();
+    }
+    function checkFull() { $("full").textContent = ta.scrollHeight > ta.clientHeight + 2 ? "這頁寫滿了，按「＋ 新增下一頁」接著寫" : ""; }
+    ta.addEventListener("input", () => { note.pages[cur].text = ta.value; touch(); checkFull(); save(); });
+    $("title").addEventListener("input", () => { note.title = $("title").value.trim() || md(note.created) + " 筆記"; touch(); save(); });
+
     let drawing = false, last = null;
     const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * CW / r.width, (e.clientY - r.top) * CH / r.height]; };
+    const lineW = () => +$("size").value * (mode === "erase" ? 4 : 1) * CW / 360;
     cv.addEventListener("pointerdown", e => {
       if (mode === "type") return;
       e.preventDefault(); cv.setPointerCapture(e.pointerId);
@@ -170,7 +271,6 @@
       ctx.globalCompositeOperation = mode === "erase" ? "destination-out" : "source-over";
       ctx.fillStyle = color; ctx.beginPath(); ctx.arc(last[0], last[1], lineW() / 2, 0, Math.PI * 2); ctx.fill();
     });
-    const lineW = () => +$("size").value * (mode === "erase" ? 4 : 1) * CW / 360;
     cv.addEventListener("pointermove", e => {
       if (!drawing) return;
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
@@ -180,15 +280,15 @@
     const end = () => { if (!drawing) return; drawing = false; ctx.globalCompositeOperation = "source-over"; storeInk(); };
     cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
     function inkEmpty() { const d = ctx.getImageData(0, 0, CW, CH).data; for (let i = 3; i < d.length; i += 16) if (d[i]) return false; return true; }
-    function storeInk() { book.pages[book.cur].ink = inkEmpty() ? "" : cv.toDataURL("image/png"); save(); }
+    function storeInk() { note.pages[cur].ink = inkEmpty() ? "" : cv.toDataURL("image/png"); touch(); save(); }
 
     function setMode(m) {
       mode = m;
       paper.classList.toggle("typing", m === "type"); paper.classList.toggle("drawing", m !== "type");
       $("mType").classList.toggle("on", m === "type"); $("mPen").classList.toggle("on", m === "pen"); $("mErase").classList.toggle("on", m === "erase");
-      if (m === "type") ta.focus({ preventScroll: true }); else { ta.blur(); getSelection().removeAllRanges(); }
+      if (m !== "type") { ta.blur(); getSelection().removeAllRanges(); }
     }
-    $("mType").onclick = () => setMode("type");
+    $("mType").onclick = () => { setMode("type"); ta.focus({ preventScroll: true }); };
     $("mPen").onclick = () => setMode("pen");
     $("mErase").onclick = () => setMode("erase");
     PEN_COLORS.forEach((c, i) => {
@@ -199,23 +299,55 @@
     });
     $("undo").onclick = () => { const h = history.pop(); if (!h) return toast("沒有可以復原的筆跡"); ctx.putImageData(h, 0, 0); storeInk(); };
     $("clearInk").onclick = () => { if (inkEmpty()) return; history.push(ctx.getImageData(0, 0, CW, CH)); ctx.clearRect(0, 0, CW, CH); storeInk(); toast("已清除這頁筆跡，可按復原"); };
-
-    // 換頁、新增、刪除
-    $("prev").onclick = () => { if (book.cur > 0) { book.cur--; loadPage(); save(true); } };
-    $("next").onclick = () => { if (book.cur < book.pages.length - 1) { book.cur++; loadPage(); save(true); } };
-    $("add").onclick = () => { book.pages.splice(book.cur + 1, 0, { text: "", ink: "" }); book.cur++; loadPage(); save(true); setMode("type"); toast("已新增第 " + (book.cur + 1) + " 頁"); };
+    $("prev").onclick = () => { if (cur > 0) { cur--; loadPage(); syncApp(); } };
+    $("next").onclick = () => { if (cur < note.pages.length - 1) { cur++; loadPage(); syncApp(); } };
+    $("add").onclick = () => { note.pages.splice(cur + 1, 0, { text: "", ink: "" }); cur++; touch(); loadPage(); save(true); setMode("type"); toast("已新增第 " + (cur + 1) + " 頁"); };
     $("del").onclick = () => {
-      const p = book.pages[book.cur];
-      if ((p.text || p.ink) && !confirm("確定刪除第 " + (book.cur + 1) + " 頁？刪掉就救不回來。")) return;
-      if (book.pages.length === 1) book.pages[0] = { text: "", ink: "" };
-      else { book.pages.splice(book.cur, 1); book.cur = Math.min(book.cur, book.pages.length - 1); }
-      loadPage(); save(true); toast("已刪除");
+      const p = note.pages[cur];
+      if ((p.text || p.ink) && !confirm("確定刪除第 " + (cur + 1) + " 頁？刪掉就救不回來。")) return;
+      if (note.pages.length === 1) note.pages[0] = { text: "", ink: "" };
+      else { note.pages.splice(cur, 1); cur = Math.min(cur, note.pages.length - 1); }
+      touch(); loadPage(); save(true); toast("已刪除這頁");
     };
+    $("delNote").onclick = () => removeNote(note);
+    $("back").onclick = () => go("#list");
 
-    window.addEventListener("resize", () => { sizePaper(); checkFull(); });
-    // 從小工具點進來時，帶 #p=頁碼 直接翻到那頁
-    const m = location.hash.match(/p=(\d+)/); if (m) book.cur = Math.min(book.pages.length - 1, Math.max(0, m[1] - 1));
-    sizePaper(); loadPage(); syncApp();
+    // ===== 切換畫面：#list、#new、#n=筆記id&p=頁碼 =====
+    function go(h) { if (location.hash === h) route(); else location.hash = h; }
+    function cleanupEmpty() {   // 新增後什麼都沒寫就離開，不留空白筆記
+      if (note && note.pages.length === 1 && !note.pages[0].text && !note.pages[0].ink && note.created === note.updated) {
+        store.notes = store.notes.filter(x => x !== note); save(true);
+      }
+    }
+    function route() {
+      const h = location.hash;
+      if (h === "#new") {
+        cleanupEmpty();
+        note = newNote(); store.notes.push(note); cur = 0;
+        history_replace("#n=" + note.id);
+        return showEdit(true);
+      }
+      const m = h.match(/n=([\w]+)(?:&p=(\d+))?/);
+      const n = m && store.notes.find(x => x.id === m[1]);
+      if (n) {
+        if (note !== n) cleanupEmpty();
+        note = n; cur = Math.min(n.pages.length - 1, Math.max(0, (m[2] | 0) - 1 >= 0 && m[2] ? m[2] - 1 : 0));
+        return showEdit(false);
+      }
+      cleanupEmpty(); note = null;
+      $("vEdit").hidden = true; $("vList").hidden = false; drawList(); syncApp();
+    }
+    function history_replace(h) { try { window.history.replaceState(null, "", h); } catch (e) { } }
+    function showEdit(isNew) {
+      $("vList").hidden = true; $("vEdit").hidden = false;
+      $("title").value = note.title;
+      sizePaper(); setMode("type"); loadPage(); syncApp();
+      if (isNew) { save(true); ta.focus({ preventScroll: true }); }
+      scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", route);
+    window.addEventListener("resize", () => { sizePaper(); if (note) checkFull(); });
+    route();
   </script>
 </body>
 </html>
