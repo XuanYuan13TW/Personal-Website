@@ -2,7 +2,7 @@
 <resources>
     <color name="bg">#0D1B2A</color>
     <color name="bar">#070F18</color>
-    <color name="icon_bg">#0D1B2A</color>
+    <color name="icon_bg">#FFFFFF</color>
     <color name="accent">#F5DEB3</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
