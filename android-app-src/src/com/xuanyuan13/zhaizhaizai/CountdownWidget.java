@@ -51,15 +51,31 @@ public class CountdownWidget extends AppWidgetProvider {
                 schedule(c, now + remain);
             }
         } else if (RESET.equals(a)) {
+            if (AlarmService.current != null && "cd".equals(AlarmService.current.optString("kind"))) AlarmService.dismissNow();
             e.putBoolean("cd_run", false).putLong("cd_remain", 0).putBoolean("cd_done", false);
             cancel(c);
         } else if (DONE.equals(a)) {
             if (!running) return;
             e.putBoolean("cd_run", false).putLong("cd_remain", 0).putBoolean("cd_done", true);
-            notifyDone(c);
+            ring(c);
         }
         e.apply();
         render(c);
+    }
+
+    /** 時間到：鬧鐘頁選了鈴聲就持續響到按關閉，沒選就用系統通知音響一次。 */
+    static void ring(Context c) {
+        String snd = Alarms.p(c).getString("cd_sound", "notify");
+        if ("notify".equals(snd)) { notifyDone(c); return; }
+        try {
+            java.util.Calendar t = java.util.Calendar.getInstance();
+            org.json.JSONObject al = new org.json.JSONObject().put("id", -1).put("kind", "cd")
+                    .put("h", t.get(java.util.Calendar.HOUR_OF_DAY)).put("m", t.get(java.util.Calendar.MINUTE))
+                    .put("label", "倒數計時結束").put("sound", snd).put("snooze", 0).put("vib", true);
+            AlarmService.start(c, al);
+        } catch (Exception e) {
+            notifyDone(c);
+        }
     }
 
     static PendingIntent donePi(Context c) {
@@ -110,6 +126,23 @@ public class CountdownWidget extends AppWidgetProvider {
         try { nm.notify(13, b.build()); } catch (SecurityException ignored) { }
     }
 
+    static RemoteViews fill(Context c, int layout, int id, long now, long remain, boolean running, boolean done) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        v.setChronometerCountDown(R.id.cd_time, true);
+        // 倒數用的基準時間是「結束那一刻」，暫停時固定顯示剩餘時間
+        v.setChronometer(R.id.cd_time, now + Math.max(0, remain) + (running ? 0 : 999), null, running);
+        v.setTextColor(R.id.cd_time, T.col(c, done ? 0xFFF1C40F : 0xFFFFFFFF));
+        v.setTextViewText(R.id.cd_title, done ? "時間到！" : "倒數計時");
+        v.setTextViewText(R.id.cd_toggle, running ? "暫停" : "開始");
+        v.setOnClickPendingIntent(R.id.cd_toggle, W.action(c, CountdownWidget.class, TOGGLE, id, 200));
+        v.setOnClickPendingIntent(R.id.cd_reset, W.action(c, CountdownWidget.class, RESET, id, 201));
+        v.setOnClickPendingIntent(R.id.cd_add30s, W.action(c, CountdownWidget.class, ADD30S, id, 202));
+        v.setOnClickPendingIntent(R.id.cd_add1, W.action(c, CountdownWidget.class, ADD1, id, 203));
+        v.setOnClickPendingIntent(R.id.cd_add5, W.action(c, CountdownWidget.class, ADD5, id, 204));
+        v.setOnClickPendingIntent(R.id.cd_add10, W.action(c, CountdownWidget.class, ADD10, id, 205));
+        return v;
+    }
+
     static void render(Context c) {
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();
@@ -118,20 +151,14 @@ public class CountdownWidget extends AppWidgetProvider {
         boolean done = p.getBoolean("cd_done", false);
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
         for (int id : W.ids(c, CountdownWidget.class)) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_countdown));
-            v.setChronometerCountDown(R.id.cd_time, true);
-            // 倒數用的基準時間是「結束那一刻」，暫停時固定顯示剩餘時間
-            v.setChronometer(R.id.cd_time, now + Math.max(0, remain) + (running ? 0 : 999), null, running);
-            v.setTextColor(R.id.cd_time, T.col(c, done ? 0xFFF1C40F : 0xFFFFFFFF));
-            v.setTextViewText(R.id.cd_title, done ? "時間到！" : "倒數計時");
-            v.setTextViewText(R.id.cd_toggle, running ? "暫停" : "開始");
-            v.setOnClickPendingIntent(R.id.cd_toggle, W.action(c, CountdownWidget.class, TOGGLE, id, 200));
-            v.setOnClickPendingIntent(R.id.cd_reset, W.action(c, CountdownWidget.class, RESET, id, 201));
-            v.setOnClickPendingIntent(R.id.cd_add30s, W.action(c, CountdownWidget.class, ADD30S, id, 202));
-            v.setOnClickPendingIntent(R.id.cd_add1, W.action(c, CountdownWidget.class, ADD1, id, 203));
-            v.setOnClickPendingIntent(R.id.cd_add5, W.action(c, CountdownWidget.class, ADD5, id, 204));
-            v.setOnClickPendingIntent(R.id.cd_add10, W.action(c, CountdownWidget.class, ADD10, id, 205));
-            mgr.updateAppWidget(id, v);
+            RemoteViews full = fill(c, R.layout.widget_countdown, id, now, remain, running, done);
+            if (Build.VERSION.SDK_INT >= 31) {
+                // 縮矮時改用兩列的版面
+                java.util.Map<android.util.SizeF, RemoteViews> m = new android.util.ArrayMap<>();
+                m.put(new android.util.SizeF(150f, 60f), fill(c, R.layout.widget_countdown_small, id, now, remain, running, done));
+                m.put(new android.util.SizeF(150f, 145f), full);
+                mgr.updateAppWidget(id, new RemoteViews(m));
+            } else mgr.updateAppWidget(id, full);
         }
     }
 }

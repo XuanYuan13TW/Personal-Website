@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 6,
-    "name": "2.4",
+    "version": 7,
+    "name": "測試版 2.5",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "a7f6cb51cb1437132fb9a0c15e06a4eaa984f0e6a7ee2a2c99054a6c7350235f",
-    "notes": "換新圖示"
+    "sha256": "2a766a713e09120541867921ff62f8d1a2a97d9f2dd14e31b3e265595541d52a",
+    "notes": "版本名稱改成測試版"
   },
   "android": {
-    "versionCode": 28,
-    "versionName": "3.5",
+    "versionCode": 29,
+    "versionName": "測試版 3.6",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "019d4c01893e97765e9058e1aaa83e6f45d85005232677b56e875e5f09a9d381",
-    "notes": "月曆小工具農曆與節日字放大"
+    "sha256": "08d18b906a0718bafd710c88ae93eeb57526157d61d00ed9605e5db07f1520e5",
+    "notes": "倒數計時可選鈴聲、倒數與碼錶小工具可縮矮"
   }
 }
