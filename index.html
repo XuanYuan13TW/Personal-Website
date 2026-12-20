@@ -173,7 +173,7 @@
         }
         .widget-row .stopwatch { margin-top: 0; box-sizing: border-box; }
         .mini-cal {
-            position: relative;
+            position: relative; contain: layout paint; transform: translateZ(0);   /* 自己一層，重畫月曆時不會整塊消失 */
             width: min(92vw, 420px);
             padding: 1rem 1.2rem 0.9rem;
             border-radius: 14px;
@@ -797,11 +797,12 @@
         function render() {
             yearSel.value = vy; monSel.value = vm;
             hideTip();
-            daysEl.innerHTML = "";
+            // 先在畫面外組好整個月，再一次換上去，避免手機上整張月曆閃一下
+            const frag = document.createDocumentFragment();
             const first = new Date(vy, vm - 1, 1).getDay();
             const total = new Date(vy, vm, 0).getDate();
             const tk = todayKey();
-            for (let i = 0; i < first; i++) daysEl.appendChild(Object.assign(document.createElement("span"), { className: "cal-blank" }));
+            for (let i = 0; i < first; i++) frag.appendChild(Object.assign(document.createElement("span"), { className: "cal-blank" }));
             for (let d = 1; d <= total; d++) {
                 const key = vy + "-" + p2(vm) + "-" + p2(d);
                 const wd = new Date(vy, vm - 1, d).getDay();
@@ -822,8 +823,9 @@
                 }
                 b.dataset.key = key;
                 b.setAttribute("aria-label", vm + "月" + d + "日 " + (name || (off ? "週末假日" : "平日")) + (ln ? " 農曆" + ln : "") + fs.map(f => (f.lunar ? " 農曆節日" : " 公曆節日") + f.f).join(""));
-                daysEl.appendChild(b);
+                frag.appendChild(b);
             }
+            daysEl.replaceChildren(frag);
             note.textContent = DATA_YEARS.includes(vy)
                 ? "國定假日依行政院人事行政總處公告的 " + vy + " 年辦公日曆表標示。"
                 : "國定假日目前收錄 " + DATA_YEARS[0] + "–" + DATA_YEARS[DATA_YEARS.length - 1] + " 年（已公告年份），其他年份只標示週末。";
