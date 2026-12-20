@@ -512,7 +512,8 @@ public class MainActivity extends Activity {
     static String alarmState(android.content.Context c) {
         try {
             org.json.JSONObject o = new org.json.JSONObject();
-            o.put("alarms", Alarms.list(c)).put("vol", Alarms.volume(c)).put("sounds", Alarms.sounds(c)).put("pin", Alarms.pinned(c)).put("cdSound", Alarms.p(c).getString("cd_sound", "notify"));
+            o.put("alarms", Alarms.list(c)).put("vol", Alarms.volume(c)).put("sounds", Alarms.sounds(c)).put("pin", Alarms.pinned(c)).put("cdSound", Alarms.p(c).getString("cd_sound", "notify"))
+                    .put("cdVol", Alarms.p(c).getInt("cd_vol", 100)).put("cdMute", Alarms.p(c).getBoolean("cd_mute", false));
             long[] n = Alarms.next(c);
             if (n != null) o.put("next", new org.json.JSONObject().put("id", n[0]).put("at", n[1]).put("when", Alarms.when(n[1]))
                     .put("left", Alarms.left(n[1])).put("snooze", n[2] == 1));

@@ -65,6 +65,7 @@ final class Alarms {
             if (f.exists()) { mp.setDataSource(f.getAbsolutePath()); return; }
             name = "ring_piano";
         }
+        if ("notify".equals(name)) { mp.setDataSource(c, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)); return; }
         mp.setDataSource(c, soundUri(c, name));
     }
 
@@ -87,6 +88,8 @@ final class Alarms {
             SharedPreferences.Editor e = p(c).edit();
             if (a != null) e.putString("list", a.toString());
             if (o.has("cdSound")) e.putString("cd_sound", o.optString("cdSound", "notify"));
+            if (o.has("cdVol")) e.putInt("cd_vol", Math.max(10, Math.min(200, o.optInt("cdVol", 100))));
+            if (o.has("cdMute")) e.putBoolean("cd_mute", o.optBoolean("cdMute", false));
             if (o.has("pin")) e.putBoolean("pin", o.optBoolean("pin", true));
             if (o.has("vol")) e.putInt("vol", Math.max(10, Math.min(200, o.optInt("vol", 80))));
             e.apply();

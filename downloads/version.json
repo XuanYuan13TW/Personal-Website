@@ -7,10 +7,10 @@
     "notes": "版本名稱改成測試版"
   },
   "android": {
-    "versionCode": 31,
-    "versionName": "測試版 3.8",
+    "versionCode": 32,
+    "versionName": "測試版 3.9",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "10b21ccd905f1a47f425e09e2b2e1b30c5c58dbe3efb6e7d3ab10895617effcb",
-    "notes": "時間＋碼錶＋鬧鐘小工具改成時間＋月曆＋鬧鐘"
+    "sha256": "08033b306a138c0c2499caf7fff25b92fb115fc8e51531ad8521c8ea795c5f59",
+    "notes": "倒數計時鈴聲設定移到首頁倒數計時卡，新增音量與靜音"
   }
 }

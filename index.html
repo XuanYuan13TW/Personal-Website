@@ -312,6 +312,23 @@
         }
         .cd-inputs input::-webkit-outer-spin-button, .cd-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         .cd-inputs[hidden], .cd-time[hidden] { display: none; }
+        .cd-set-btn { margin-top: 0.7rem; background: none; border: 0; color: rgba(255,255,255,0.6); font-size: 0.8rem; cursor: pointer; padding: 0.2rem 0.5rem; }
+        .cd-set-btn:hover { color: #F5DEB3; }
+        .cd-set { margin-top: 0.4rem; text-align: left; display: flex; flex-direction: column; gap: 0.5rem; }
+        .cd-set[hidden] { display: none; }
+        .cd-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: rgba(255,255,255,0.7); }
+        .cd-row > span { flex: 0 0 auto; width: 2.4em; }
+        .cd-row select { flex: 1; min-width: 0; padding: 0.3rem; border-radius: 8px; border: 1px solid rgba(245,222,179,0.3); background: rgba(0,0,0,0.35); color: #fff; color-scheme: dark; }
+        .cd-row input[type=range] { flex: 1; min-width: 0; accent-color: #F5DEB3; }
+        .cd-row output { width: 3.2em; text-align: right; color: #F5DEB3; font-variant-numeric: tabular-nums; }
+        .cd-row small { color: rgba(255,255,255,0.5); font-size: 0.72rem; }
+        .cd-play { padding: 0.3rem 0.6rem; font-size: 0.8rem; flex: 0 0 auto; }
+        .cd-mute { width: 42px; height: 24px; border-radius: 12px; border: 1px solid rgba(245,222,179,0.4); background: rgba(0,0,0,0.35); position: relative; cursor: pointer; flex: 0 0 auto; padding: 0; }
+        .cd-mute::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,0.6); transition: left .15s; }
+        .cd-mute.on { background: #F5DEB3; }
+        .cd-mute.on::after { left: 20px; background: #0D1B2A; }
+        .cd-set.muted .cd-row:not(:last-of-type) { opacity: 0.4; }
+        .cd-tip { margin: 0; font-size: 0.72rem; color: rgba(255,255,255,0.45); line-height: 1.5; }
         .countdown.is-done .cd-time { color: #f1c40f; animation: cdBlink 0.6s steps(2) 6; }
         @keyframes cdBlink { 50% { opacity: 0.2; } }
         .cal-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 420px); }
@@ -441,6 +458,13 @@
                 <div class="sw-buttons">
                     <button type="button" id="cdStart" class="sw-btn sw-primary">開始</button>
                     <button type="button" id="cdReset" class="sw-btn" disabled>重設</button>
+                </div>
+                <button type="button" class="cd-set-btn" id="cdSetBtn" aria-expanded="false">🔔 鈴聲設定</button>
+                <div class="cd-set" id="cdSet" hidden>
+                    <div class="cd-row"><span>鈴聲</span><select id="cdSound" aria-label="倒數計時鈴聲"></select><button type="button" class="sw-btn cd-play" id="cdPlay">▶ 試聽</button></div>
+                    <div class="cd-row"><span>音量</span><input type="range" id="cdVol" min="10" max="200" step="5" aria-label="倒數計時音量"><output id="cdVolOut"></output></div>
+                    <div class="cd-row"><span>靜音</span><button type="button" class="cd-mute" id="cdMute" aria-pressed="false" aria-label="靜音"></button><small id="cdMuteTip"></small></div>
+                    <p class="cd-tip" id="cdTip"></p>
                 </div>
             </div>
             <div class="weather" id="weather" aria-label="天氣">
@@ -904,13 +928,54 @@
         const p2 = n => String(n).padStart(2, "0");
         const fmt = ms => { const t = Math.ceil(ms / 1000); return p2(Math.floor(t / 3600)) + ":" + p2(Math.floor(t / 60) % 60) + ":" + p2(t % 60); };
         const clamp = (el, max) => Math.min(max, Math.max(0, Math.floor(+el.value || 0)));
-        function beep() {
+        // 鈴聲設定：App 裡存到手機（倒數小工具共用），網頁存在瀏覽器
+        const app = window.ZZ13App && window.ZZ13App.getAlarms ? window.ZZ13App : null;
+        const SOUNDS = [["ring_piano", "晨光鋼琴"], ["ring_musicbox", "八音盒"], ["ring_marimba", "輕快木琴"], ["ring_guitar", "民謠吉他"], ["ring_birds", "森林鳥鳴"],
+            ["ring_edm", "電子節拍"], ["ring_fanfare", "漸強號角"], ["ring_bell", "經典鈴鐺"], ["ring_beep", "數位嗶嗶"]];
+        let cfg = { sound: "notify", vol: 100, mute: false }, sounds = [];
+        try { Object.assign(cfg, JSON.parse(localStorage.getItem("zzCdSound") || "{}")); } catch (e) {}
+        if (app) try { const st = JSON.parse(app.getAlarms()); cfg = { sound: st.cdSound || "notify", vol: st.cdVol || 100, mute: !!st.cdMute }; sounds = st.sounds || []; } catch (e) {}
+        const selS = $("cdSound"), volI = $("cdVol"), muteB = $("cdMute"), playB = $("cdPlay"), setBox = $("cdSet");
+        selS.add(new Option(app ? "系統通知音（響一次）" : "提示音（嗶四聲）", "notify"));
+        if (app) { SOUNDS.forEach(([k, n]) => selS.add(new Option("♪ " + n, k))); sounds.forEach(x => selS.add(new Option("♪ " + x.name + "（我的音檔）", x.id))); }
+        selS.value = [...selS.options].some(o => o.value === cfg.sound) ? cfg.sound : "notify";
+        $("cdTip").textContent = app ? "首頁和桌面的倒數計時小工具共用這組設定。選鈴聲會一直響到按「關閉」，系統通知音只響一次。靜音時只震動。"
+            : "網頁版只有提示音，音量最高到 100%。手機 App 有更多鈴聲，最大 200%。";
+        if (!app) { volI.max = 100; cfg.vol = Math.min(100, cfg.vol); }
+        let saveT = 0, previewing = false;
+        function paint() {
+            volI.value = cfg.vol; $("cdVolOut").textContent = cfg.vol + "%";
+            muteB.classList.toggle("on", cfg.mute); muteB.setAttribute("aria-pressed", cfg.mute);
+            $("cdMuteTip").textContent = cfg.mute ? "時間到不出聲" + (app ? "，只震動" : "") : "";
+            setBox.classList.toggle("muted", cfg.mute);
+        }
+        function save() {
+            cfg.sound = selS.value;
+            if (app) try { app.setAlarms(JSON.stringify({ cdSound: cfg.sound, cdVol: cfg.vol, cdMute: cfg.mute })); } catch (e) {}
+            else try { localStorage.setItem("zzCdSound", JSON.stringify(cfg)); } catch (e) {}
+        }
+        function stopPreview() { if (previewing && app) try { app.stopRing(); } catch (e) {} previewing = false; playB.textContent = "▶ 試聽"; }
+        function ringOut(preview) {
+            if (!preview && cfg.mute) { try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {} return; }
+            if (app) { try { app.previewRing(selS.value, cfg.vol); previewing = true; if (preview) playB.textContent = "■ 停止"; } catch (e) {} return; }
+            beep(cfg.vol);
+        }
+        $("cdSetBtn").addEventListener("click", () => { setBox.hidden = !setBox.hidden; $("cdSetBtn").setAttribute("aria-expanded", !setBox.hidden); if (setBox.hidden) stopPreview(); });
+        selS.addEventListener("change", () => { stopPreview(); save(); });
+        volI.addEventListener("input", () => { cfg.vol = +volI.value; paint(); clearTimeout(saveT); saveT = setTimeout(save, 300); });
+        volI.addEventListener("change", () => { if (previewing) ringOut(true); });
+        muteB.addEventListener("click", () => { cfg.mute = !cfg.mute; if (cfg.mute) stopPreview(); paint(); save(); });
+        playB.addEventListener("click", () => { if (previewing) return stopPreview(); ringOut(true); });
+        document.addEventListener("visibilitychange", () => { if (document.hidden) stopPreview(); });
+        paint();
+        function beep(vol) {
             try {
                 const ac = new (window.AudioContext || window.webkitAudioContext)();
+                const peak = Math.max(0.02, Math.min(1, 0.35 * (vol || 100) / 100 * (vol > 100 ? 1.6 : 1)));
                 for (let k = 0; k < 4; k++) [0, 0.18].forEach(t => {
                     const at = ac.currentTime + k * 0.8 + t, o = ac.createOscillator(), g = ac.createGain();
                     o.frequency.value = 988; o.connect(g); g.connect(ac.destination);
-                    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.15);
+                    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(peak, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.15);
                     o.start(at); o.stop(at + 0.16);
                 });
             } catch (e) {}
@@ -920,7 +985,7 @@
             remain = Math.max(0, endAt - Date.now()); draw();
             if (remain <= 0) {
                 clearInterval(timer); running = false; draw();
-                box.classList.add("is-done"); beep();
+                box.classList.add("is-done"); ringOut(false);
                 document.title = "⏰ 時間到！"; clearTimeout(alarm); alarm = setTimeout(() => document.title = baseTitle, 8000);
                 startBtn.textContent = "開始"; startBtn.disabled = true;
             }
@@ -937,6 +1002,7 @@
             startBtn.textContent = "暫停"; draw();
         });
         resetBtn.addEventListener("click", () => {
+            stopPreview();
             clearInterval(timer); clearTimeout(alarm); running = false; total = remain = 0;
             box.classList.remove("is-done"); inputs.hidden = false; timeEl.hidden = true;
             startBtn.textContent = "開始"; startBtn.disabled = false; resetBtn.disabled = true; document.title = baseTitle;
