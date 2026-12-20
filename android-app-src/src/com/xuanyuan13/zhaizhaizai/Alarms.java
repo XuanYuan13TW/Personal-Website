@@ -86,6 +86,7 @@ final class Alarms {
             JSONArray a = o.optJSONArray("alarms");
             SharedPreferences.Editor e = p(c).edit();
             if (a != null) e.putString("list", a.toString());
+            if (o.has("pin")) e.putBoolean("pin", o.optBoolean("pin", true));
             if (o.has("vol")) e.putInt("vol", Math.max(10, Math.min(200, o.optInt("vol", 80))));
             e.apply();
             // 改了設定，原本的貪睡就取消（避免響到已刪除的鬧鐘）
@@ -171,6 +172,36 @@ final class Alarms {
             }
         }
         try { AlarmWidget.refresh(c); } catch (Throwable ignored) { }
+        try { pinNote(c, n); } catch (Throwable ignored) { }
+    }
+
+    static boolean pinned(Context c) { return p(c).getBoolean("pin", true); }
+
+    static final int PIN_ID = 7200;
+
+    /** 通知欄常駐「下一個鬧鐘」，鬧鐘頁可以關掉。過午夜更新「今天/明天」。 */
+    static void pinNote(Context c, long[] n) {
+        android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (n == null || !pinned(c)) { nm.cancel(PIN_ID); return; }
+        android.app.Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            if (nm.getNotificationChannel("alarm_next") == null) {
+                android.app.NotificationChannel ch = new android.app.NotificationChannel("alarm_next", "下一個鬧鐘", android.app.NotificationManager.IMPORTANCE_LOW);
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+            b = new android.app.Notification.Builder(c, "alarm_next");
+        } else b = new android.app.Notification.Builder(c).setPriority(android.app.Notification.PRIORITY_LOW);
+        JSONObject a = find(c, (int) n[0]);
+        String label = a == null ? "" : a.optString("label", "");
+        b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("下一個鬧鐘 " + when(n[1]) + (n[2] == 1 ? "（貪睡中）" : ""))
+                .setContentText(label.isEmpty() ? "點這裡管理鬧鐘" : label)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .setContentIntent(W.open(c, 7201, "tools/alarm/"));
+        nm.notify(PIN_ID, b.build());
+        W.scheduleMidnight(c, AlarmReceiver.class, "com.xuanyuan13.zhaizhaizai.ALARM_REFRESH");
     }
 
     static boolean exactOk(Context c) {
