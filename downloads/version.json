@@ -7,10 +7,10 @@
     "notes": "版本名稱改成測試版"
   },
   "android": {
-    "versionCode": 32,
-    "versionName": "測試版 3.9",
+    "versionCode": 33,
+    "versionName": "測試版 4.0",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "08033b306a138c0c2499caf7fff25b92fb115fc8e51531ad8521c8ea795c5f59",
-    "notes": "倒數計時鈴聲設定移到首頁倒數計時卡，新增音量與靜音"
+    "sha256": "b845410e45b98bbc5f29f5e40a950fc007aa6c685ea13990e6c86a70edc439a2",
+    "notes": "筆記小工具：內容照寬度顯示可往下滑，☰ 直接在小工具裡切換筆記"
   }
 }

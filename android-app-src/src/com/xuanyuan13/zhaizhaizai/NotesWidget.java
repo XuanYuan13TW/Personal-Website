@@ -6,9 +6,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.util.Base64;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -28,6 +25,8 @@ public class NotesWidget extends AppWidgetProvider {
     static final String NNEXT = "com.xuanyuan13.zhaizhaizai.NT_NNEXT";
     static final String PPREV = "com.xuanyuan13.zhaizhaizai.NT_PPREV";
     static final String PNEXT = "com.xuanyuan13.zhaizhaizai.NT_PNEXT";
+    static final String LIST = "com.xuanyuan13.zhaizhaizai.NT_LIST";
+    static final String PICK = "com.xuanyuan13.zhaizhaizai.NT_PICK";
     static final String FILE = "notes.json";
     static final String PAGE_URL = "tools/quick-notes/index.html";
 
@@ -38,8 +37,23 @@ public class NotesWidget extends AppWidgetProvider {
     public void onReceive(Context c, Intent intent) {
         super.onReceive(c, intent);
         String a = intent.getAction();
-        if (!NPREV.equals(a) && !NNEXT.equals(a) && !PPREV.equals(a) && !PNEXT.equals(a)) return;
         int id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
+        SharedPreferences pr = W.prefs(c);
+        if (LIST.equals(a)) {
+            // ☰：在小工具裡打開／收起筆記清單
+            pr.edit().putBoolean("nt_picker_" + id, !pr.getBoolean("nt_picker_" + id, false)).apply();
+            render(c, id);
+            return;
+        }
+        if (PICK.equals(a)) {
+            String nid = intent.getStringExtra("note");
+            if (nid != null) pr.edit().putString("nt_note_" + id, nid).putInt("nt_page_" + id, 0).putBoolean("nt_picker_" + id, false).apply();
+            render(c, id);
+            AppWidgetManager.getInstance(c).notifyAppWidgetViewDataChanged(id, R.id.nt_pages);
+            top(c, id);
+            return;
+        }
+        if (!NPREV.equals(a) && !NNEXT.equals(a) && !PPREV.equals(a) && !PNEXT.equals(a)) return;
         JSONArray notes = notes(c);
         int n = notes.length();
         if (n == 0) return;
@@ -52,8 +66,17 @@ public class NotesWidget extends AppWidgetProvider {
             int pc = pageCount(notes.optJSONObject(ni));
             pg = PPREV.equals(a) ? Math.max(0, pg - 1) : Math.min(Math.max(0, pc - 1), pg + 1);
         }
-        p.edit().putString("nt_note_" + id, notes.optJSONObject(ni).optString("id")).putInt("nt_page_" + id, pg).apply();
+        p.edit().putString("nt_note_" + id, notes.optJSONObject(ni).optString("id")).putInt("nt_page_" + id, pg).putBoolean("nt_picker_" + id, false).apply();
         render(c, id);
+        AppWidgetManager.getInstance(c).notifyAppWidgetViewDataChanged(id, R.id.nt_pages);
+        top(c, id);
+    }
+
+    /** 換筆記後捲回最上面。 */
+    static void top(Context c, int id) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_notes));
+        v.setScrollPosition(R.id.nt_pages, 0);
+        AppWidgetManager.getInstance(c).partiallyUpdateAppWidget(id, v);
     }
 
     /** 筆記頁傳來新內容：存檔，小工具翻到正在編輯的那則那頁。 */
@@ -73,7 +96,23 @@ public class NotesWidget extends AppWidgetProvider {
         } catch (Exception ignored) { }
     }
 
-    static void refreshAll(Context c) { for (int id : W.ids(c, NotesWidget.class)) render(c, id); }
+    static void refreshAll(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        for (int id : W.ids(c, NotesWidget.class)) {
+            render(c, id);
+            m.notifyAppWidgetViewDataChanged(id, R.id.nt_pages);
+            m.notifyAppWidgetViewDataChanged(id, R.id.nt_picker);
+        }
+    }
+
+    /** 清單項目用的 PendingIntent 範本，項目自己補上內容，所以要可變。 */
+    static int mutable() { return android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0; }
+
+    static Intent adapter(Context c, int id, String type) {
+        Intent i = new Intent(c, NotesService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("type", type);
+        i.setData(android.net.Uri.parse("zz13notes://" + type + "/" + id));
+        return i;
+    }
 
     static JSONArray notes(Context c) {
         try {
@@ -107,6 +146,7 @@ public class NotesWidget extends AppWidgetProvider {
 
     static PendingIntent open(Context c, int req, String hash) { return W.open(c, req, PAGE_URL + hash); }
 
+    @SuppressWarnings("deprecation")
     static void render(Context c, int id) {
         JSONArray notes = notes(c);
         int n = notes.length();
@@ -114,47 +154,40 @@ public class NotesWidget extends AppWidgetProvider {
         int ni = n == 0 ? 0 : indexOf(notes, p.getString("nt_note_" + id, ""));
         JSONObject note = n == 0 ? null : notes.optJSONObject(ni);
         int pc = pageCount(note);
-        int pg = Math.min(Math.max(0, p.getInt("nt_page_" + id, 0)), Math.max(0, pc - 1));
+        boolean picker = n > 0 && p.getBoolean("nt_picker_" + id, false);
 
         RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_notes));
-        Bitmap bmp = null;
-        if (pc > 0) {
-            try {
-                byte[] b = Base64.decode(note.optJSONArray("pages").optString(pg), Base64.DEFAULT);
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inPreferredConfig = Bitmap.Config.RGB_565;   // 小工具圖片有大小上限，用省記憶體的格式
-                bmp = BitmapFactory.decodeByteArray(b, 0, b.length, o);
-            } catch (Exception ignored) { }
-        }
-        if (bmp != null) {
-            v.setImageViewBitmap(R.id.nt_img, bmp);
-            v.setViewVisibility(R.id.nt_img, View.VISIBLE);
-            v.setViewVisibility(R.id.nt_empty, View.GONE);
-        } else {
-            v.setViewVisibility(R.id.nt_img, View.GONE);
-            v.setViewVisibility(R.id.nt_empty, View.VISIBLE);
-        }
+        v.setRemoteAdapter(R.id.nt_pages, adapter(c, id, "pages"));
+        v.setRemoteAdapter(R.id.nt_picker, adapter(c, id, "picker"));
+        v.setViewVisibility(R.id.nt_empty, n == 0 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.nt_pages, n == 0 || picker ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.nt_picker, picker ? View.VISIBLE : View.GONE);
+
         String date = note == null ? "" : note.optString("date");
-        v.setTextViewText(R.id.nt_title, note == null ? "📝 隨手筆記" : note.optString("title") + (date.isEmpty() ? "" : "  " + date));
-        v.setTextViewText(R.id.nt_ninfo, n == 0 ? "" : "筆記 " + (ni + 1) + "/" + n);
-        v.setViewVisibility(R.id.nt_nprev, ni > 0 ? View.VISIBLE : View.INVISIBLE);
-        v.setViewVisibility(R.id.nt_nnext, ni < n - 1 ? View.VISIBLE : View.INVISIBLE);
-        int pageVis = pc > 1 ? View.VISIBLE : View.GONE;
-        v.setViewVisibility(R.id.nt_pgroup, pageVis);
-        v.setTextViewText(R.id.nt_pinfo, "第 " + (pg + 1) + "/" + pc + " 頁");
-        v.setViewVisibility(R.id.nt_pprev, pg > 0 ? View.VISIBLE : View.INVISIBLE);
-        v.setViewVisibility(R.id.nt_pnext, pg < pc - 1 ? View.VISIBLE : View.INVISIBLE);
+        v.setTextViewText(R.id.nt_title, picker ? "選擇筆記" : note == null ? "📝 隨手筆記" : note.optString("title") + (date.isEmpty() ? "" : "  " + date));
+        v.setTextViewText(R.id.nt_list, picker ? "✕" : "☰");
+        v.setTextViewText(R.id.nt_ninfo, n == 0 ? "" : "筆記 " + (ni + 1) + "/" + n + (pc > 1 ? "・" + pc + " 頁，往下滑" : ""));
+        v.setViewVisibility(R.id.nt_nav, n == 0 ? View.GONE : View.VISIBLE);
+        v.setTextColor(R.id.nt_nprev, T.col(c, ni > 0 ? 0xFFF5DEB3 : 0x40FFFFFF));
+        v.setTextColor(R.id.nt_nnext, T.col(c, ni < n - 1 ? 0xFFF5DEB3 : 0x40FFFFFF));
 
         v.setOnClickPendingIntent(R.id.nt_nprev, W.action(c, NotesWidget.class, NPREV, id, 400));
         v.setOnClickPendingIntent(R.id.nt_nnext, W.action(c, NotesWidget.class, NNEXT, id, 401));
-        v.setOnClickPendingIntent(R.id.nt_pprev, W.action(c, NotesWidget.class, PPREV, id, 402));
-        v.setOnClickPendingIntent(R.id.nt_pnext, W.action(c, NotesWidget.class, PNEXT, id, 403));
-        PendingIntent edit = note == null ? open(c, 4100 + id % 900, "#new")
-                : open(c, 4100 + id % 900, "#n=" + note.optString("id") + "&p=" + (pg + 1));
-        v.setOnClickPendingIntent(R.id.nt_body, edit);
-        v.setOnClickPendingIntent(R.id.nt_title, edit);
-        v.setOnClickPendingIntent(R.id.nt_list, open(c, 4050, "#list"));
+        v.setOnClickPendingIntent(R.id.nt_ninfo, W.action(c, NotesWidget.class, LIST, id, 404));
+        v.setOnClickPendingIntent(R.id.nt_list, W.action(c, NotesWidget.class, LIST, id, 405));
         v.setOnClickPendingIntent(R.id.nt_new, open(c, 4051, "#new"));
+        PendingIntent edit = note == null ? open(c, 4100 + id % 900, "#new")
+                : open(c, 4100 + id % 900, "#n=" + note.optString("id") + "&p=1");
+        v.setOnClickPendingIntent(R.id.nt_title, picker ? open(c, 4050, "#list") : edit);
+        v.setOnClickPendingIntent(R.id.nt_empty, edit);
+
+        // 點某一頁：打開 App 編輯那一頁（網址由項目補上）
+        Intent ed = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        v.setPendingIntentTemplate(R.id.nt_pages, PendingIntent.getActivity(c, 4600 + id % 300, ed, PendingIntent.FLAG_UPDATE_CURRENT | mutable()));
+        // 點清單的一則：切到那則筆記
+        Intent pk = new Intent(c, NotesWidget.class).setAction(PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        pk.setData(android.net.Uri.parse("zz13://" + PICK + "/" + id));
+        v.setPendingIntentTemplate(R.id.nt_picker, PendingIntent.getBroadcast(c, 4900 + id % 90, pk, PendingIntent.FLAG_UPDATE_CURRENT | mutable()));
         AppWidgetManager.getInstance(c).updateAppWidget(id, v);
     }
 }
