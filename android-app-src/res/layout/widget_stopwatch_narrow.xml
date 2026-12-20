@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_horizontal"
+    android:background="@drawable/widget_bg" android:padding="10dp">
+    <TextView android:id="@+id/sw_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="碼錶" android:textColor="#99FFFFFF" android:textSize="12sp" android:letterSpacing="0.2" />
+    <Chronometer android:id="@+id/sw_time" android:layout_width="wrap_content" android:layout_height="0dp"
+        android:layout_weight="1" android:gravity="center" android:textColor="#FFFFFF" android:textSize="30sp"
+        android:textStyle="bold" android:fontFamily="monospace" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:orientation="horizontal">
+        <TextView android:id="@+id/sw_toggle" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="@drawable/widget_btn_main" android:gravity="center" android:text="開始"
+            android:textColor="#1B1B1B" android:textSize="14sp" android:textStyle="bold" />
+        <TextView android:id="@+id/sw_reset" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_marginStart="8dp" android:background="@drawable/widget_btn" android:gravity="center" android:text="歸零"
+            android:textColor="#F5DEB3" android:textSize="14sp" />
+    </LinearLayout>
+</LinearLayout>

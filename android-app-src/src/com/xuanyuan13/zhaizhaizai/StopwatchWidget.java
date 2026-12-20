@@ -38,16 +38,21 @@ public class StopwatchWidget extends AppWidgetProvider {
 
     static RemoteViews fill(Context c, int layout, int id, SharedPreferences p, long base, boolean running) {
         RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        apply(c, v, id, p, base, running);
+        return v;
+    }
+
+    static void apply(Context c, RemoteViews v, int id, SharedPreferences p, long base, boolean running) {
         v.setChronometer(R.id.sw_time, base, null, running);
         v.setTextViewText(R.id.sw_toggle, running ? "暫停" : (p.getLong("sw_elapsed", 0) > 0 ? "繼續" : "開始"));
         v.setOnClickPendingIntent(R.id.sw_toggle, W.action(c, StopwatchWidget.class, TOGGLE, id, 100));
         v.setOnClickPendingIntent(R.id.sw_reset, W.action(c, StopwatchWidget.class, RESET, id, 101));
         v.setOnClickPendingIntent(R.id.sw_title, W.open(c, 10, ""));
-        return v;
     }
 
     static void render(Context c) {
         try { ComboWidget.renderAll(c); } catch (Throwable ignored) { }
+        try { TimerComboWidget.renderAll(c); } catch (Throwable ignored) { }
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();
         boolean running = p.getBoolean("sw_run", false);
@@ -59,7 +64,8 @@ public class StopwatchWidget extends AppWidgetProvider {
                 // 縮矮時改用一列的版面
                 java.util.Map<android.util.SizeF, RemoteViews> m = new android.util.ArrayMap<>();
                 m.put(new android.util.SizeF(100f, 30f), fill(c, R.layout.widget_stopwatch_small, id, p, base, running));
-                m.put(new android.util.SizeF(100f, 100f), full);
+                m.put(new android.util.SizeF(100f, 100f), fill(c, R.layout.widget_stopwatch_narrow, id, p, base, running));
+                m.put(new android.util.SizeF(175f, 100f), full);
                 mgr.updateAppWidget(id, new RemoteViews(m));
             } else mgr.updateAppWidget(id, full);
         }

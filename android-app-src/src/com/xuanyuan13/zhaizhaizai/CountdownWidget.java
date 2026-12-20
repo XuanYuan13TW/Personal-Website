@@ -153,6 +153,11 @@ public class CountdownWidget extends AppWidgetProvider {
 
     static RemoteViews fill(Context c, int layout, int id, long now, long remain, boolean running, boolean done) {
         RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        apply(c, v, id, now, remain, running, done);
+        return v;
+    }
+
+    static void apply(Context c, RemoteViews v, int id, long now, long remain, boolean running, boolean done) {
         v.setChronometerCountDown(R.id.cd_time, true);
         // 倒數用的基準時間是「結束那一刻」，暫停時固定顯示剩餘時間
         v.setChronometer(R.id.cd_time, now + Math.max(0, remain) + (running ? 0 : 999), null, running);
@@ -165,10 +170,10 @@ public class CountdownWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.cd_add1, W.action(c, CountdownWidget.class, ADD1, id, 203));
         v.setOnClickPendingIntent(R.id.cd_add5, W.action(c, CountdownWidget.class, ADD5, id, 204));
         v.setOnClickPendingIntent(R.id.cd_add10, W.action(c, CountdownWidget.class, ADD10, id, 205));
-        return v;
     }
 
     static void render(Context c) {
+        try { TimerComboWidget.renderAll(c); } catch (Throwable ignored) { }
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();
         boolean running = p.getBoolean("cd_run", false);
@@ -181,7 +186,8 @@ public class CountdownWidget extends AppWidgetProvider {
                 // 縮矮時改用兩列的版面
                 java.util.Map<android.util.SizeF, RemoteViews> m = new android.util.ArrayMap<>();
                 m.put(new android.util.SizeF(150f, 60f), fill(c, R.layout.widget_countdown_small, id, now, remain, running, done));
-                m.put(new android.util.SizeF(150f, 145f), full);
+                m.put(new android.util.SizeF(100f, 145f), fill(c, R.layout.widget_countdown_narrow, id, now, remain, running, done));
+                m.put(new android.util.SizeF(200f, 145f), full);
                 mgr.updateAppWidget(id, new RemoteViews(m));
             } else mgr.updateAppWidget(id, full);
         }
