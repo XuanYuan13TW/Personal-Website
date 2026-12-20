@@ -86,6 +86,7 @@ final class Alarms {
             JSONArray a = o.optJSONArray("alarms");
             SharedPreferences.Editor e = p(c).edit();
             if (a != null) e.putString("list", a.toString());
+            if (o.has("cdSound")) e.putString("cd_sound", o.optString("cdSound", "notify"));
             if (o.has("pin")) e.putBoolean("pin", o.optBoolean("pin", true));
             if (o.has("vol")) e.putInt("vol", Math.max(10, Math.min(200, o.optInt("vol", 80))));
             e.apply();

@@ -231,7 +231,7 @@ public class AlarmService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = builder(this)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("鬧鐘 " + String.format(java.util.Locale.US, "%02d:%02d", al.optInt("h"), al.optInt("m")))
+                .setContentTitle("cd".equals(al.optString("kind")) ? "⏳ 倒數計時時間到" : "鬧鐘 " + String.format(java.util.Locale.US, "%02d:%02d", al.optInt("h"), al.optInt("m")))
                 .setContentText(al.optString("label", "").isEmpty() ? "時間到了" : al.optString("label"))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)

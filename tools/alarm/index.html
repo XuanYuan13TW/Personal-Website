@@ -31,6 +31,8 @@
     .sw.on::after { left: 25px; background: #0D1B2A; }
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
     .fab { position: fixed; right: 20px; bottom: 24px; z-index: 30; width: 60px; height: 60px; border-radius: 50%; border: none; background: var(--accent); color: #0D1B2A; font-size: 2rem; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+    .cdrow { display: flex; align-items: center; gap: .5rem; }
+    .cdrow select { flex: 1; min-width: 0; }
     /* 編輯視窗 */
     .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
     .sheet .box { width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; background: var(--card); border: 1px solid var(--border); border-radius: 22px 22px 0 0; padding: 18px 18px 24px; }
@@ -99,6 +101,9 @@
       <p class="small muted" id="volTip" style="margin:-10px 0 14px"></p>
       <div class="tog" style="margin:0 0 16px"><span>通知欄顯示下一個鬧鐘<small>有開啟的鬧鐘時，常駐在通知欄，點一下回到這裡</small></span><button type="button" class="sw" id="pin" aria-label="通知欄顯示下一個鬧鐘"></button></div>
       <div class="list" id="list"></div>
+      <h2 style="margin:24px 0 8px;font-size:1.1rem">⏳ 倒數計時小工具</h2>
+      <div class="cdrow"><span>時間到時</span><select id="cdSound"></select><button type="button" class="btn small" id="cdPlay">▶ 試聽</button></div>
+      <p class="small muted" style="margin-top:6px">選鈴聲會一直響到按「關閉」，跟鬧鐘一樣大聲；選系統通知音只響一次。</p>
       <p class="small muted" style="margin-top:16px">音量超過 100% 時，手機鬧鐘音量會開到最大，再用程式額外放大，200% 大約是兩倍多的大聲。通話中響鈴時會改用手機喇叭、維持上面設定的音量並加強震動，掛斷電話後立刻恢復正常響鈴。</p>
       <button class="fab" id="add" aria-label="新增鬧鐘">＋</button>
     </section>
@@ -155,7 +160,7 @@
       $("app").hidden = false;
       let st = { alarms: [], vol: 80 };
       const load = () => { try { st = JSON.parse(app.getAlarms()) || st; } catch (e) { } st.alarms = st.alarms || []; };
-      const save = () => { try { st = JSON.parse(app.setAlarms(JSON.stringify({ alarms: st.alarms, vol: st.vol, pin: st.pin !== false }))) || st; } catch (e) { } draw(); };
+      const save = () => { try { st = JSON.parse(app.setAlarms(JSON.stringify({ alarms: st.alarms, vol: st.vol, pin: st.pin !== false, cdSound: st.cdSound || "notify" }))) || st; } catch (e) { } draw(); };
       const daysText = d => !d || !d.length ? "只響一次" : d.length === 7 ? "每天" : d.join() === "1,2,3,4,5" ? "平日" : d.join() === "0,6" ? "週末" : "每週" + d.map(x => WEEK[x]).join("、");
       const soundName = s => { const c = (st.sounds || []).find(x => x.id === s); return c ? c.name : (SOUNDS.find(x => x[0] === s) || SOUNDS[0])[1]; };
 
@@ -170,6 +175,12 @@
         if (st.exact === false) warn("沒有「鬧鐘與提醒」權限，鬧鐘可能不準時。", "exact");
         $("vol").value = st.vol; volText();
         $("pin").classList.toggle("on", st.pin !== false);
+        const cs = $("cdSound"), want = st.cdSound || "notify";
+        cs.innerHTML = "";
+        cs.add(new Option("系統通知音（響一次）", "notify"));
+        SOUNDS.forEach(([k, n]) => cs.add(new Option("♪ " + n, k)));
+        (st.sounds || []).forEach(x => cs.add(new Option("♪ " + x.name + "（我的音檔）", x.id)));
+        cs.value = [...cs.options].some(o => o.value === want) ? want : "notify";
         const list = $("list"); list.innerHTML = "";
         const arr = st.alarms.slice().sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
         if (!arr.length) list.innerHTML = '<div class="empty">還沒有鬧鐘</div>';
@@ -200,7 +211,7 @@
       function markPlay() {
         document.querySelectorAll(".snd .pl").forEach(x => { const on = x.dataset.k === playing; x.classList.toggle("on", on); x.textContent = on ? "■" : "▶"; x.setAttribute("aria-label", on ? "停止試聽" : "試聽"); });
       }
-      function stopPreview() { app.stopRing(); playing = null; markPlay(); }
+      function stopPreview() { app.stopRing(); playing = null; markPlay(); const b = $("cdPlay"); if (b) b.textContent = "▶ 試聽"; }
 
       // ===== 編輯 =====
       let cur = null, ed = null;
@@ -287,10 +298,17 @@
         else toast("已儲存");
       };
       $("add").onclick = () => edit(null);
+      $("cdSound").onchange = () => { st.cdSound = $("cdSound").value; save(); toast("倒數計時鈴聲已更新"); };
+      $("cdPlay").onclick = () => {
+        const k = $("cdSound").value;
+        if (playing === "cd") { stopPreview(); $("cdPlay").textContent = "▶ 試聽"; return; }
+        if (k === "notify") return toast("系統通知音依手機設定");
+        stopPreview(); app.previewRing(k, st.vol); playing = "cd"; $("cdPlay").textContent = "■ 停止";
+      };
       $("pin").onclick = () => { st.pin = st.pin === false; save(); toast(st.pin ? "已常駐在通知欄" : "已從通知欄移除"); };
       let vt = 0;
       $("vol").oninput = () => { st.vol = +$("vol").value; volText(); clearTimeout(vt); vt = setTimeout(save, 400); };
-      $("vol").onchange = () => { if (playing) app.previewRing(playing, st.vol); };
+      $("vol").onchange = () => { if (playing) app.previewRing(playing === "cd" ? $("cdSound").value : playing, st.vol); };
       load(); draw();
       // 回到頁面時更新「還有幾小時」和權限狀態
       document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(); draw(); } else stopPreview(); });

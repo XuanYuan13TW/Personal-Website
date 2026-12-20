@@ -48,7 +48,7 @@ public class AlarmActivity extends Activity {
         root.setPadding((int) (24 * dp), (int) (90 * dp), (int) (24 * dp), (int) (48 * dp));
 
         TextView title = new TextView(this);
-        title.setText("⏰ 鬧鐘");
+        title.setText("cd".equals(al.optString("kind")) ? "⏳ 倒數計時" : "⏰ 鬧鐘");
         title.setTextColor(gold);
         title.setTextSize(20);
         root.addView(title);
