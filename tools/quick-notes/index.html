@@ -225,7 +225,7 @@
         let total = 0;
         for (const n of sorted()) {
           const pages = [];
-          for (const p of n.pages) { if (total++ >= 120) break; pages.push((await renderThumb(p, 360)).split(",")[1]); }
+          for (const p of n.pages) { if (total++ >= 120) break; pages.push((await renderThumb(p, 540)).split(",")[1]); }
           notes.push({ id: n.id, title: n.title, date: md(n.updated), pages });
         }
         app.saveNotes(JSON.stringify({ notes, open: note ? { id: note.id, page: cur } : null }));

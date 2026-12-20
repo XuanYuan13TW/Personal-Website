@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="10dp">
-    <!-- 標題｜全部筆記｜新增 -->
+    <!-- 標題｜切換筆記清單｜新增 -->
     <LinearLayout android:layout_width="match_parent" android:layout_height="30dp" android:orientation="horizontal"
         android:gravity="center_vertical">
         <TextView android:id="@+id/nt_title" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
@@ -15,32 +15,26 @@
             android:background="@drawable/widget_btn_main" android:gravity="center" android:text="＋"
             android:textColor="#1B1B1B" android:textSize="17sp" android:textStyle="bold" />
     </LinearLayout>
-    <FrameLayout android:id="@+id/nt_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:layout_marginTop="6dp">
-        <ImageView android:id="@+id/nt_img" android:layout_width="match_parent" android:layout_height="match_parent"
-            android:scaleType="fitStart" />
+        <!-- 筆記內容：每頁照寬度放大，往下滑看下面和下一頁 -->
+        <ListView android:id="@+id/nt_pages" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:divider="@null" android:dividerHeight="0dp" android:scrollbars="vertical" />
+        <!-- 筆記清單：點一則就切過去 -->
+        <ListView android:id="@+id/nt_picker" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@drawable/widget_bg" android:divider="@null" android:dividerHeight="4dp" android:visibility="gone" />
         <TextView android:id="@+id/nt_empty" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:text="還沒有筆記\n點這裡或右上角 ＋ 開始寫" android:textColor="#99FFFFFF" android:textSize="13sp"
-            android:background="@drawable/widget_btn" />
+            android:background="@drawable/widget_btn" android:visibility="gone" />
     </FrameLayout>
-    <!-- 切換筆記｜切換頁面 -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="6dp"
+    <!-- 切換筆記 -->
+    <LinearLayout android:id="@+id/nt_nav" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="6dp"
         android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:id="@+id/nt_nprev" android:layout_width="32dp" android:layout_height="match_parent"
+        <TextView android:id="@+id/nt_nprev" android:layout_width="44dp" android:layout_height="match_parent"
             android:background="@drawable/widget_btn" android:gravity="center" android:text="‹" android:textColor="#F5DEB3" android:textSize="17sp" />
-        <TextView android:id="@+id/nt_ninfo" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="60dp"
-            android:gravity="center" android:textColor="#CCFFFFFF" android:textSize="11sp" android:singleLine="true" />
-        <TextView android:id="@+id/nt_nnext" android:layout_width="32dp" android:layout_height="match_parent"
+        <TextView android:id="@+id/nt_ninfo" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:gravity="center" android:textColor="#CCFFFFFF" android:textSize="11sp" android:singleLine="true" android:ellipsize="end" />
+        <TextView android:id="@+id/nt_nnext" android:layout_width="44dp" android:layout_height="match_parent"
             android:background="@drawable/widget_btn" android:gravity="center" android:text="›" android:textColor="#F5DEB3" android:textSize="17sp" />
-        <TextView android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-        <LinearLayout android:id="@+id/nt_pgroup" android:layout_width="wrap_content" android:layout_height="match_parent"
-            android:orientation="horizontal" android:gravity="center_vertical">
-            <TextView android:id="@+id/nt_pprev" android:layout_width="30dp" android:layout_height="match_parent"
-                android:background="@drawable/widget_btn" android:gravity="center" android:text="˄" android:textColor="#F5DEB3" android:textSize="14sp" />
-            <TextView android:id="@+id/nt_pinfo" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="58dp"
-                android:gravity="center" android:textColor="#CCFFFFFF" android:textSize="11sp" android:singleLine="true" />
-            <TextView android:id="@+id/nt_pnext" android:layout_width="30dp" android:layout_height="match_parent"
-                android:background="@drawable/widget_btn" android:gravity="center" android:text="˅" android:textColor="#F5DEB3" android:textSize="14sp" />
-        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
