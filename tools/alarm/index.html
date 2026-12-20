@@ -179,7 +179,7 @@
           const el = document.createElement("div"); el.className = "al" + (a.on ? "" : " off");
           el.innerHTML = '<div class="tm">' + p2(a.h) + ":" + p2(a.m) + '</div><div class="info"><div class="lb"></div><div class="dy"></div></div>';
           el.querySelector(".lb").textContent = a.label || "鬧鐘";
-          el.querySelector(".dy").textContent = daysText(a.days) + " · " + soundName(a.sound) + (a.snooze ? " · 貪睡 " + a.snooze + " 分" : "");
+          el.querySelector(".dy").textContent = daysText(a.days) + " · " + soundName(a.sound) + (a.snooze ? " · 貪睡 " + a.snooze + " 分" : "") + (st.skips && st.skips[a.id] ? " · 下一次已跳過" : "");
           const sw = document.createElement("button"); sw.type = "button"; sw.className = "sw" + (a.on ? " on" : ""); sw.setAttribute("aria-label", "開關");
           sw.onclick = e => { e.stopPropagation(); a.on = !a.on; save(); if (a.on && st.next && st.next.id === a.id) toast(st.next.left + "響"); };
           el.appendChild(sw);
