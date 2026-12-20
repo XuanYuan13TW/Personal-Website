@@ -6,6 +6,7 @@
   <title>隨手筆記 — 宅宅仔十三</title>
   <link rel="icon" href="../../images/13.png" type="image/png">
   <link rel="stylesheet" href="../tool-base.css">
+  <script src="../../js/theme.js?v=20261219i"></script>
   <style>
     main { max-width: 900px; }
     .head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
@@ -17,7 +18,7 @@
     .card { position: relative; cursor: pointer; text-align: center; }
     .card .thumb { position: relative; width: 100%; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #10243A; border: 1px solid var(--border); display: block; text-align: left; }
     .card .thumb .tx { position: absolute; inset: 0; padding: 12px 14px; font-size: .88rem; line-height: 1.6; color: #fff; white-space: pre-wrap; word-break: break-all; overflow: hidden; }
-    .card .thumb img { position: absolute; left: 0; top: 0; width: 100%; height: auto; display: block; }
+    .card .thumb img, .card .thumb canvas { position: absolute; left: 0; top: 0; width: 100%; height: auto; display: block; }
     .card:hover .thumb { border-color: var(--accent); }
     .card .t { margin-top: .45rem; font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card .d { font-size: .8rem; color: var(--muted); }
@@ -126,6 +127,29 @@
     const $ = id => document.getElementById(id);
     const KEY = "zzNotes", CW = 720, CH = 960;
     const PEN_COLORS = ["#FFFFFF", "#F5DEB3", "#FF6B6B", "#4FC3F7", "#81C784", "#FFD54F", "#CE93D8"];
+    // 配色：紙張、字、格線跟著網站主題。筆跡存檔一律用白色，淺色主題顯示時把白色換成深色字
+    const TH = (window.ZZTheme && window.ZZTheme.themes[window.ZZTheme.current]) || {};
+    const mixc = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    const PAL = TH.bgA ? { bg: "rgb(" + mixc(TH.bgA, TH.bgB, .725) + ")", text: "rgb(" + TH.text + ")", line: "rgba(" + TH.accent + ",.08)" }
+      : { bg: "#10243A", text: "#fff", line: "rgba(245,222,179,.08)" };
+    const INK_SWAP = TH.light ? TH.text : null;   // 淺色主題：白筆跡顯示成深色
+    function swapInk(c, from, to) {
+      const d = c.getImageData(0, 0, c.canvas.width, c.canvas.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) {
+        if (a[i + 3] && Math.abs(a[i] - from[0]) < 14 && Math.abs(a[i + 1] - from[1]) < 14 && Math.abs(a[i + 2] - from[2]) < 14) { a[i] = to[0]; a[i + 1] = to[1]; a[i + 2] = to[2]; }
+      }
+      c.putImageData(d, 0, 0);
+    }
+    function drawInk(x, src, W, H, cb) {
+      const im = new Image();
+      im.onload = () => {
+        if (!INK_SWAP) { x.drawImage(im, 0, 0, W, H); return cb && cb(); }
+        const t = document.createElement("canvas"); t.width = W; t.height = H; const tx = t.getContext("2d");
+        tx.drawImage(im, 0, 0, W, H); swapInk(tx, [255, 255, 255], INK_SWAP); x.drawImage(t, 0, 0); cb && cb();
+      };
+      im.onerror = () => cb && cb();
+      im.src = src;
+    }
     const paper = $("paper"), ta = $("text"), cv = $("ink"), ctx = cv.getContext("2d");
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const md = t => { const d = new Date(t); return String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0"); };
@@ -138,7 +162,9 @@
       if (s && Array.isArray(s.notes)) store = s;
       else if (s && Array.isArray(s.pages)) { const n = newNote(); n.pages = s.pages; n.title = "我的筆記"; store.notes = [n]; }
     } catch (e) { }
-    let note = null, cur = 0, mode = "type", color = PEN_COLORS[0], history = [];
+    let note = null, cur = 0, mode = "type", history = [];
+    const penDraw = c => (c === "#FFFFFF" && INK_SWAP) ? "rgb(" + INK_SWAP + ")" : c;
+    let color = penDraw(PEN_COLORS[0]);
 
     function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 1600); }
     function metrics(w) { return { fs: w * 0.045, lh: w * 0.045 * 1.5, pad: w * 0.05 }; }
@@ -166,10 +192,10 @@
       const job = new Promise(res => {
         const H = W * 4 / 3, c = document.createElement("canvas"); c.width = W; c.height = H;
         const x = c.getContext("2d"), m = metrics(W);
-        x.fillStyle = "#10243A"; x.fillRect(0, 0, W, H);
-        x.strokeStyle = "rgba(245,222,179,.08)"; x.lineWidth = 1;
+        x.fillStyle = PAL.bg; x.fillRect(0, 0, W, H);
+        x.strokeStyle = PAL.line; x.lineWidth = 1;
         for (let y = m.pad + m.lh; y < H; y += m.lh) { x.beginPath(); x.moveTo(0, y - .5); x.lineTo(W, y - .5); x.stroke(); }
-        x.fillStyle = "#fff"; x.font = m.fs + 'px Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif'; x.textBaseline = "middle";
+        x.fillStyle = PAL.text; x.font = m.fs + 'px Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif'; x.textBaseline = "middle";
         const maxW = W - m.pad * 2; let y = m.pad + m.lh / 2;
         for (const para of (p.text || "").split("\n")) {
           let line = "";
@@ -182,7 +208,7 @@
         }
         const done = () => res(c.toDataURL("image/jpeg", .82));
         if (!p.ink) return done();
-        const im = new Image(); im.onload = () => { x.drawImage(im, 0, 0, W, H); done(); }; im.onerror = done; im.src = p.ink;
+        drawInk(x, p.ink, W, H, done);
       });
       thumbCache.set(key, job);
       return job;
@@ -230,7 +256,7 @@
         // 卡片：第一頁的文字放大顯示，有筆跡就疊上去（跟三星筆記一樣看得清楚）
         const p0 = n.pages[0];
         c.querySelector(".tx").textContent = (p0.text || "").slice(0, 300);
-        if (p0.ink) { const im = new Image(); im.alt = ""; im.src = p0.ink; c.querySelector(".thumb").insertBefore(im, c.querySelector(".thumb .tx").nextSibling); }
+        if (p0.ink) { let im; if (INK_SWAP) { im = document.createElement("canvas"); im.width = 360; im.height = 480; drawInk(im.getContext("2d"), p0.ink, 360, 480); } else { im = new Image(); im.alt = ""; im.src = p0.ink; } c.querySelector(".thumb").insertBefore(im, c.querySelector(".thumb .tx").nextSibling); }
         c.onclick = () => go("#n=" + n.id);
         c.onkeydown = e => { if (e.key === "Enter") go("#n=" + n.id); };
         c.querySelector(".more").onclick = e => { e.stopPropagation(); removeNote(n); };
@@ -251,7 +277,7 @@
       const p = note.pages[cur];
       ta.value = p.text || "";
       ctx.clearRect(0, 0, CW, CH); history = [];
-      if (p.ink) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, CW, CH); im.src = p.ink; }
+      if (p.ink) drawInk(ctx, p.ink, CW, CH);
       $("pg").textContent = (cur + 1) + " / " + note.pages.length;
       $("prev").disabled = cur === 0; $("next").disabled = cur === note.pages.length - 1;
       checkFull();
@@ -280,7 +306,14 @@
     const end = () => { if (!drawing) return; drawing = false; ctx.globalCompositeOperation = "source-over"; storeInk(); };
     cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
     function inkEmpty() { const d = ctx.getImageData(0, 0, CW, CH).data; for (let i = 3; i < d.length; i += 16) if (d[i]) return false; return true; }
-    function storeInk() { note.pages[cur].ink = inkEmpty() ? "" : cv.toDataURL("image/png"); touch(); save(); }
+    function storeInk() {
+      let url = "";
+      if (!inkEmpty()) {
+        if (INK_SWAP) { const t = document.createElement("canvas"); t.width = CW; t.height = CH; const tx = t.getContext("2d"); tx.drawImage(cv, 0, 0); swapInk(tx, INK_SWAP, [255, 255, 255]); url = t.toDataURL("image/png"); }
+        else url = cv.toDataURL("image/png");
+      }
+      note.pages[cur].ink = url; touch(); save();
+    }
 
     function setMode(m) {
       mode = m;
@@ -292,9 +325,11 @@
     $("mPen").onclick = () => setMode("pen");
     $("mErase").onclick = () => setMode("erase");
     PEN_COLORS.forEach((c, i) => {
-      const b = document.createElement("button"); b.type = "button"; b.style.background = c; b.setAttribute("aria-label", "筆色 " + c);
+      const b = document.createElement("button"); b.type = "button";
+      // 白筆跟著主題（淺色主題是深色字），其他顏色是真的筆色，不讓配色程式換掉
+      if (i === 0) b.style.background = c; else b.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="' + c + '"/></svg>') + '")'; b.setAttribute("aria-label", "筆色 " + c);
       if (!i) b.classList.add("on");
-      b.onclick = () => { color = c; document.querySelectorAll("#pens button").forEach(x => x.classList.toggle("on", x === b)); setMode("pen"); };
+      b.onclick = () => { color = penDraw(c); document.querySelectorAll("#pens button").forEach(x => x.classList.toggle("on", x === b)); setMode("pen"); };
       $("pens").appendChild(b);
     });
     $("undo").onclick = () => { const h = history.pop(); if (!h) return toast("沒有可以復原的筆跡"); ctx.putImageData(h, 0, 0); storeInk(); };
