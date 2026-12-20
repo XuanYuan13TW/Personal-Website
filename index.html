@@ -188,18 +188,24 @@
             color: #F5DEB3; font-size: 1.5rem; line-height: 1; cursor: pointer; transition: background 0.2s;
         }
         .cal-nav:hover { background: rgba(245, 222, 179, 0.12); }
-        .cal-week, .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+        .cal-week, .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
         .cal-week span { font-size: 0.8rem; color: rgba(255,255,255,0.5); padding-bottom: 0.3rem; }
         .cal-week span.we { color: rgba(241, 196, 15, 0.7); }
         .cal-day {
-            position: relative; margin: 2px auto; width: 46px; height: 46px; border-radius: 10px; padding: 0;
-            display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+            position: relative; margin: 2px auto; width: 100%; max-width: 50px; height: 56px; border-radius: 10px; padding: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 7px; line-height: 1.1;
             border: none; background: transparent; font: inherit; font-size: 0.95rem; font-variant-numeric: tabular-nums;
             color: #fff; cursor: pointer; transition: background 0.15s;
         }
         /* 國曆數字下方的小農曆 */
         .cal-day .lunar { font-size: 0.6rem; font-weight: 400; color: rgba(255,255,255,0.45); margin-top: 2px; letter-spacing: 0; }
         .cal-day.off .lunar { color: rgba(241,196,15,0.55); }
+        /* 農曆下方的節日：前面小字標「農」或「公」 */
+        .cal-day .fest { font-size: 0.55rem; font-weight: 700; color: #F5DEB3; margin-top: 1px; letter-spacing: 0; white-space: nowrap; max-width: 100%; overflow: hidden; }
+        .cal-day .fest i { font-style: normal; font-weight: 400; font-size: 0.5rem; padding: 0 2px; margin-right: 1px; border-radius: 3px; border: 1px solid rgba(245,222,179,0.5); }
+        .cal-day .fest.solar { color: #fff; }
+        .cal-day .fest.solar i { border-color: rgba(255,255,255,0.45); }
+        .cal-tip .tip-fest { display: block; font-size: 0.75rem; color: #F5DEB3; }
         .cal-day.off { color: #f1c40f; font-weight: 700; }
         .cal-day:hover, .cal-day.picked { background: rgba(245, 222, 179, 0.14); }
         .cal-day.today { box-shadow: inset 0 0 0 1.5px #F5DEB3; }
@@ -207,9 +213,9 @@
             content: ""; position: absolute; right: 4px; top: 4px; width: 4px; height: 4px;
             border-radius: 50%; background: #f1c40f;
         }
-        .cal-blank { height: 50px; }
+        .cal-blank { height: 60px; }
         /* 月曆固定保留 6 列，換月份時高度不變，背景就不會跟著伸縮 */
-        .cal-days { grid-auto-rows: 50px; min-height: 300px; align-content: start; }
+        .cal-days { grid-auto-rows: 60px; min-height: 360px; align-content: start; }
         .cal-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; font-size: 0.8rem; color: rgba(255,255,255,0.6); }
         .cal-today {
             border: 1px solid rgba(245,222,179,0.35); background: transparent; color: #F5DEB3; border-radius: 999px;
@@ -235,7 +241,7 @@
         .cal-tip .tip-lunar:empty { display: none; }
         .cal-tip .tip-off { color: #f1c40f; font-weight: 700; }
         .cal-tip .tip-work { color: #fff; font-weight: 700; }
-        @media (max-width: 480px) { .cal-day { width: 40px; height: 44px; } .cal-day .lunar { font-size: 0.55rem; } }
+        @media (max-width: 480px) { .cal-day { max-width: 44px; height: 52px; } .cal-day .lunar { font-size: 0.55rem; } .cal-day .fest { font-size: 0.5rem; } .cal-blank { height: 56px; } .cal-days { grid-auto-rows: 56px; min-height: 336px; } }
         .left-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 420px); }
         .left-col .stopwatch { width: 100%; }
         /* 天氣卡片：資料由 GitHub 每小時從中央氣象署抓到 data/weather.json */
@@ -708,6 +714,33 @@
             const mon = (parts.find(x => x.type === "month") || {}).value, day = (parts.find(x => x.type === "day") || {}).value;
             return mon && day ? mon + "月" + String(day).padStart(2, "0") : "";
         }
+        // 節日：農曆節日看農曆月日，公曆節日看國曆月日。[格子裡的短名, 完整名稱]
+        const lunarNum = (() => { try { return new Intl.DateTimeFormat("en-u-ca-chinese", { month: "numeric", day: "numeric" }); } catch (e) { return null; } })();
+        function lunarMD(y, m, d) {
+            if (!lunarNum) return null;
+            const pt = lunarNum.formatToParts(new Date(y, m - 1, d));
+            const mon = (pt.find(x => x.type === "month") || {}).value || "", day = +(pt.find(x => x.type === "day") || {}).value;
+            return { m: parseInt(mon, 10), d: day, leap: /bis/.test(mon) };
+        }
+        const LUNAR_FEST = { "1-1": ["春節", "春節"], "1-15": ["元宵", "元宵節"], "5-5": ["端午", "端午節"], "7-7": ["七夕", "七夕情人節"], "7-15": ["中元", "中元節"], "8-15": ["中秋", "中秋節"], "9-9": ["重陽", "重陽節"], "12-8": ["臘八", "臘八節"], "12-16": ["尾牙", "尾牙"] };
+        const SOLAR_FEST = { "1-1": ["元旦", "元旦"], "2-14": ["情人", "西洋情人節"], "2-28": ["228", "和平紀念日"], "3-8": ["婦女節", "婦女節"], "3-12": ["植樹", "植樹節"], "3-29": ["青年", "青年節"], "4-4": ["兒童節", "兒童節"], "5-1": ["勞動節", "勞動節"], "8-8": ["父親節", "父親節"], "9-28": ["教師節", "教師節"], "10-10": ["國慶", "國慶日"], "10-25": ["光復節", "臺灣光復節"], "10-31": ["萬聖", "萬聖節"], "12-25": ["聖誕節", "聖誕節、行憲紀念日"] };
+        // 清明、冬至是節氣，跟著太陽走，日期用公式算（21 世紀適用）
+        const termDay = (y, c) => Math.floor((y % 100) * 0.2422 + c) - Math.floor((y % 100) / 4);
+        function festivals(y, m, d) {
+            const out = [];
+            const L = lunarMD(y, m, d);
+            if (L && !L.leap) {
+                const f = LUNAR_FEST[L.m + "-" + L.d];
+                if (f) out.push({ lunar: true, s: f[0], f: f[1] });
+                if (L.m === 12) { const n = lunarMD(y, m, d + 1); if (n && n.m === 1 && n.d === 1) out.push({ lunar: true, s: "除夕", f: "除夕" }); }
+            }
+            if (m === 4 && d === termDay(y, 4.81)) out.push({ lunar: true, s: "清明", f: "清明節（節氣）" });
+            if (m === 12 && d === termDay(y, 21.94)) out.push({ lunar: true, s: "冬至", f: "冬至（節氣）" });
+            const sf = SOLAR_FEST[m + "-" + d];
+            if (sf) out.push({ lunar: false, s: sf[0], f: sf[1] });
+            if (m === 5 && new Date(y, 4, d).getDay() === 0 && d > 7 && d <= 14) out.push({ lunar: false, s: "母親節", f: "母親節" });
+            return out;
+        }
         const p2 = n => String(n).padStart(2, "0");
         const tpe = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
         const todayKey = () => tpe.format(new Date());
@@ -737,8 +770,15 @@
                 b.textContent = d;
                 const ln = lunarText(vy, vm, d);
                 if (ln) b.appendChild(Object.assign(document.createElement("span"), { className: "lunar", textContent: ln }));
+                const fs = festivals(vy, vm, d);
+                if (fs.length) {
+                    const f = fs[0], el = document.createElement("span");
+                    el.className = "fest" + (f.lunar ? "" : " solar");
+                    el.append(Object.assign(document.createElement("i"), { textContent: f.lunar ? "農" : "公" }), f.s);
+                    b.appendChild(el);
+                }
                 b.dataset.key = key;
-                b.setAttribute("aria-label", vm + "月" + d + "日 " + (name || (off ? "週末假日" : "平日")) + (ln ? " 農曆" + ln : ""));
+                b.setAttribute("aria-label", vm + "月" + d + "日 " + (name || (off ? "週末假日" : "平日")) + (ln ? " 農曆" + ln : "") + fs.map(f => (f.lunar ? " 農曆節日" : " 公曆節日") + f.f).join(""));
                 daysEl.appendChild(b);
             }
             note.textContent = DATA_YEARS.includes(vy)
@@ -765,7 +805,9 @@
             const lEl = document.createElement("span"); lEl.className = cls; lEl.textContent = label;
             const ln = lunarText(y, m, d);
             const nEl = document.createElement("span"); nEl.className = "tip-lunar"; nEl.textContent = ln ? "農曆 " + ln : "";
-            tip.append(dEl, nEl, lEl);
+            tip.append(dEl, nEl);
+            for (const f of festivals(y, m, d)) tip.appendChild(Object.assign(document.createElement("span"), { className: "tip-fest", textContent: (f.lunar ? "農曆節日：" : "公曆節日：") + f.f }));
+            tip.append(lEl);
             tip.hidden = false;
             const cr = cal.getBoundingClientRect(), br = b.getBoundingClientRect();
             let left = br.left - cr.left + br.width / 2;
