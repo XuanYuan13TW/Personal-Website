@@ -271,7 +271,7 @@ async function toggleCamera() {
     const btn = document.getElementById('btn-camera');
     try {
         cameraStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'environment' }
+            video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] }
         });
         video.srcObject = cameraStream;
         video.style.display = 'block';
@@ -297,22 +297,80 @@ function stopCamera() {
     btn.textContent = '📷 開啟相機掃描';
 }
 
-function scanCameraFrame() {
+// 掃描用的解碼：手機原生偵測器 → ZXing（含反白）→ jsQR，整張和中間放大各試一次
+let nativeDetector = null;
+try {
+    if ('BarcodeDetector' in window) nativeDetector = new BarcodeDetector({ formats: ['qr_code'] });
+} catch (e) { nativeDetector = null; }
+
+function zxingDecode(canvas) {
+    if (typeof ZXing === 'undefined') return null;
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.QR_CODE]);
+    const src = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+    for (const lum of [src, src.invert()]) {
+        for (const Bin of [ZXing.HybridBinarizer, ZXing.GlobalHistogramBinarizer]) {
+            try { return new ZXing.QRCodeReader().decode(new ZXing.BinaryBitmap(new Bin(lum)), hints).getText(); } catch (e) { }
+        }
+    }
+    return null;
+}
+
+function jsqrDecode(canvas) {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const r = jsQR(d.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+    return r && r.data ? r.data : null;
+}
+
+// 把來源畫到指定大小的畫布：crop 是取中間多少比例（1 = 整張）
+function frameCanvas(src, sw, sh, crop, max, filter) {
+    const cw = sw * crop, ch = sh * crop, k = Math.min(1, max / Math.max(cw, ch));
+    const c = document.createElement('canvas');
+    c.width = Math.round(cw * k); c.height = Math.round(ch * k);
+    const x = c.getContext('2d', { willReadFrequently: true });
+    if (filter) x.filter = filter;   // 拉高對比，模糊或螢幕翻拍的 QR 碼比較認得出來
+    x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+    return c;
+}
+
+// 模糊時縮小反而比較好認，所以也試小尺寸和高對比
+const SCAN_VARIANTS = [[1, 900], [0.6, 900], [1, 500, 'grayscale(1) contrast(2.5)'], [0.6, 450, 'grayscale(1) contrast(2.5)'], [0.6, 300, 'grayscale(1) contrast(4)'], [1, 1400]];
+let scanTurn = 0;
+
+// 相機每一格只試兩種做法輪流換，手機才不會卡；圖片檔就全部試
+function decodeSource(src, sw, sh, quick) {
+    const list = quick ? [SCAN_VARIANTS[scanTurn++ % SCAN_VARIANTS.length], SCAN_VARIANTS[scanTurn++ % SCAN_VARIANTS.length]] : SCAN_VARIANTS;
+    for (const [crop, max, f] of list) {
+        const c = frameCanvas(src, sw, sh, crop, max, f);
+        const t = zxingDecode(c) || jsqrDecode(c);
+        if (t) return t;
+    }
+    return null;
+}
+
+let scanBusy = false, lastScan = 0;
+async function scanCameraFrame() {
     if (!cameraActive) return;
     const video = document.getElementById('camera-video');
-    if (video.readyState !== video.HAVE_ENOUGH_DATA) {
+    const now = performance.now();
+    if (video.readyState !== video.HAVE_ENOUGH_DATA || scanBusy || now - lastScan < 180) {
         requestAnimationFrame(scanCameraFrame);
         return;
     }
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, 0, 0);
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const result = jsQR(imageData.data, canvas.width, canvas.height);
-    if (result && result.data) {
-        showScanResult(result.data);
+    scanBusy = true; lastScan = now;
+    let text = null;
+    try {
+        if (nativeDetector) {
+            const codes = await nativeDetector.detect(video);
+            if (codes && codes.length) text = codes[0].rawValue;
+        }
+        if (!text) text = decodeSource(video, video.videoWidth, video.videoHeight, true);
+    } catch (e) { }
+    scanBusy = false;
+    if (text && cameraActive) {
+        showScanResult(text);
         stopCamera();
         return;
     }
@@ -353,40 +411,20 @@ async function scanClipboard() {
 //  Scanning — Shared Decoder
 // ══════════════════════════════════
 function decodeFromBlob(blob) {
-    const reader = new FileReader();
-    reader.onload = function (e) {
-        const img = new Image();
-        img.onload = function () {
-            // Try zxing first
-            try {
-                const zxReader = new ZXing.BrowserQRCodeReader();
-                zxReader.decodeFromImageElement(img).then(result => {
-                    showScanResult(result.text);
-                }).catch(() => {
-                    tryJsQR(img);
-                });
-            } catch {
-                tryJsQR(img);
-            }
-        };
-        img.src = e.target.result;
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = async function () {
+        let text = null;
+        try {
+            if (nativeDetector) { const codes = await nativeDetector.detect(img); if (codes && codes.length) text = codes[0].rawValue; }
+        } catch (e) { }
+        if (!text) text = decodeSource(img, img.naturalWidth, img.naturalHeight);
+        URL.revokeObjectURL(url);
+        if (text) showScanResult(text);
+        else toast('未偵測到 QR 碼', 'warning');
     };
-    reader.readAsDataURL(blob);
-}
-
-function tryJsQR(img) {
-    const canvas = document.createElement('canvas');
-    canvas.width = img.width;
-    canvas.height = img.height;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0);
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const result = jsQR(imageData.data, canvas.width, canvas.height);
-    if (result && result.data) {
-        showScanResult(result.data);
-    } else {
-        toast('未偵測到 QR 碼', 'warning');
-    }
+    img.onerror = () => { URL.revokeObjectURL(url); toast('圖片讀取失敗', 'warning'); };
+    img.src = url;
 }
 
 // ══════════════════════════════════
