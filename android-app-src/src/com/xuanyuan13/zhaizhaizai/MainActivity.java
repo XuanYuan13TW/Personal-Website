@@ -209,6 +209,13 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public void driveMode() {
+                runOnUiThread(new Runnable() { public void run() {
+                    startActivity(new android.content.Intent(MainActivity.this, DriveActivity.class));
+                } });
+            }
+
+            @android.webkit.JavascriptInterface
             public void checkUpdate() {
                 Updater.checkNow(MainActivity.this, new Updater.Report() {
                     public void say(final String msg) {
@@ -556,6 +563,7 @@ public class MainActivity extends Activity {
 
     static void refreshWidgets(android.content.Context c) {
         try { AlarmWidget.refresh(c); } catch (Throwable ignored) { }
+        try { DriveWidget.refresh(c); } catch (Throwable ignored) { }
         try { WidgetProvider.refreshAll(c); } catch (Throwable ignored) { }
         try { CalendarWidget.renderAll(c); } catch (Throwable ignored) { }
         try { ComboWidget.renderAll(c); } catch (Throwable ignored) { }

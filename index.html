@@ -1537,6 +1537,7 @@
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>
     <!-- 隨手筆記漂浮按鈕 -->
+    <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵駕駛模式"><span aria-hidden="true">🚗</span>駕駛模式</button>
     <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
     <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
     <style>
@@ -1547,8 +1548,20 @@
         }
         .note-fab:hover { transform: translateY(-2px); }
         .qr-fab { bottom: 80px; }   /* 疊在隨手筆記上面 */
+        .drive-fab { display: none; bottom: 138px; border: 0; cursor: pointer; font-family: inherit; line-height: inherit; }
         .note-fab span { font-size: 1.15rem; }
-        footer { padding-bottom: 134px !important; } /* 頁尾留位置給漂浮按鈕 */
+        footer { padding-bottom: 134px !important; }
+        body.has-drive footer { padding-bottom: 192px !important; } /* 頁尾留位置給漂浮按鈕 */
     </style>
+    <script>
+        (function () {
+            // 一鍵駕駛模式只在手機 App 裡顯示，網頁和電腦版看不到
+            if (!(window.ZZ13App && ZZ13App.driveMode)) return;
+            const fab = document.getElementById("driveFab");
+            fab.style.display = "inline-flex";
+            document.body.classList.add("has-drive");
+            fab.addEventListener("click", function () { ZZ13App.driveMode(); });
+        })();
+    </script>
 </body>
 </html>

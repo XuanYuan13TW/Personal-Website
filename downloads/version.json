@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 42,
-    "versionName": "測試版 4.9",
+    "versionCode": 43,
+    "versionName": "測試版 5.0",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "64d13a157eff51c5584f6fc90ed798b0474ce3e7fed5af87b6059196a7e21806",
-    "notes": "小修正：倒數不再出現負數，鬧鐘頁不顯示過期的跳過"
+    "sha256": "6ace024a95b36e186c29b5d8816cfebb9b214368db8c50130bd4abfddf1dbb4f",
+    "notes": "新增一鍵駕駛模式：首頁按鈕和桌面小方塊，一次開藍牙、Google 地圖導航、神盾測速"
   }
 }
