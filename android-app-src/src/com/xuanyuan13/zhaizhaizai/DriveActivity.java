@@ -31,7 +31,8 @@ public class DriveActivity extends Activity {
     static final String ITEMS = "藍牙、導航、Google 地圖、神盾測速";
     static final int REQ_BT_PERM = 21, REQ_BT_ON = 22, REQ_BT_OFF = 23;
     final Handler h = new Handler(Looper.getMainLooper());
-    boolean started, closing;
+    boolean started, closing, waitShield, mapsDone;
+    final Runnable mapsRun = new Runnable() { public void run() { maps(); } };
 
     // ---- 狀態 ----
     static BluetoothAdapter adapter(Context c) {
@@ -130,11 +131,27 @@ public class DriveActivity extends Activity {
         }
         if (!shieldOk) say("找不到神盾測速照相，請先到 Play 商店安裝");
         setApps(this, true);
-        // 剛開過畫面的 10 秒內系統允許再開下一個 App，等神盾啟動完再開地圖
-        h.postDelayed(new Runnable() { public void run() { maps(); } }, shieldOk ? 2500 : 0);
+        if (!shieldOk) { maps(); return; }
+        // 神盾冷啟動慢時，地圖太早蓋上去，神盾畫面根本不會建立。
+        // 等神盾畫面真的出現（這個視窗 onStop）再過 1.5 秒開地圖；最慢 8 秒，仍在系統 10 秒寬限內。
+        waitShield = true;
+        h.postDelayed(mapsRun, 8000);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (waitShield) {
+            waitShield = false;
+            h.removeCallbacks(mapsRun);
+            h.postDelayed(mapsRun, 1500);
+        }
     }
 
     void maps() {
+        if (mapsDone) return;
+        mapsDone = true;
+        waitShield = false;
         Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:/?free=1&mode=d&entry=fnls"));
         nav.setPackage(MAPS);
         nav.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

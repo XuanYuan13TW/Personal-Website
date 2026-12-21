@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 46,
-    "versionName": "測試版 5.3",
+    "versionCode": 47,
+    "versionName": "測試版 5.4",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "531cc8b0401c3773519a75e771866f569ff0a3bec6ec5da7bce73fedca698717",
-    "notes": "關閉行車模式時打開定位設定，讓你關掉導航"
+    "sha256": "7678897eeba32e35ef082fcea115076877fd1693d25bbc08a9e6238a74a118d2",
+    "notes": "行車模式等神盾測速畫面出現後才開地圖"
   }
 }
