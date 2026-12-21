@@ -1555,7 +1555,7 @@
         const CYCLE = TN ? 14000 : FADE + HOLD + SAND + REST;
         let W = 0, H = 0, dpr = 1, textCanvas = null, parts = [], box = null, t0 = performance.now();
         // 霆霓一瞬：字由左到右化成閃電 → 閃電佈滿畫面 → 全部收到標語中央爆閃（死神從這裡衝出）
-        const B_FILL = 5000, B_CONV = 6600, B_EM = 7000, B_END = 7800;
+        const B_CONV = 6600, B_EM = 7000, B_END = 7800;
         let bolts = [], E = { x: 0, y: 0 }, cleared = false;
         let seed = 1;
         const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -1572,26 +1572,22 @@
             }
             return pts;
         }
+        // 字先化成一道閃電，接著一道道加到六道，都在字的周圍
+        const B_ADD = 5600, B_STEP = 200;
         function makeBolts() {
             seed = 13; bolts = [];
-            const mobile = W < 768, nT = mobile ? 24 : 44, nF = mobile ? 20 : 36;
-            const sorted = parts.length ? parts : [{ x0: box.x, y0: box.y }];
-            for (let i = 0; i < nT; i++) {   // 從字身長出的閃電，往右竄
-                const q = sorted[Math.floor(rnd() * sorted.length)];
-                const f = (q.x0 - box.x) / (box.w || 1);
-                const ex = q.x0 + (W - q.x0) * (0.5 + rnd() * 0.7), ey = rnd() * H;
-                const main = zig(q.x0, q.y0, ex, ey, 5, 0.45);
-                bolts.push({ pts: main, br: branch(main), st: FADE + HOLD + Math.min(1, f / 1) * SAND * 0.62 + rnd() * 200, grow: 450 + rnd() * 300, gold: rnd() < 0.35, ph: rnd() * 9 });
-            }
-            for (let i = 0; i < nF; i++) {   // 佈滿畫面的閃電，由左到右劈過
-                const y0 = rnd() * H, y1 = Math.max(0, Math.min(H, y0 + (rnd() - 0.5) * H * 0.6));
-                const main = zig(-20, y0, W + 20, y1, 6, 0.3);
-                bolts.push({ pts: main, br: branch(main), st: B_FILL + rnd() * 1300, grow: 300 + rnd() * 250, gold: rnd() < 0.3, ph: rnd() * 9 });
-            }
+            const m = Math.max(12, box.h * 0.25), x0 = box.x - m, x1 = box.x + box.w + m;
+            bolts.push({ pts: zig(x0, E.y, x1, E.y, 6, 0.05), st: FADE + HOLD, grow: SAND * 0.62, gold: false, ph: 1, first: true });
+            const ys = [-0.6, 0.55, -0.3, 0.3, -0.85];
+            ys.forEach((o, i) => {
+                const y0 = E.y + o * box.h + (rnd() - 0.5) * box.h * 0.2, y1 = E.y + o * box.h + (rnd() - 0.5) * box.h * 0.2;
+                const main = zig(x0 + rnd() * m, y0, x1 - rnd() * m, y1, 6, 0.14);
+                bolts.push({ pts: main, br: branch(main), st: B_ADD + i * B_STEP, grow: 160, gold: i % 2 === 1, ph: rnd() * 9 });
+            });
         }
         function branch(main) {
             const k = 3 + Math.floor(rnd() * (main.length - 8)), [x, y] = main[k];
-            const a = Math.atan2(main[k + 1][1] - y, main[k + 1][0] - x) + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.6), len = 40 + rnd() * 120;
+            const a = Math.atan2(main[k + 1][1] - y, main[k + 1][0] - x) + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.6), len = box.h * (0.3 + rnd() * 0.4);
             return { k: k / (main.length - 1), pts: zig(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, 3, 0.5) };
         }
         function strokeBolt(pts, upto, t, ph, conv, gold, a) {
@@ -1618,17 +1614,17 @@
                 const head = Math.min(1, (t - b.st) / b.grow);
                 const a = (0.55 + 0.45 * Math.sin(t * 0.045 + b.ph * 7)) * (1 - conv * 0.3);
                 strokeBolt(b.pts, head, t, b.ph, conv, b.gold, a);
-                if (head > b.br.k) strokeBolt(b.br.pts, Math.min(1, (head - b.br.k) * 3), t, b.ph + 3, conv, b.gold, a * 0.7);
+                if (b.br && head > b.br.k) strokeBolt(b.br.pts, Math.min(1, (head - b.br.k) * 3), t, b.ph + 3, conv, b.gold, a * 0.7);
             }
             // 收束後在標語中央爆閃
             if (t > B_EM - 250 && t < B_END) {
                 const f = Math.max(0, (t - B_EM) / (B_END - B_EM)), pre = Math.min(1, (t - B_EM + 250) / 250);
-                const r = lerp(20, Math.max(W, H) * 0.7, Math.pow(f, 0.6));
+                const r = lerp(20, Math.min(box.w * 0.6, H - E.y - 10), Math.pow(f, 0.6));
                 const g = ctx.createRadialGradient(E.x, E.y, 0, E.x, E.y, r);
                 g.addColorStop(0, "rgba(255,255,255," + 0.95 * pre * (1 - f) + ")");
                 g.addColorStop(0.25, "rgba(200,225,255," + 0.45 * (1 - f) + ")");
                 g.addColorStop(1, "rgba(200,225,255,0)");
-                ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+                ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(E.x - r, E.y - r, r * 2, r * 2);
             }
             ctx.globalAlpha = 1;
         }
@@ -1654,8 +1650,8 @@
             o.shadowColor = "rgba(245,222,179,0.35)"; o.shadowBlur = fs * 0.12;
             o.fillText(TEXT, 1, box.h / 2 + 1);
             textCanvas = off;
-            // 標語只在上方，畫布不用跟整個區塊一樣高；霆霓一瞬的閃電要佈滿整個畫面
-            H = TN ? Math.min(H, Math.ceil(window.innerHeight * 1.15)) : Math.min(H, Math.ceil(box.y + box.h + 220));
+            // 標語只在上方，畫布不用跟整個區塊一樣高
+            H = Math.min(H, Math.ceil(box.y + box.h + 220));
             E = { x: box.x + tw / 2, y: box.y + box.h / 2 };
             cv.height = Math.round(H * dpr); cv.style.height = H + "px";
             const data = o.getImageData(0, 0, off.width, off.height).data;
@@ -1674,7 +1670,7 @@
                     a: a / 255, sw: Math.random() * Math.PI * 2, full: step / dpr + 0.6
                 });
             }
-            if (TN) { parts.forEach(q => { q.vx = 260 + Math.random() * 420; q.vy = (Math.random() - 0.5) * 60; }); makeBolts(); }
+            if (TN) makeBolts();
         }
         // 霆霓一瞬：字由左往右剝成電光粒子，前緣是一道直立的閃電
         function frameTN(t) {
@@ -1704,12 +1700,12 @@
                 ctx.globalAlpha = 0.95; ctx.lineWidth = 1.6; ctx.strokeStyle = "#ffffff"; ctx.stroke();
             }
             ctx.fillStyle = "#dce9ff";
-            for (const q of parts) {
-                const local = (p - q.delay) / 0.22;
+            for (const q of parts) {   // 字的碎片被吸進中間那道閃電
+                const local = (p - q.delay) / 0.18;
                 if (local <= 0 || local >= 1) continue;
-                const s2 = local * SAND / 1000 * 0.22;
+                const e = sm(local);
                 ctx.globalAlpha = 0.8 * q.a * (1 - local);
-                ctx.fillRect(q.x0 + q.vx * s2, q.y0 + q.vy * s2 + Math.sin(q.sw + s2 * 30) * 2, q.sz * 1.4, q.sz * 0.6);
+                ctx.fillRect(q.x0 + e * 14, lerp(q.y0, E.y, e) + Math.sin(q.sw + local * 9) * 2, q.sz * 1.3, q.sz * 0.7);
             }
             ctx.globalAlpha = 1;
             drawBolts(t);
