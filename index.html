@@ -554,6 +554,8 @@
     <script>
         // 動畫畫布捲出畫面就暫停，回到畫面再繼續，捲動時手機比較順
         // 手指捲動時也先暫停動畫，停下來 0.2 秒後再繼續，讓捲動優先
+        // 首頁動畫：tingni 霆霓一瞬（預設）、shihai 時海無涯（原本的），存 localStorage zzAnim
+        const ZZ_ANIM = (function () { try { return localStorage.getItem("zzAnim") === "shihai" ? "shihai" : "tingni"; } catch (e) { return "tingni"; } })();
         let scrolling = false, scrollTimer = 0, zzPaused = 0, pauseAt = 0;   // zzPaused：暫停的總時間，動畫接著原本的進度播
         const resumers = [];
         window.addEventListener("scroll", () => {
@@ -1025,7 +1027,8 @@
         const fig = document.createElement("canvas"), fx = fig.getContext("2d");
         const bg = document.createElement("canvas"), bx = bg.getContext("2d");
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const TAU = Math.PI * 2, CYCLE = 13000;
+        const TN = ZZ_ANIM === "tingni";
+        const TAU = Math.PI * 2, CYCLE = TN ? 14000 : 13000;
         const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
         const lerp = (a, b, k) => a + (b - a) * k;
         const ease = k => k * k * (3 - 2 * k);
@@ -1054,6 +1057,11 @@
             L.roofY = Math.max(L.hoverY + 120 * S, H * 0.7);
             L.towerW = 34 * S;
             L.moonX = L.hoverX - 2 * S; L.moonY = L.hoverY - 58 * S; L.moonR = 56 * S;
+            // 霆霓一瞬：從標語中央衝出，月牙波砍向左下方的地面
+            const sr = space ? space.getBoundingClientRect() : null, hr = hero.getBoundingClientRect();
+            L.emX = W / 2; L.emY = sr ? sr.top - hr.top + sr.height / 2 : H * 0.15;
+            L.gx = W * (mobile ? 0.22 : 0.3);
+            L.gy = Math.min(H - 10, L.hoverY + Math.max(260 * S, window.innerHeight * (mobile ? 0.55 : 0.5)));
             paintStatic();
             // 月亮和高樓不會動，放進背景圖，每一幀只重畫人影附近
             cv.style.backgroundImage = "url(" + bg.toDataURL() + ")";
@@ -1097,7 +1105,91 @@
         const HOLD = -0.6 + TAU;
         const SL_A0 = -1.0, SL_A1 = 2.7;
 
+        // 霆霓一瞬：閃電聚到標語中央 → 衝出飛向月亮 → 轉一圈鐮刀 → 劈出巨大月牙波砍向地面 → 停在月前 → 淡出
+        const N_EM = 7000, N_FLY = 8400, N_SET = 8800, N_SPIN = 9800, N_WIND = 10050, N_SLASH = 10250, N_OUT = 13000;
+        function poseTN(t) {
+            const p = { x: L.hoverX, y: L.hoverY, alpha: 1, crouch: 0, tuck: 0.25, lean: 0.15, head: 0.55, arm: 0.35, scy: 0.15, flow: 0.45, speed: 0, slash: 0, slashTo: SL_A0, face: -1 };
+            if (t >= N_SET) {   // 停在月前時輕輕浮動
+                p.x += Math.sin(t * 0.0009) * 3 * S;
+                p.y += Math.sin(t * 0.0016) * 5 * S;
+                p.flow = 0.45 + 0.1 * Math.sin(t * 0.002);
+            }
+            if (t < N_EM) {
+                p.alpha = 0; p.x = L.emX; p.y = L.emY;
+            } else if (t < N_FLY) {
+                const k = (t - N_EM) / (N_FLY - N_EM), e = easeOut(k);
+                p.x = lerp(L.emX, L.hoverX, e);
+                p.y = lerp(L.emY + 40 * S, L.hoverY - 12 * S, e) - Math.sin(Math.PI * k) * 50 * S;
+                p.alpha = Math.min(1, (t - N_EM) / 120);
+                p.face = L.hoverX >= L.emX ? 1 : -1;   // 飛行時面向月亮
+                p.tuck = 0.9 * (1 - k) + 0.25; p.lean = lerp(-0.45, 0.15, ease(k)); p.head = lerp(0.1, 0.4, k);
+                p.arm = -0.5 + 1.4 * Math.sin(Math.PI * k);
+                p.scy = lerp(-0.6, 0.15, ease(k));
+                p.flow = 1.2; p.trail = 1 - k;
+            } else if (t < N_SET) {
+                const k = ease((t - N_FLY) / (N_SET - N_FLY));
+                p.y -= 12 * S * (1 - k); p.head = lerp(0.4, 0.55, k);
+            } else if (t < N_SPIN) {
+                const k = (t - N_SET) / (N_SPIN - N_SET);
+                p.scy = 0.15 + TAU * ease(k);
+                p.speed = Math.sin(Math.PI * k);
+                p.arm = lerp(0.35, 1.1, ease(Math.min(1, k * 5))) + 0.15 * Math.sin(p.scy) * p.speed;
+            } else if (t < N_WIND) {
+                const k = ease((t - N_SPIN) / (N_WIND - N_SPIN));
+                p.scy = lerp(0.15, SL_A0, k); p.arm = lerp(1.1, 2.7, k); p.lean = lerp(0.15, -0.1, k);
+            } else if (t < N_SLASH) {
+                const k = 1 - Math.pow(1 - (t - N_WIND) / (N_SLASH - N_WIND), 2);
+                p.scy = lerp(SL_A0, SL_A1, k); p.arm = lerp(2.7, 0.7, k); p.lean = lerp(-0.1, 0.3, k);
+                p.speed = 1; p.slash = 1; p.slashTo = p.scy;
+            } else if (t < N_SLASH + 800) {
+                const k = ease((t - N_SLASH) / 800);
+                p.slash = 1 - k; p.slashTo = SL_A1;
+                p.scy = lerp(SL_A1, 0.15 + TAU, k); p.arm = lerp(0.7, 0.35, k); p.lean = lerp(0.3, 0.15, k);
+            }
+            if (t >= N_OUT) { const f = (t - N_OUT) / (CYCLE - N_OUT); p.alpha = 1 - ease(f); p.y -= 14 * S * f; p.flow += f * 0.5; }
+            return p;
+        }
+
+        // 巨大月牙波：從刀口飛向地面，越飛越大，落地炸開
+        const W_FLY = 1300, W_HIT = 650;
+        function crescent(c, x, y, ang, R, a) {
+            const ux = Math.cos(ang), uy = Math.sin(ang), span = 1.2, cx = x - ux * R, cy = y - uy * R, off = R * 0.34;
+            c.globalAlpha = a * 0.28; c.fillStyle = "#9cc4ff";
+            c.beginPath(); c.arc(cx, cy, R * 1.1, ang - span, ang + span); c.arc(cx - ux * off * 1.5, cy - uy * off * 1.5, R * 1.1, ang + span, ang - span, true); c.closePath(); c.fill();
+            c.globalAlpha = a; c.fillStyle = "#eef5ff";
+            c.beginPath(); c.arc(cx, cy, R, ang - span, ang + span); c.arc(cx - ux * off, cy - uy * off, R, ang + span, ang - span, true); c.closePath(); c.fill();
+            c.strokeStyle = "rgba(245,222,179," + (0.85 * a) + ")"; c.lineWidth = Math.max(1.5, R * 0.025);
+            c.beginPath(); c.arc(cx, cy, R, ang - span * 0.95, ang + span * 0.95); c.stroke();
+        }
+        function drawWave(c, t) {
+            const t1 = t - N_SLASH;
+            if (!TN || t1 < 0 || t1 > W_FLY + W_HIT) return;
+            const sx = L.hoverX - 40 * S, sy = L.hoverY - 30 * S;
+            const ang = Math.atan2(L.gy - sy, L.gx - sx);
+            const Rmax = Math.min(190 * S, W * 0.34);
+            c.save();
+            if (t1 <= W_FLY) {
+                for (let i = 3; i >= 0; i--) {   // 殘影
+                    const k = Math.max(0, t1 / W_FLY - i * 0.05), e = 0.3 * k + 0.7 * k * k;
+                    crescent(c, lerp(sx, L.gx, e), lerp(sy, L.gy, e), ang, lerp(45 * S, Rmax, e), (i ? 0.22 / i : 0.95) * Math.min(1, t1 / 120));
+                }
+            } else {
+                const f = (t1 - W_FLY) / W_HIT, r = lerp(30 * S, Math.max(W, H) * 0.45, easeOut(f));
+                crescent(c, L.gx, L.gy, ang, Rmax * (1 + f * 0.3), 0.9 * (1 - f) * (1 - f));
+                const g = c.createRadialGradient(L.gx, L.gy, 0, L.gx, L.gy, r);
+                g.addColorStop(0, "rgba(255,255,255," + 0.7 * (1 - f) + ")");
+                g.addColorStop(0.35, "rgba(170,205,255," + 0.35 * (1 - f) + ")");
+                g.addColorStop(1, "rgba(170,205,255,0)");
+                c.globalAlpha = 1; c.fillStyle = g;
+                c.beginPath(); c.arc(L.gx, L.gy, r, 0, TAU); c.fill();
+                c.strokeStyle = "rgba(245,222,179," + 0.7 * (1 - f) + ")"; c.lineWidth = 3 * S * (1 - f) + 0.5;
+                c.beginPath(); c.ellipse(L.gx, L.gy, r * 1.1, r * 0.22, 0, 0, TAU); c.stroke();
+            }
+            c.restore();
+        }
+
         function pose(t) {
+            if (TN) return poseTN(t);
             const p = { x: L.roofX, y: L.roofY, alpha: 1, crouch: 0, tuck: 0, lean: 0.05, head: 0, arm: 0.35, scy: 0.15, flow: 0.1, speed: 0, slash: 0, slashTo: SL_A0 };
             if (t >= T_WIND && t < 4700) {
                 p.slash = t < T_SLASH ? 1 : 1 - ease((t - T_SLASH) / (4700 - T_SLASH));
@@ -1281,16 +1373,26 @@
         }
 
         function frame(now) {
-            const t = reduce ? 9000 : (now - t0 - zzPaused) % CYCLE;
+            const t = reduce ? (TN ? 12600 : 9000) : (now - t0 - zzPaused) % CYCLE;
             const p = pose(t);
             const b = figBox(p);
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             fx.setTransform(1, 0, 0, 1, 0, 0);
-            if (prev) { ctx.clearRect(prev[0], prev[1], prev[2], prev[3]); fx.clearRect(prev[0], prev[1], prev[2], prev[3]); }
+            if (prev) { fx.clearRect(prev[0], prev[1], prev[2], prev[3]); if (!TN) ctx.clearRect(prev[0], prev[1], prev[2], prev[3]); }
+            if (TN) ctx.clearRect(0, 0, cv.width, cv.height);   // 月牙波會飛過大半個畫面，整張重畫
             ctx.clearRect(b[0], b[1], b[2], b[3]); fx.clearRect(b[0], b[1], b[2], b[3]);
             prev = b;
-            if (b[2] > 0 && b[3] > 0) {
-                fx.setTransform(-S * dpr, 0, 0, S * dpr, p.x * dpr, p.y * dpr);
+            if (b[2] > 0 && b[3] > 0 && p.alpha > 0.001) {
+                const face = p.face || -1;
+                if (p.trail > 0.02) {   // 衝刺時留下帶電的殘影
+                    for (let i = 3; i >= 1; i--) {
+                        fx.setTransform(face * S * dpr, 0, 0, S * dpr, (p.x - (L.hoverX - L.emX) * 0.035 * i * p.trail) * dpr, (p.y + 6 * S * i * p.trail) * dpr);
+                        fx.globalAlpha = 0.18 * p.trail / i;
+                        drawFigure(fx, p, now);
+                    }
+                    fx.globalAlpha = 1;
+                }
+                fx.setTransform(face * S * dpr, 0, 0, S * dpr, p.x * dpr, p.y * dpr);
                 drawFigure(fx, p, now);
                 ctx.save();
                 ctx.beginPath(); ctx.rect(b[0], b[1], b[2], b[3]); ctx.clip();
@@ -1299,6 +1401,7 @@
                 ctx.drawImage(fig, b[0], b[1], b[2], b[3], b[0], b[1], b[2], b[3]);
                 ctx.restore();
             }
+            if (TN && !reduce) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawWave(ctx, t); }
             if (!reduce) loop(frame);
         }
 
@@ -1447,8 +1550,88 @@
         const hero = document.querySelector(".hero"), space = document.getElementById("sloganSpace");
         const cv = document.getElementById("sloganCanvas"), ctx = cv.getContext("2d");
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const FADE = 2200, HOLD = 3200, SAND = 4200, REST = 1000, CYCLE = FADE + HOLD + SAND + REST;
+        const TN = ZZ_ANIM === "tingni";
+        const FADE = TN ? 2000 : 2200, HOLD = TN ? 2000 : 3200, SAND = TN ? 2000 : 4200, REST = 1000;
+        const CYCLE = TN ? 14000 : FADE + HOLD + SAND + REST;
         let W = 0, H = 0, dpr = 1, textCanvas = null, parts = [], box = null, t0 = performance.now();
+        // 霆霓一瞬：字由左到右化成閃電 → 閃電佈滿畫面 → 全部收到標語中央爆閃（死神從這裡衝出）
+        const B_FILL = 5000, B_CONV = 6600, B_EM = 7000, B_END = 7800;
+        let bolts = [], E = { x: 0, y: 0 }, cleared = false;
+        let seed = 1;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        function zig(x0, y0, x1, y1, depth, amp) {   // 中點位移產生鋸齒狀閃電
+            let pts = [[x0, y0], [x1, y1]];
+            for (let d = 0; d < depth; d++) {
+                const n = [];
+                for (let i = 0; i < pts.length - 1; i++) {
+                    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], len = Math.hypot(bx - ax, by - ay);
+                    const nx = -(by - ay) / (len || 1), ny = (bx - ax) / (len || 1), o = (rnd() - 0.5) * len * amp;
+                    n.push(pts[i], [(ax + bx) / 2 + nx * o, (ay + by) / 2 + ny * o]);
+                }
+                n.push(pts[pts.length - 1]); pts = n;
+            }
+            return pts;
+        }
+        function makeBolts() {
+            seed = 13; bolts = [];
+            const mobile = W < 768, nT = mobile ? 24 : 44, nF = mobile ? 20 : 36;
+            const sorted = parts.length ? parts : [{ x0: box.x, y0: box.y }];
+            for (let i = 0; i < nT; i++) {   // 從字身長出的閃電，往右竄
+                const q = sorted[Math.floor(rnd() * sorted.length)];
+                const f = (q.x0 - box.x) / (box.w || 1);
+                const ex = q.x0 + (W - q.x0) * (0.5 + rnd() * 0.7), ey = rnd() * H;
+                const main = zig(q.x0, q.y0, ex, ey, 5, 0.45);
+                bolts.push({ pts: main, br: branch(main), st: FADE + HOLD + Math.min(1, f / 1) * SAND * 0.62 + rnd() * 200, grow: 450 + rnd() * 300, gold: rnd() < 0.35, ph: rnd() * 9 });
+            }
+            for (let i = 0; i < nF; i++) {   // 佈滿畫面的閃電，由左到右劈過
+                const y0 = rnd() * H, y1 = Math.max(0, Math.min(H, y0 + (rnd() - 0.5) * H * 0.6));
+                const main = zig(-20, y0, W + 20, y1, 6, 0.3);
+                bolts.push({ pts: main, br: branch(main), st: B_FILL + rnd() * 1300, grow: 300 + rnd() * 250, gold: rnd() < 0.3, ph: rnd() * 9 });
+            }
+        }
+        function branch(main) {
+            const k = 3 + Math.floor(rnd() * (main.length - 8)), [x, y] = main[k];
+            const a = Math.atan2(main[k + 1][1] - y, main[k + 1][0] - x) + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.6), len = 40 + rnd() * 120;
+            return { k: k / (main.length - 1), pts: zig(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, 3, 0.5) };
+        }
+        function strokeBolt(pts, upto, t, ph, conv, gold, a) {
+            const n = Math.max(1, Math.floor(upto * (pts.length - 1)));
+            const fr = Math.floor(t / 55);
+            ctx.beginPath();
+            for (let i = 0; i <= n; i++) {
+                let [x, y] = pts[i];
+                const j = Math.sin(i * 12.99 + fr * 78.23 + ph) * 3;   // 每 55ms 抖一下，像在放電
+                x += j; y -= j;
+                if (conv > 0) { x = lerp(x, E.x, conv); y = lerp(y, E.y, conv); }
+                if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+            }
+            ctx.globalAlpha = a * 0.22; ctx.lineWidth = 6; ctx.strokeStyle = gold ? "#F5DEB3" : "#8fb8ff"; ctx.stroke();
+            ctx.globalAlpha = a; ctx.lineWidth = 1.3; ctx.strokeStyle = gold ? "#fff4dc" : "#eef5ff"; ctx.stroke();
+        }
+        const lerp = (a, b, k) => a + (b - a) * k;
+        const sm = k => k * k * (3 - 2 * k);
+        function drawBolts(t) {
+            const conv = sm(Math.max(0, Math.min(1, (t - B_CONV) / (B_EM - B_CONV))));
+            ctx.lineCap = "round"; ctx.lineJoin = "round";
+            if (t < B_EM) for (const b of bolts) {
+                if (t < b.st) continue;
+                const head = Math.min(1, (t - b.st) / b.grow);
+                const a = (0.55 + 0.45 * Math.sin(t * 0.045 + b.ph * 7)) * (1 - conv * 0.3);
+                strokeBolt(b.pts, head, t, b.ph, conv, b.gold, a);
+                if (head > b.br.k) strokeBolt(b.br.pts, Math.min(1, (head - b.br.k) * 3), t, b.ph + 3, conv, b.gold, a * 0.7);
+            }
+            // 收束後在標語中央爆閃
+            if (t > B_EM - 250 && t < B_END) {
+                const f = Math.max(0, (t - B_EM) / (B_END - B_EM)), pre = Math.min(1, (t - B_EM + 250) / 250);
+                const r = lerp(20, Math.max(W, H) * 0.7, Math.pow(f, 0.6));
+                const g = ctx.createRadialGradient(E.x, E.y, 0, E.x, E.y, r);
+                g.addColorStop(0, "rgba(255,255,255," + 0.95 * pre * (1 - f) + ")");
+                g.addColorStop(0.25, "rgba(200,225,255," + 0.45 * (1 - f) + ")");
+                g.addColorStop(1, "rgba(200,225,255,0)");
+                ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            }
+            ctx.globalAlpha = 1;
+        }
 
         function layout() {
             dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1471,8 +1654,9 @@
             o.shadowColor = "rgba(245,222,179,0.35)"; o.shadowBlur = fs * 0.12;
             o.fillText(TEXT, 1, box.h / 2 + 1);
             textCanvas = off;
-            // 標語只在上方，畫布不用跟整個區塊一樣高
-            H = Math.min(H, Math.ceil(box.y + box.h + 220));
+            // 標語只在上方，畫布不用跟整個區塊一樣高；霆霓一瞬的閃電要佈滿整個畫面
+            H = TN ? Math.min(H, Math.ceil(window.innerHeight * 1.15)) : Math.min(H, Math.ceil(box.y + box.h + 220));
+            E = { x: box.x + tw / 2, y: box.y + box.h / 2 };
             cv.height = Math.round(H * dpr); cv.style.height = H + "px";
             const data = o.getImageData(0, 0, off.width, off.height).data;
             const step = Math.max(2, Math.round(2 * dpr));
@@ -1490,9 +1674,49 @@
                     a: a / 255, sw: Math.random() * Math.PI * 2, full: step / dpr + 0.6
                 });
             }
+            if (TN) { parts.forEach(q => { q.vx = 260 + Math.random() * 420; q.vy = (Math.random() - 0.5) * 60; }); makeBolts(); }
+        }
+        // 霆霓一瞬：字由左往右剝成電光粒子，前緣是一道直立的閃電
+        function frameTN(t) {
+            if (t >= B_END && !reduce) { if (!cleared) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); cleared = true; } return; }
+            cleared = false;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, W, H);
+            if (!textCanvas) return;
+            const tw = textCanvas.width / dpr, th = textCanvas.height / dpr;
+            if (t < FADE + HOLD || reduce) {
+                const k = reduce ? 0.55 : Math.min(1, t / FADE);
+                ctx.globalAlpha = 0.55 * sm(k);
+                ctx.drawImage(textCanvas, box.x - 1, box.y - 1, tw, th);
+                ctx.globalAlpha = 1;
+                return;
+            }
+            const p = Math.min(1, (t - FADE - HOLD) / SAND);
+            const front = box.x - 1 + Math.min(1, p / 0.62) * tw;
+            if (p < 0.62) {
+                ctx.save(); ctx.beginPath(); ctx.rect(front, 0, W, H); ctx.clip();
+                ctx.globalAlpha = 0.55; ctx.drawImage(textCanvas, box.x - 1, box.y - 1, tw, th);
+                ctx.restore();
+                const edge = zig(front, box.y - box.h * 0.15, front + 6, box.y + box.h * 1.1, 4, 0.6);
+                ctx.lineCap = "round"; ctx.lineJoin = "round";
+                ctx.beginPath(); edge.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+                ctx.globalAlpha = 0.3; ctx.lineWidth = 8; ctx.strokeStyle = "#8fb8ff"; ctx.stroke();
+                ctx.globalAlpha = 0.95; ctx.lineWidth = 1.6; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+            }
+            ctx.fillStyle = "#dce9ff";
+            for (const q of parts) {
+                const local = (p - q.delay) / 0.22;
+                if (local <= 0 || local >= 1) continue;
+                const s2 = local * SAND / 1000 * 0.22;
+                ctx.globalAlpha = 0.8 * q.a * (1 - local);
+                ctx.fillRect(q.x0 + q.vx * s2, q.y0 + q.vy * s2 + Math.sin(q.sw + s2 * 30) * 2, q.sz * 1.4, q.sz * 0.6);
+            }
+            ctx.globalAlpha = 1;
+            drawBolts(t);
         }
         function frame(now) {
             const t = (now - t0 - zzPaused) % CYCLE;
+            if (TN) { frameTN(t); loop(frame); return; }
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, W, H);
             if (textCanvas) {
@@ -1553,6 +1777,54 @@
         footer { padding-bottom: 134px !important; }
         body.has-drive footer { padding-bottom: 192px !important; } /* 頁尾留位置給漂浮按鈕 */
     </style>
+    <script>
+        // 首頁動畫選單：放在配色按鈕旁邊，選了存 localStorage zzAnim 後重新整理
+        (function () {
+            const LIST = [["tingni", "⚡", "霆霓一瞬"], ["shihai", "🌊", "時海無涯"]];
+            function add() {
+                const box = document.querySelector(".logo-container");
+                if (!box || document.querySelector(".zz-anim")) return;
+                const css = document.createElement("style");
+                css.textContent = ".zz-anim .zz-theme-pop{grid-template-columns:1fr}.zz-anim .zz-theme-pop button{flex-direction:row;gap:8px;font-size:14px;padding:8px 12px}.zz-anim .zz-theme-pop b{font-size:18px;font-weight:400}";
+                document.head.appendChild(css);
+                const wrap = document.createElement("span");
+                wrap.className = "zz-theme zz-anim";
+                wrap.innerHTML = '<button type="button" aria-label="切換首頁動畫" title="切換首頁動畫"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button><div class="zz-theme-pop" role="menu"></div>';
+                const pop = wrap.querySelector(".zz-theme-pop");
+                LIST.forEach(([k, ic, name]) => {
+                    const b = document.createElement("button");
+                    b.type = "button"; if (k === ZZ_ANIM) b.className = "on";
+                    b.innerHTML = "<b>" + ic + "</b>" + name;
+                    b.addEventListener("click", e => {
+                        e.stopPropagation();
+                        if (k === ZZ_ANIM) { wrap.classList.remove("open"); return; }
+                        try { localStorage.setItem("zzAnim", k); } catch (err) { }
+                        location.reload();
+                    });
+                    pop.appendChild(b);
+                });
+                function place() {
+                    pop.style.left = "0px";
+                    const r = pop.getBoundingClientRect(), pad = 8; let dx = 0;
+                    if (r.right > innerWidth - pad) dx = innerWidth - pad - r.right;
+                    if (r.left + dx < pad) dx = pad - r.left;
+                    pop.style.left = dx + "px";
+                }
+                wrap.firstChild.addEventListener("click", e => {
+                    e.stopPropagation();
+                    document.querySelectorAll(".zz-theme.open").forEach(x => { if (x !== wrap) x.classList.remove("open"); });
+                    wrap.classList.toggle("open");
+                    if (wrap.classList.contains("open")) place();
+                });
+                document.addEventListener("click", () => wrap.classList.remove("open"));
+                const theme = box.querySelector(".zz-theme");
+                if (theme) theme.after(wrap); else box.appendChild(wrap);
+                // 配色選單打開時把動畫選單關掉
+                if (theme) theme.firstChild.addEventListener("click", () => wrap.classList.remove("open"));
+            }
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(add, 0)); else setTimeout(add, 0);
+        })();
+    </script>
     <script>
         (function () {
             // 一鍵行車模式只在手機 App 裡顯示，網頁和電腦版看不到
