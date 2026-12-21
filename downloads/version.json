@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 44,
-    "versionName": "測試版 5.1",
+    "versionCode": 45,
+    "versionName": "測試版 5.2",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "ba730e4b5d80a41371facf360016752b6c4436883f99e1309e073b9495cd6dcd",
-    "notes": "改名一鍵行車模式，開著時按鈕變成關閉行車模式"
+    "sha256": "14e1f5a55f2442cb613af68a93311f6a1998558f60b6c1e9b492fbc208db29ef",
+    "notes": "行車模式不再跳定位設定，導航由 Google 地圖自己詢問"
   }
 }

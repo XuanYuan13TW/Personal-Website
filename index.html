@@ -1560,7 +1560,7 @@
             const fab = document.getElementById("driveFab"), txt = document.getElementById("driveTxt");
             fab.style.display = "inline-flex";
             document.body.classList.add("has-drive");
-            // 藍牙、定位、地圖、神盾任一個開著就顯示「關閉行車模式」
+            // 藍牙、地圖、神盾任一個開著就顯示「關閉行車模式」
             window.onZZDrive = function () {
                 let on = false;
                 try { on = !!(ZZ13App.driveOn && ZZ13App.driveOn()); } catch (e) { }
