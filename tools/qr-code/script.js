@@ -15,6 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initTypeSelector();
     updateQR();
+    // 首頁「QR 掃描」按鈕帶 #scan：直接切到掃描並開相機
+    if (location.hash === '#scan') {
+        const b = document.querySelector('.tab-btn[data-tab="scan"]');
+        if (b) { b.click(); toggleCamera(); }
+    }
 });
 
 // ══════════════════════════════════

@@ -60,7 +60,8 @@ public class Updater extends BroadcastReceiver {
 
     /** 開 App 時呼叫：背景檢查並下載（30 分鐘內查過就略過） */
     static void check(final Activity a) {
-        if (busy || ready != null) return;
+        if (busy) return;
+        if (ready != null) { prompt(a.getApplicationContext()); return; }
         final Context app = a.getApplicationContext();
         android.content.SharedPreferences p = app.getSharedPreferences("app", Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
@@ -114,17 +115,46 @@ public class Updater extends BroadcastReceiver {
             }
             readyName = an.optString("versionName", "");
             ready = f;
-            // 使用者按了一鍵更新，或需要使用者確認：趁 App 在前景時馬上安裝
-            if (userAsked || !canSilent(app)) install(app, false);
+            // 按了一鍵更新就直接裝；開 App 自動查到的，先跳提示問要不要更新
+            if (userAsked) install(app, false);
+            else prompt(app);
             return 1;
         } catch (Exception e) {
             return -1;
         }
     }
 
-    /** App 退到背景時呼叫：能靜默更新就在這時候裝 */
+    /** 開 App 時查到新版：先跳出提示，按「更新」才裝，按「稍後」這次就不裝 */
+    static void prompt(final Context app) {
+        final Activity a = front;
+        if (a == null) return;   // 不在前景，下次開 App 再問
+        long now = System.currentTimeMillis();
+        if (now - lastPrompt < 30 * 60 * 1000L) return;   // 按了稍後，30 分鐘內不再問
+        lastPrompt = now;
+        a.runOnUiThread(new Runnable() { public void run() {
+            if (a.isFinishing() || ready == null) return;
+            try {
+                new android.app.AlertDialog.Builder(a)
+                        .setTitle("宅十三助手")
+                        .setMessage("測試版有新內容，要現在更新嗎？")
+                        .setPositiveButton("更新", new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface d, int w) {
+                                agreed = true;
+                                new Thread(new Runnable() { public void run() { install(app, canSilent(app)); } }).start();
+                            }
+                        })
+                        .setNegativeButton("稍後", null)
+                        .show();
+            } catch (Exception ignored) { }
+        } });
+    }
+
+    static volatile boolean agreed = false;
+    static volatile long lastPrompt = 0;
+
+    /** App 退到背景時呼叫：使用者答應更新但還沒裝完，能靜默就在這時候裝 */
     static void onBackground(Context c) {
-        if (ready != null && canSilent(c)) {
+        if (ready != null && agreed && canSilent(c)) {
             final Context app = c.getApplicationContext();
             new Thread(new Runnable() { public void run() { install(app, true); } }).start();
         }

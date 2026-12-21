@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 39,
-    "versionName": "測試版 4.6",
+    "versionCode": 40,
+    "versionName": "測試版 4.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "9cd3df4ef6bc7e483523077bdbcac2f65e5d702e7d766709e277a84390736678",
-    "notes": "倒數計時響鈴畫面的按鈕改成「關閉」"
+    "sha256": "4c2aa19a48277e5c16bf54cac26ce4e3a458513dc2cee7b8713194ec09ff8fcc",
+    "notes": "自動更新先詢問，App 內可用相機掃 QR"
   }
 }

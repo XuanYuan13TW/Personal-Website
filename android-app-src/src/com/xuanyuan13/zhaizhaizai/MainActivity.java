@@ -35,7 +35,18 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     static final String HOST = "xuanyuan13tw.github.io";
     static final String HOME = "https://" + HOST + "/Personal-Website/";
-    static final int REQ_FILE = 13, REQ_SOUND = 14;
+    static final int REQ_FILE = 13, REQ_SOUND = 14, REQ_CAM = 15;
+    android.webkit.PermissionRequest pendingCam;
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req != REQ_CAM || pendingCam == null) return;
+        if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            pendingCam.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        else pendingCam.deny();
+        pendingCam = null;
+    }
     int BG = Color.parseColor("#0D1B2A");
     static final int GOLD = Color.parseColor("#F5DEB3");
 
@@ -265,6 +276,20 @@ public class MainActivity extends Activity {
 
             @Override
             public void onHideCustomView() { exitFull(); }
+
+            // 網頁要用相機（QR 掃描）：先拿到 App 的相機權限，再允許網頁使用
+            @Override
+            public void onPermissionRequest(final android.webkit.PermissionRequest r) {
+                runOnUiThread(new Runnable() { public void run() {
+                    boolean cam = false;
+                    for (String res : r.getResources()) if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) cam = true;
+                    if (!cam || !isOwn(r.getOrigin())) { r.deny(); return; }
+                    String[] want = {android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE};
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) { r.grant(want); return; }
+                    pendingCam = r;
+                    requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQ_CAM);
+                } });
+            }
 
             // 工具頁的「選擇檔案」
             @Override
