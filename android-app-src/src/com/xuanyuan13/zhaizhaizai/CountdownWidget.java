@@ -158,6 +158,8 @@ public class CountdownWidget extends AppWidgetProvider {
     }
 
     static void apply(Context c, RemoteViews v, int id, long now, long remain, boolean running, boolean done) {
+        // 系統晚一點才送來「時間到」時，先停在 00:00，不要倒數成負數
+        if (running && remain <= 0) { running = false; remain = 0; }
         v.setChronometerCountDown(R.id.cd_time, true);
         // 倒數用的基準時間是「結束那一刻」，暫停時固定顯示剩餘時間
         v.setChronometer(R.id.cd_time, now + Math.max(0, remain) + (running ? 0 : 999), null, running);

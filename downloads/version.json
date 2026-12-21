@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 41,
-    "versionName": "測試版 4.8",
+    "versionCode": 42,
+    "versionName": "測試版 4.9",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "bcd47104d4cb6119dfe7bf26c359f58169b63932cc90376b02a5f75e4592fbb0",
-    "notes": "修正 App 內 QR 掃描無法開啟相機"
+    "sha256": "64d13a157eff51c5584f6fc90ed798b0474ce3e7fed5af87b6059196a7e21806",
+    "notes": "小修正：倒數不再出現負數，鬧鐘頁不顯示過期的跳過"
   }
 }
