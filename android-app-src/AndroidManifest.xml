@@ -19,10 +19,11 @@
     <!-- 自動更新：自己安裝新版；Android 12 以上第二次起可不跳確認 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <!-- 一鍵駕駛模式：開藍牙、找得到神盾測速和 Google 地圖 -->
+    <!-- 一鍵行車模式：開藍牙、找得到神盾測速和 Google 地圖 -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <queries>
         <package android:name="tw.com.ainvest.outpack" />
         <package android:name="com.google.android.apps.maps" />

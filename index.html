@@ -1537,7 +1537,7 @@
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>
     <!-- 隨手筆記漂浮按鈕 -->
-    <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵駕駛模式"><span aria-hidden="true">🚗</span>駕駛模式</button>
+    <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵行車模式"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">行車模式</b></button>
     <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
     <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
     <style>
@@ -1555,11 +1555,20 @@
     </style>
     <script>
         (function () {
-            // 一鍵駕駛模式只在手機 App 裡顯示，網頁和電腦版看不到
+            // 一鍵行車模式只在手機 App 裡顯示，網頁和電腦版看不到
             if (!(window.ZZ13App && ZZ13App.driveMode)) return;
-            const fab = document.getElementById("driveFab");
+            const fab = document.getElementById("driveFab"), txt = document.getElementById("driveTxt");
             fab.style.display = "inline-flex";
             document.body.classList.add("has-drive");
+            // 藍牙、定位、地圖、神盾任一個開著就顯示「關閉行車模式」
+            window.onZZDrive = function () {
+                let on = false;
+                try { on = !!(ZZ13App.driveOn && ZZ13App.driveOn()); } catch (e) { }
+                txt.textContent = on ? "關閉行車模式" : "行車模式";
+                fab.setAttribute("aria-label", on ? "關閉行車模式" : "一鍵行車模式");
+            };
+            onZZDrive();
+            document.addEventListener("visibilitychange", function () { if (!document.hidden) onZZDrive(); });
             fab.addEventListener("click", function () { ZZ13App.driveMode(); });
         })();
     </script>
