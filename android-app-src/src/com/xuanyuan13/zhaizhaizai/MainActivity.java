@@ -283,7 +283,8 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() { public void run() {
                     boolean cam = false;
                     for (String res : r.getResources()) if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) cam = true;
-                    if (!cam || !isOwn(r.getOrigin())) { r.deny(); return; }
+                    Uri o = r.getOrigin();   // origin 只有「https://網域/」沒有路徑，所以只比對網域
+                    if (!cam || o == null || !"https".equals(o.getScheme()) || !HOST.equalsIgnoreCase(o.getHost())) { r.deny(); return; }
                     String[] want = {android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE};
                     if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) { r.grant(want); return; }
                     pendingCam = r;
