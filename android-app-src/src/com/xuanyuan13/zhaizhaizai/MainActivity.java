@@ -209,6 +209,9 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public boolean driveOn() { return DriveActivity.isOn(app); }
+
+            @android.webkit.JavascriptInterface
             public void driveMode() {
                 runOnUiThread(new Runnable() { public void run() {
                     startActivity(new android.content.Intent(MainActivity.this, DriveActivity.class));
@@ -495,6 +498,9 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        // 從行車模式視窗或設定回來，首頁按鈕跟著換「開啟／關閉」
+        web.evaluateJavascript("window.onZZDrive&&window.onZZDrive()", null);
+        try { DriveWidget.refresh(this); } catch (Throwable ignored) { }
         try { Alarms.schedule(this); } catch (Throwable ignored) { }
         Updater.front = this;
         Updater.check(this);
