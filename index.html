@@ -1578,10 +1578,14 @@
             seed = 13; bolts = [];
             const m = Math.max(12, box.h * 0.25), x0 = box.x - m, x1 = box.x + box.w + m;
             bolts.push({ pts: zig(x0, E.y, x1, E.y, 6, 0.05), st: FADE + HOLD, grow: SAND * 0.62, gold: false, ph: 1, first: true });
-            const ys = [-0.6, 0.55, -0.3, 0.3, -0.85];
-            ys.forEach((o, i) => {
-                const y0 = E.y + o * box.h + (rnd() - 0.5) * box.h * 0.2, y1 = E.y + o * box.h + (rnd() - 0.5) * box.h * 0.2;
-                const main = zig(x0 + rnd() * m, y0, x1 - rnd() * m, y1, 6, 0.14);
+            // 其餘五道從不同方向斜劈過字，彼此交錯
+            const ry = box.h * 1.3;
+            [[0.5, 0.3, 1], [-0.65, 0.7, -1], [1.2, 0.55, 1], [-1.1, 0.2, -1], [0.18, 0.5, -1]].forEach(([ang, at, dir], i) => {
+                const cx = box.x + box.w * at, cy = E.y + (rnd() - 0.5) * box.h * 0.3;
+                const rx = Math.max(cx - x0, x1 - cx);
+                const L = Math.min(rx / Math.max(0.05, Math.abs(Math.cos(ang))), ry / Math.max(0.05, Math.abs(Math.sin(ang))));
+                const dx = Math.cos(ang) * L * dir, dy = Math.sin(ang) * L * dir;
+                const main = zig(cx - dx, cy - dy, cx + dx, cy + dy, 6, 0.14);
                 bolts.push({ pts: main, br: branch(main), st: B_ADD + i * B_STEP, grow: 160, gold: i % 2 === 1, ph: rnd() * 9 });
             });
         }
