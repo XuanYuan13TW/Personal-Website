@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 45,
-    "versionName": "測試版 5.2",
+    "versionCode": 46,
+    "versionName": "測試版 5.3",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "14e1f5a55f2442cb613af68a93311f6a1998558f60b6c1e9b492fbc208db29ef",
-    "notes": "行車模式不再跳定位設定，導航由 Google 地圖自己詢問"
+    "sha256": "531cc8b0401c3773519a75e771866f569ff0a3bec6ec5da7bce73fedca698717",
+    "notes": "關閉行車模式時打開定位設定，讓你關掉導航"
   }
 }
