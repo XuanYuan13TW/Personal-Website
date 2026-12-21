@@ -10,7 +10,6 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,7 +19,7 @@ import android.provider.Settings;
 import android.widget.Toast;
 
 /**
- * 一鍵行車模式。藍牙、定位、Google 地圖、神盾測速任一個開著就算「開啟中」，點了問要不要關閉；
+ * 一鍵行車模式。藍牙、Google 地圖、神盾測速任一個開著就算「開啟中」，點了問要不要關閉；
  * 全關著就問要不要開啟。首頁按鈕（ZZ13App.driveMode）和桌面小工具都開這個畫面。
  * 別的 App 有沒有在跑讀不到，所以地圖和神盾用「我們開過、還沒關」記在 prefs drive_apps。
  */
@@ -43,21 +42,12 @@ public class DriveActivity extends Activity {
         try { BluetoothAdapter a = adapter(c); return a != null && a.isEnabled(); } catch (Throwable e) { return false; }
     }
 
-    static boolean locOn(Context c) {
-        try {
-            LocationManager lm = (LocationManager) c.getSystemService(LOCATION_SERVICE);
-            if (lm == null) return false;
-            if (Build.VERSION.SDK_INT >= 28) return lm.isLocationEnabled();
-            return lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
-        } catch (Throwable e) { return false; }
-    }
-
     static boolean appsOn(Context c) { return W.prefs(c).getBoolean("drive_apps", false); }
 
     static void setApps(Context c, boolean on) { W.prefs(c).edit().putBoolean("drive_apps", on).apply(); }
 
-    /** 四項任一個開著就是開啟中。 */
-    static boolean isOn(Context c) { return btOn(c) || locOn(c) || appsOn(c); }
+    /** 藍牙、地圖、神盾任一個開著就是開啟中。定位交給地圖自己問，不算在內，也不去關。 */
+    static boolean isOn(Context c) { return btOn(c) || appsOn(c); }
 
     // ---- 畫面 ----
     @Override
@@ -174,12 +164,9 @@ public class DriveActivity extends Activity {
         }
     }
 
-    /** 定位任何 App 都不能自己關，打開定位設定讓使用者按一下。 */
+    /** 定位（導航）交給 Google 地圖在導航裡問，這裡不跳設定視窗。 */
     void locationOff() {
-        if (locOn(this)) {
-            try { startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); say("請在這裡把定位關掉"); }
-            catch (Throwable ignored) { }
-        } else say(NAME + "已關閉");
+        say(NAME + "已關閉");
         finish();
     }
 
