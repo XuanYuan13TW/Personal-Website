@@ -89,6 +89,8 @@ public class DriveActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        stopLocWait();
+        h.removeCallbacks(giveUp);
         try { DriveWidget.refresh(getApplicationContext()); } catch (Throwable ignored) { }
     }
 
@@ -123,15 +125,49 @@ public class DriveActivity extends Activity {
 
     /** 先開神盾測速讓它在背景跑，再開 Google 地圖駕駛模式蓋在上面（定位由地圖自己要求開）。 */
     void apps() {
-        Intent shield = getPackageManager().getLaunchIntentForPackage(SHIELD);
-        boolean shieldOk = false;
-        if (shield != null) {
-            try { shield.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(shield); shieldOk = true; }
-            catch (Throwable ignored) { }
-        }
-        if (!shieldOk) say("找不到神盾測速照相，請先到 Play 商店安裝");
         setApps(this, true);
-        if (!shieldOk) { maps(); return; }
+        if (getPackageManager().getLaunchIntentForPackage(SHIELD) == null) {
+            say("找不到神盾測速照相，請先到 Play 商店安裝");
+            maps();
+            return;
+        }
+        if (locOn(this)) { shieldThenMaps(); return; }
+        // 定位關著時神盾會自己跳定位設定。先開地圖，讓地圖在導航裡問、按確定開定位，
+        // 定位一開再開神盾，最後把地圖叫回前面。
+        openMaps();
+        locWait = new android.content.BroadcastReceiver() {
+            public void onReceive(Context c, Intent i) {
+                if (!locOn(c) || locWait == null) return;
+                stopLocWait();
+                h.removeCallbacks(giveUp);
+                if (startShield()) h.postDelayed(mapsRun, 3000); else maps();
+            }
+        };
+        android.content.IntentFilter f = new android.content.IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION);
+        f.addAction(LocationManager.MODE_CHANGED_ACTION);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(locWait, f, 4 /* RECEIVER_NOT_EXPORTED */);
+        else registerReceiver(locWait, f);
+        h.postDelayed(giveUp, 60000);
+    }
+
+    android.content.BroadcastReceiver locWait;
+    final Runnable giveUp = new Runnable() { public void run() { stopLocWait(); finish(); } };
+
+    void stopLocWait() {
+        if (locWait == null) return;
+        try { unregisterReceiver(locWait); } catch (Throwable ignored) { }
+        locWait = null;
+    }
+
+    boolean startShield() {
+        Intent shield = getPackageManager().getLaunchIntentForPackage(SHIELD);
+        if (shield == null) return false;
+        try { shield.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getApplicationContext().startActivity(shield); return true; }
+        catch (Throwable e) { return false; }
+    }
+
+    void shieldThenMaps() {
+        if (!startShield()) { maps(); return; }
         // 神盾冷啟動慢時，地圖太早蓋上去，神盾畫面根本不會建立。
         // 等神盾畫面真的出現（這個視窗 onStop）再過 1.5 秒開地圖；最慢 8 秒，仍在系統 10 秒寬限內。
         waitShield = true;
@@ -152,6 +188,11 @@ public class DriveActivity extends Activity {
         if (mapsDone) return;
         mapsDone = true;
         waitShield = false;
+        openMaps();
+        finish();
+    }
+
+    void openMaps() {
         Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:/?free=1&mode=d&entry=fnls"));
         nav.setPackage(MAPS);
         nav.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -164,7 +205,6 @@ public class DriveActivity extends Activity {
                 catch (Throwable ignored) { }
             } else say("找不到 Google 地圖");
         } catch (Throwable ignored) { }
-        finish();
     }
 
     // ---- 關閉 ----
