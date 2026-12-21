@@ -7,6 +7,7 @@
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
   <script src="../../js/theme.js?v=20261221a"></script>
+  <script src="../../js/ask.js?v=20261221a"></script>
   <style>
     main { max-width: 640px; }
     .next { margin: 6px 0 14px; padding: 14px 16px; border-radius: 16px; background: var(--accent-bg); border: 1px solid var(--border); }
@@ -244,9 +245,9 @@
           b.onclick = () => { ed.sound = c.id; paint(); };
           b.appendChild(playBtn(c.id));
           const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "✕"; x.setAttribute("aria-label", "刪除音檔");
-          x.onclick = e => {
+          x.onclick = async e => {
             e.stopPropagation();
-            if (!confirm("刪除「" + c.name + "」？用到它的鬧鐘會改回晨光鋼琴。")) return;
+            if (!await zzAsk("確定刪除嗎？", "用到「" + c.name + "」的鬧鐘會改回晨光鋼琴")) return;
             stopPreview();
             try { st = JSON.parse(app.deleteSound(c.id)) || st; } catch (er) { }
             if (ed.sound === c.id) ed.sound = "ring_piano";
@@ -284,7 +285,7 @@
       const close = () => { stopPreview(); $("sheet").hidden = true; };
       $("edCancel").onclick = close;
       $("sheet").onclick = e => { if (e.target === $("sheet")) close(); };
-      $("edDel").onclick = () => { if (!confirm("確定刪除這個鬧鐘？")) return; st.alarms = st.alarms.filter(x => x.id !== cur.id); close(); save(); toast("已刪除"); };
+      $("edDel").onclick = async () => { if (!await zzAsk("確定刪除嗎？")) return; st.alarms = st.alarms.filter(x => x.id !== cur.id); close(); save(); toast("已刪除"); };
       $("edSave").onclick = () => {
         const [h, m] = ($("edTime").value || "07:00").split(":").map(Number);
         Object.assign(ed, { h, m, label: $("edLabel").value.trim(), on: true });

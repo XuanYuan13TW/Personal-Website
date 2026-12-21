@@ -7,6 +7,7 @@
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
   <script src="../../js/theme.js?v=20261221a"></script>
+  <script src="../../js/ask.js?v=20261221a"></script>
   <style>
     main { max-width: 900px; }
     .head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
@@ -81,7 +82,7 @@
         <h1>隨手筆記</h1>
         <input type="search" class="search" id="q" placeholder="搜尋筆記…" aria-label="搜尋筆記">
       </div>
-      <p class="muted small">筆記存在這台裝置。手機 App 的「隨手筆記」桌面小工具可以翻看、新增和打開這裡的筆記。</p>
+      <p class="muted small">🔒 筆記只儲存在這台裝置本地，不會上傳到網路，別人看不到。手機 App 的「隨手筆記」桌面小工具可以翻看、新增和打開這裡的筆記。</p>
       <div id="list"></div>
       <button class="fab" id="newNote" type="button" aria-label="新增筆記" title="新增筆記">✎</button>
     </section>
@@ -263,8 +264,8 @@
         grid.appendChild(c);
       }
     }
-    function removeNote(n) {
-      if (!confirm("確定刪除「" + n.title + "」？刪掉就救不回來。")) return;
+    async function removeNote(n) {
+      if (!await zzAsk("確定刪除嗎？", "「" + n.title + "」刪掉就救不回來")) return;
       store.notes = store.notes.filter(x => x !== n);
       if (note === n) note = null;
       save(true); toast("已刪除"); go("#list");
@@ -337,9 +338,9 @@
     $("prev").onclick = () => { if (cur > 0) { cur--; loadPage(); syncApp(); } };
     $("next").onclick = () => { if (cur < note.pages.length - 1) { cur++; loadPage(); syncApp(); } };
     $("add").onclick = () => { note.pages.splice(cur + 1, 0, { text: "", ink: "" }); cur++; touch(); loadPage(); save(true); setMode("type"); toast("已新增第 " + (cur + 1) + " 頁"); };
-    $("del").onclick = () => {
+    $("del").onclick = async () => {
       const p = note.pages[cur];
-      if ((p.text || p.ink) && !confirm("確定刪除第 " + (cur + 1) + " 頁？刪掉就救不回來。")) return;
+      if ((p.text || p.ink) && !await zzAsk("確定刪除嗎？", "第 " + (cur + 1) + " 頁刪掉就救不回來")) return;
       if (note.pages.length === 1) note.pages[0] = { text: "", ink: "" };
       else { note.pages.splice(cur, 1); cur = Math.min(cur, note.pages.length - 1); }
       touch(); loadPage(); save(true); toast("已刪除這頁");

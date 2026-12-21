@@ -29,6 +29,7 @@
     @media (max-width: 520px) { .quick-grid { grid-template-columns: 1fr; } }
   </style>
     <script src="../../js/theme.js?v=20261221a"></script>
+  <script src="../../js/ask.js?v=20261221a"></script>
 </head>
 <body>
   <nav class="top-nav">
@@ -202,7 +203,7 @@
       renderAll();
       const descs = document.querySelectorAll(".expense .row input:first-child"); descs[descs.length - 1]?.focus();
     };
-    $("clearAll").onclick = () => { if (confirm("確定清除所有成員和花費？")) { state = { people: [], expenses: [] }; renderAll(); } };
+    $("clearAll").onclick = async () => { if (await zzAsk("確定清除嗎？", "所有成員和花費都會清掉", "清除")) { state = { people: [], expenses: [] }; renderAll(); } };
     $("copy").onclick = () => navigator.clipboard.writeText(summaryText).then(() => toast("已複製結算結果"), () => toast("複製失敗"));
     renderAll();
 
