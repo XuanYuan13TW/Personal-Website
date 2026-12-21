@@ -537,6 +537,7 @@ public class MainActivity extends Activity {
 
     static String alarmState(android.content.Context c) {
         try {
+            Alarms.cleanSkips(c);   // 已經過了的「跳過這次」先清掉，頁面才不會顯示舊的
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("alarms", Alarms.list(c)).put("vol", Alarms.volume(c)).put("sounds", Alarms.sounds(c)).put("pin", Alarms.pinned(c)).put("cdSound", Alarms.p(c).getString("cd_sound", "notify"))
                     .put("cdVol", Alarms.p(c).getInt("cd_vol", 100)).put("cdMute", Alarms.p(c).getBoolean("cd_mute", false)).put("skips", Alarms.skips(c));
