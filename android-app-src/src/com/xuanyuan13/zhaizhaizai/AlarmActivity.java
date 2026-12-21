@@ -80,7 +80,7 @@ public class AlarmActivity extends Activity {
             lp.bottomMargin = (int) (16 * dp);
             root.addView(s, lp);
         }
-        Button d = btn("關閉鬧鐘", shade, gold, gold, dp);
+        Button d = btn("cd".equals(al.optString("kind")) ? "關閉" : "關閉鬧鐘", shade, gold, gold, dp);
         d.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { AlarmService.dismissNow(); finish(); } });
         root.addView(d, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int) (72 * dp)));
         setContentView(root);

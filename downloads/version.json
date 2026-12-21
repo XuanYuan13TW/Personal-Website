@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 38,
-    "versionName": "測試版 4.5",
+    "versionCode": 39,
+    "versionName": "測試版 4.6",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "663b218bc4f42a7792a6eddd1c9b4ef5e4f833fee30c364e82c168020ab6b9cf",
-    "notes": "通知欄可以預先跳過下一次鬧鐘"
+    "sha256": "9cd3df4ef6bc7e483523077bdbcac2f65e5d702e7d766709e277a84390736678",
+    "notes": "倒數計時響鈴畫面的按鈕改成「關閉」"
   }
 }
