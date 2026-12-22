@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 49,
-    "versionName": "測試版 5.6",
+    "versionCode": 50,
+    "versionName": "測試版 5.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "113294def36d756f1e14fe2b023f91ca9ad06c3751f9063432cc59f445a363ee",
-    "notes": "天氣小工具一週預報顯示白天、晚上降雨機率"
+    "sha256": "b93dcd1967cf0ff980d9457f2d69d08e87dd80f99fea4585f6d93289ef3dd059",
+    "notes": "天氣小工具加上降雨機率說明"
   }
 }

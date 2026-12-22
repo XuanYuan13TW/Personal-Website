@@ -88,6 +88,7 @@
   .wx-week { margin-top: 6px; font-size: 12px; }
   .wx-week div { display: grid; grid-template-columns: 34px 24px 1fr auto; align-items: center; padding: 2px 2px; border-top: 1px solid var(--border); }
   .wx-week .lo { color: var(--muted); }
+  .wx-legend { text-align: right; font-size: 10px; color: #8ecae6; opacity: .85; margin-top: 2px; }
   .wx-week .p { color: #8ecae6; font-size: 11px; text-align: right; }
   .wx-foot { margin-top: 4px; color: var(--muted); font-size: 10px; }
 </style>
@@ -151,6 +152,7 @@
     <div class="wx-now"><span class="mono" id="wxTemp">--</span><div><div id="wxText">讀取中…</div><div class="wx-sub" id="wxRange"></div></div></div>
     <div class="wx-st"><div>濕度<b id="wxHum">--</b></div><div>降雨機率<b id="wxPop">--</b></div><div>今日雨量<b id="wxRain">--</b></div><div>紫外線<b id="wxUv">--</b></div></div>
     <div class="wx-week" id="wxWeek"></div>
+    <div class="wx-legend" id="wxLegend" hidden>💧 降雨機率　☀ 白天　🌙 晚上</div>
     <div class="wx-foot" id="wxFoot"></div>
   </div>
 
@@ -337,6 +339,7 @@
           '<span class="p">' + (has(w[6]) || has(w[7]) ? "☀" + (has(w[6]) ? w[6] + "%" : "–") + " 🌙" + (has(w[7]) ? w[7] + "%" : "–") : has(w[5]) ? "💧" + w[5] + "%" : "") + "</span>";
         $("wxWeek").appendChild(row);
       });
+      $("wxLegend").hidden = !(t.week || []).some(w => w[6] != null || w[7] != null);
       const tm = new Date(t.obsTime || data.updated);
       $("wxFoot").textContent = "中央氣象署" + (t.station ? "　" + t.station + "測站" : "") +
         (isNaN(tm) ? "" : "　" + new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(tm) + " 更新");

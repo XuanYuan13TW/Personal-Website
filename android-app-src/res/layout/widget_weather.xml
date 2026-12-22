@@ -43,4 +43,7 @@
         <TextView android:id="@+id/wx_d5" style="@style/WxDay" />
         <TextView android:id="@+id/wx_d6" style="@style/WxDay" />
     </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="end" android:text="💧 降雨機率　☀ 白天　🌙 晚上" android:textColor="#8ECAE6"
+        android:textSize="9sp" android:singleLine="true" android:layout_marginTop="1dp" />
 </LinearLayout>
