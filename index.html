@@ -338,6 +338,15 @@
         @keyframes cdBlink { 50% { opacity: 0.2; } }
         .cal-col { display: flex; flex-direction: column; gap: 1rem; width: min(92vw, 470px); }
         .cal-col .mini-cal { width: 100%; }
+        /* 橫向寬螢幕：天氣移到最左邊，排成天氣、時鐘碼錶倒數、月曆三直排 */
+        .wx-col { display: none; }
+        @media (min-width: 1240px) and (orientation: landscape) {
+            .widget-row { width: min(98vw, 1240px); flex-wrap: nowrap; }
+            .wx-col { display: flex; flex-direction: column; gap: 1rem; width: 340px; flex: none; }
+            .wx-col .weather { width: 100%; margin-top: 0; }
+            .widget-row .left-col { width: 380px; flex: none; }
+            .widget-row .cal-col { width: 440px; flex: none; }
+        }
         .holiday-countdown {
             padding: 0.9rem 1.2rem; border-radius: 14px; box-sizing: border-box;
             background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 222, 179, 0.25);
@@ -436,6 +445,7 @@
                 <h2 class="sr-only">時間不夠了，我們上吧</h2>
             </div>
             <div class="widget-row">
+            <div class="wx-col" id="wxCol"></div>
             <div class="left-col">
             <div class="live-clock" aria-label="目前時間">
                 <span id="clockTime">--:--:--</span>
@@ -1412,6 +1422,16 @@
         layout();
         const loop = pauseOffscreen(cv);
         requestAnimationFrame(frame);
+    })();
+
+    // 橫向寬螢幕時把天氣卡搬到最左邊那一排，變窄或直向時搬回時鐘那一排最下面
+    (function () {
+        const wx = document.getElementById("weather"), col = document.getElementById("wxCol"), left = document.querySelector(".left-col");
+        if (!wx || !col || !left) return;
+        const mq = window.matchMedia("(min-width: 1240px) and (orientation: landscape)");
+        const place = () => { const target = mq.matches ? col : left; if (wx.parentNode !== target) target.appendChild(wx); };
+        place();
+        if (mq.addEventListener) mq.addEventListener("change", place); else mq.addListener(place);
     })();
 
     // 首頁天氣：讀 data/weather.json（GitHub 排程從中央氣象署更新），可選縣市和鄉鎮市區，記住上次的選擇
