@@ -168,6 +168,20 @@ for (const [county, code] of Object.entries(COUNTIES)) {
             }
         }
 
+        // 一週預報第 4 天起氣象署不給 12 小時降雨機率（顯示 -），用三天預報的逐 3 小時降雨機率補，取當天最大值
+        const wk = (week[name] || []).map(d => d.slice());
+        {
+            const md = ms => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", month: "2-digit", day: "2-digit" }).format(new Date(ms)).replace("-", "/");
+            const dayPop = {}, now = Date.now();
+            for (const t of el("3小時降雨機率") || []) {
+                if (localTime(t.EndTime) <= now) continue;
+                let e = t.ElementValue || {}; if (Array.isArray(e)) e = e[0] || {};
+                const v = num(e.ProbabilityOfPrecipitation), k = md(localTime(t.StartTime));
+                if (v !== null && (dayPop[k] === undefined || v > dayPop[k])) dayPop[k] = v;
+            }
+            for (const d of wk) if (d[5] === null && dayPop[d[0]] !== undefined) d[5] = dayPop[d[0]];
+        }
+
         const obs = nearest(pos, county, name, "temp", 8);           // 8 公里內有測站就用實測
         const rainSt = nearest(pos, county, name, "rain", 15);
         const uvSt = nearest(pos, county, name, "uv", 60);
@@ -182,7 +196,7 @@ for (const [county, code] of Object.entries(COUNTIES)) {
             ci: fCI || c36.ci || "",
             station: obs ? obs.name : "", sid: obs?.id || "", rid: rainSt?.id || "", uid: uvSt?.id || "", obsTime: (obs || rainSt)?.time || "",
             src: obs ? "觀測" : "預報",
-            week: week[name] || [],
+            week: wk,
             hours
         };
     }
