@@ -110,7 +110,8 @@ function pickNow(times, keyName) {
     return ev[keyName] ?? ev.value ?? null;
 }
 
-// 鄉鎮一週預報：每天一格 [日期 MM/DD, 天氣代碼, 天氣, 最高, 最低, 降雨機率]，白天時段優先
+// 鄉鎮一週預報：每天一格 [日期 MM/DD, 天氣代碼, 天氣, 最高, 最低, 降雨機率(全天最高), 白天降雨機率, 晚上降雨機率]
+// 白天 6～18 點，晚上 18 點到隔天 6 點（跟氣象署一週預報一樣），天氣白天時段優先
 function weekOf(rec) {
     const res = {};
     const day = t => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date(localTime(t)));
@@ -120,16 +121,21 @@ function weekOf(rec) {
         const times = n => (els.find(e => e.ElementName === n) || {}).Time || [];
         const val = t => { const v = t.ElementValue; return Array.isArray(v) ? v[0] || {} : v || {}; };
         const days = {};
-        const slot = t => { const k = day(t.StartTime); return days[k] = days[k] || { hi: null, lo: null, pop: null, wx: "", code: 0, dayWx: false }; };
+        const slot = t => { const k = day(t.StartTime); return days[k] = days[k] || { hi: null, lo: null, pop: null, dp: null, np: null, wx: "", code: 0, dayWx: false }; };
         for (const t of times("最高溫度")) { const d = slot(t), v = num(val(t).MaxTemperature); if (v !== null && (d.hi === null || v > d.hi)) d.hi = v; }
         for (const t of times("最低溫度")) { const d = slot(t), v = num(val(t).MinTemperature); if (v !== null && (d.lo === null || v < d.lo)) d.lo = v; }
-        for (const t of times("12小時降雨機率")) { const d = slot(t), v = num(val(t).ProbabilityOfPrecipitation); if (v !== null && (d.pop === null || v > d.pop)) d.pop = v; }
+        for (const t of times("12小時降雨機率")) {
+            const d = slot(t), v = num(val(t).ProbabilityOfPrecipitation), h = hour(t.StartTime);
+            if (v === null) continue;
+            if (d.pop === null || v > d.pop) d.pop = v;
+            if (h >= 6 && h < 18) d.dp = d.dp === null ? v : Math.max(d.dp, v); else d.np = d.np === null ? v : Math.max(d.np, v);
+        }
         for (const t of times("天氣現象")) {
             const d = slot(t), h = hour(t.StartTime), isDay = h >= 6 && h < 18;
             if (!d.wx || (isDay && !d.dayWx)) { d.wx = val(t).Weather || ""; d.code = Number(val(t).WeatherCode) || 0; d.dayWx = isDay; }
         }
         res[loc.LocationName] = Object.keys(days).sort().slice(0, 7)
-            .map(k => [k.slice(5).replace("-", "/"), days[k].code, days[k].wx, days[k].hi, days[k].lo, days[k].pop]);
+            .map(k => [k.slice(5).replace("-", "/"), days[k].code, days[k].wx, days[k].hi, days[k].lo, days[k].pop, days[k].dp, days[k].np]);
     }
     return res;
 }
@@ -168,18 +174,26 @@ for (const [county, code] of Object.entries(COUNTIES)) {
             }
         }
 
-        // 一週預報第 4 天起氣象署不給 12 小時降雨機率（顯示 -），用三天預報的逐 3 小時降雨機率補，取當天最大值
-        const wk = (week[name] || []).map(d => d.slice());
+        // 一週預報第 4 天起氣象署不給 12 小時降雨機率（顯示 -），用三天預報的逐 3 小時降雨機率補，白天、晚上各取最高
+        const wk = (week[name] || []).map(d => { const r = d.slice(); while (r.length < 8) r.push(null); return r; });
         {
             const md = ms => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", month: "2-digit", day: "2-digit" }).format(new Date(ms)).replace("-", "/");
-            const dayPop = {}, now = Date.now();
+            const hr = ms => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", hour12: false }).format(new Date(ms)));
+            const dP = {}, nP = {}, now = Date.now();
+            const put = (o, k, v) => { if (o[k] === undefined || v > o[k]) o[k] = v; };
             for (const t of el("3小時降雨機率") || []) {
                 if (localTime(t.EndTime) <= now) continue;
                 let e = t.ElementValue || {}; if (Array.isArray(e)) e = e[0] || {};
-                const v = num(e.ProbabilityOfPrecipitation), k = md(localTime(t.StartTime));
-                if (v !== null && (dayPop[k] === undefined || v > dayPop[k])) dayPop[k] = v;
+                const v = num(e.ProbabilityOfPrecipitation), st = localTime(t.StartTime), h = hr(st);
+                if (v === null) continue;
+                if (h >= 6 && h < 18) put(dP, md(st), v);
+                else put(nP, md(h < 6 ? st - 12 * 3600e3 : st), v);   // 凌晨算前一天的晚上
             }
-            for (const d of wk) if (d[5] === null && dayPop[d[0]] !== undefined) d[5] = dayPop[d[0]];
+            for (const d of wk) {
+                if (d[6] === null && dP[d[0]] !== undefined) d[6] = dP[d[0]];
+                if (d[7] === null && nP[d[0]] !== undefined) d[7] = nP[d[0]];
+                if (d[5] === null && (d[6] !== null || d[7] !== null)) d[5] = Math.max(d[6] ?? 0, d[7] ?? 0);
+            }
         }
 
         const obs = nearest(pos, county, name, "temp", 8);           // 8 公里內有測站就用實測

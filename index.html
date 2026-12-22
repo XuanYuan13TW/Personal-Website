@@ -276,7 +276,7 @@
         .wx-grid b { display: block; margin-top: 0.15rem; font-size: 1rem; font-variant-numeric: tabular-nums; }
         .wx-grid b small { font-size: 0.7rem; font-weight: 400; color: rgba(255,255,255,0.6); margin-left: 0.1rem; }
         .wx-foot { margin-top: 0.6rem; font-size: 0.72rem; color: rgba(255,255,255,0.45); }
-        .wx-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; margin-top: 0.6rem; }
+        .wx-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; margin-top: 0.6rem; }
         .wx-week div { background: rgba(245,222,179,0.05); border-radius: 10px; padding: 0.35rem 0.1rem; text-align: center; font-size: 0.72rem; line-height: 1.35; }
         .wx-week .d { color: rgba(255,255,255,0.6); }
         .wx-week .md { display: block; font-size: 0.62rem; color: rgba(255,255,255,0.45); font-variant-numeric: tabular-nums; }
@@ -296,7 +296,7 @@
         .wx-week .i { font-size: 1.15rem; line-height: 1.5; }
         .wx-week .hi { font-weight: 700; }
         .wx-week .lo { color: rgba(255,255,255,0.55); }
-        .wx-week .p { color: #8ecae6; font-size: 0.66rem; min-height: 0.9rem; }
+        .wx-week .p { color: #8ecae6; font-size: 0.66rem; min-height: 0.9rem; display: block; white-space: nowrap; letter-spacing: -0.03em; font-size: min(0.66rem, 2.7vw); }
         @media (max-width: 420px) { .wx-grid { grid-template-columns: repeat(2, 1fr); } .wx-week div { font-size: 0.66rem; } }
 
         /* 時鐘縮小，跟碼錶排在同一欄 */
@@ -1479,6 +1479,12 @@
         const icon = c => c === 1 ? "☀️" : c <= 3 ? "🌤️" : c <= 4 ? "⛅" : c <= 7 ? "☁️"
             : [15, 16, 17, 18, 21, 22, 33, 34, 35, 36, 41].includes(c) ? "⛈️"
             : [23, 37, 42].includes(c) ? "🌨️" : (c >= 24 && c <= 28) ? "🌫️" : "🌧️";
+        // 降雨機率分白天（6～18 點）和晚上兩個數字，舊資料沒有分就顯示全天
+        function popCell(w) {
+            const d = w[6], n = w[7];
+            if (!has(d) && !has(n)) return '<span class="p">' + (has(w[5]) ? "💧" + w[5] + "%" : "") + '</span>';
+            return '<span class="p" title="白天 6～18 點">☀' + (has(d) ? d + "%" : "–") + '</span><span class="p" title="晚上 18 點～隔天 6 點">🌙' + (has(n) ? n + "%" : "–") + '</span>';
+        }
         function showWeek(week) {
             const box = $("wxWeek");
             const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date()).slice(5).replace("-", "/");
@@ -1494,7 +1500,7 @@
                 el.innerHTML = '<span class="md">' + m + "/" + d + '</span><span class="d">' + (w[0] === todayKey ? "今天" : names[new Date(y, m - 1, d).getDay()]) + '</span><br>' +
                     '<span class="i">' + icon(w[1]) + '</span><br>' +
                     '<span class="hi">' + (has(w[3]) ? Math.round(w[3]) + "°" : "--") + '</span> <span class="lo">' + (has(w[4]) ? Math.round(w[4]) + "°" : "") + '</span><br>' +
-                    '<span class="p">' + (has(w[5]) ? "💧" + w[5] + "%" : "") + '</span>';
+                    popCell(w);
                 box.appendChild(el);
             });
             box.hidden = !box.children.length;
