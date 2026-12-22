@@ -246,7 +246,19 @@ public class WeatherWidget extends AppWidgetProvider {
                     String hi = w.isNull(3) ? "--" : Math.round(w.optDouble(3)) + "°";
                     String lo = w.isNull(4) ? "" : Math.round(w.optDouble(4)) + "°";
                     int cell = c.getResources().getIdentifier("wx_d" + shown, "id", c.getPackageName());
-                    v.setTextViewText(cell, label + "\n" + icon(w.optInt(1)) + "\n" + hi + "\n" + lo);
+                    // 降雨機率分白天（6～18 點）和晚上，用小一號的藍字，最高最低溫併成一行省空間
+                    String pop = "";
+                    if (!w.isNull(6) || !w.isNull(7))
+                        pop = "\n☀" + (w.isNull(6) ? "–" : w.optInt(6) + "%") + "\n🌙" + (w.isNull(7) ? "–" : w.optInt(7) + "%");
+                    else if (!w.isNull(5)) pop = "\n💧" + w.optInt(5) + "%";
+                    String base = label + "\n" + icon(w.optInt(1)) + "\n" + hi + (lo.isEmpty() ? "" : " " + lo);
+                    android.text.SpannableString sp = new android.text.SpannableString(base + pop);
+                    if (!lo.isEmpty()) sp.setSpan(new android.text.style.ForegroundColorSpan(T.col(c, 0x99FFFFFF)), base.length() - lo.length(), base.length(), 0);
+                    if (!pop.isEmpty()) {
+                        sp.setSpan(new android.text.style.RelativeSizeSpan(0.85f), base.length(), base.length() + pop.length(), 0);
+                        sp.setSpan(new android.text.style.ForegroundColorSpan(0xFF8ECAE6), base.length(), base.length() + pop.length(), 0);
+                    }
+                    v.setTextViewText(cell, sp);
                     shown++;
                 }
                 for (int i = shown; i < 7; i++)
