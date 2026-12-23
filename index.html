@@ -1891,23 +1891,50 @@
     </script>
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>
-    <!-- 隨手筆記漂浮按鈕 -->
-    <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵行車模式"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">行車模式</b></button>
-    <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
-    <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+    <!-- 右下角縮放按鈕：點一下浮出行車模式、QR 掃描、隨手筆記，再點一下收回；平時只有一顆，在回到頁首鍵上面 -->
+    <div class="fab-dial" id="fabDial">
+        <div class="fab-items" id="fabItems">
+            <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵行車模式"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">行車模式</b></button>
+            <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
+            <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+        </div>
+        <button type="button" class="fab-main" id="fabMain" aria-label="展開快捷按鈕" aria-expanded="false" aria-controls="fabItems"><span aria-hidden="true">＋</span></button>
+    </div>
     <style>
-        .note-fab {
-            position: fixed; left: 18px; bottom: 22px; z-index: 900; display: inline-flex; align-items: center; gap: .4rem;
-            padding: .7rem 1.1rem .7rem .9rem; border-radius: 999px; background: #F5DEB3; color: #0D1B2A; font-weight: 700;
-            text-decoration: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); font-size: .95rem; transition: transform .2s;
+        .fab-dial { position: fixed; right: 22px; bottom: 84px; z-index: 900; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+        .fab-main {
+            pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer;
+            background: #F5DEB3; color: #0D1B2A; font-size: 28px; line-height: 1; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); font-family: inherit;
         }
-        .note-fab:hover { transform: translateY(-2px); }
-        .qr-fab { bottom: 80px; }   /* 疊在隨手筆記上面 */
-        .drive-fab { display: none; bottom: 138px; border: 0; cursor: pointer; font-family: inherit; line-height: inherit; }
+        .fab-main span { display: block; transition: transform .25s; }
+        .fab-dial.open .fab-main span { transform: rotate(45deg); }
+        .fab-items { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+        .note-fab {
+            pointer-events: none; display: inline-flex; align-items: center; gap: .4rem;
+            padding: .65rem 1.1rem .65rem .9rem; border-radius: 999px; background: #F5DEB3; color: #0D1B2A; font-weight: 700;
+            text-decoration: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); font-size: .95rem; border: 0; cursor: pointer; font-family: inherit; line-height: inherit;
+            opacity: 0; transform: translateY(16px) scale(.9); transform-origin: right center; transition: opacity .2s, transform .2s;
+        }
+        .fab-dial.open .note-fab { opacity: 1; transform: none; pointer-events: auto; }
+        .fab-dial.open .note-fab:nth-child(1) { transition-delay: .08s; }
+        .fab-dial.open .note-fab:nth-child(2) { transition-delay: .04s; }
+        .drive-fab { display: none; }
         .note-fab span { font-size: 1.15rem; }
-        footer { padding-bottom: 134px !important; }
-        body.has-drive footer { padding-bottom: 192px !important; } /* 頁尾留位置給漂浮按鈕 */
+        @media (max-width: 600px) { .fab-dial { right: 14px; bottom: 72px; } .fab-main { width: 48px; height: 48px; font-size: 26px; } }
+        footer { padding-bottom: 90px !important; }
     </style>
+    <script>
+        (function () {
+            const dial = document.getElementById("fabDial"), main = document.getElementById("fabMain");
+            const set = open => { dial.classList.toggle("open", open); main.setAttribute("aria-expanded", open); main.setAttribute("aria-label", open ? "收起快捷按鈕" : "展開快捷按鈕"); };
+            main.addEventListener("click", e => { e.stopPropagation(); set(!dial.classList.contains("open")); });
+            document.addEventListener("click", e => { if (!dial.contains(e.target)) set(false); });
+            document.addEventListener("keydown", e => { if (e.key === "Escape") set(false); });
+            // 從筆記或 QR 頁按返回回到首頁時（bfcache），恢復成收起狀態
+            window.addEventListener("pageshow", () => set(false));
+        })();
+    </script>
     <script>
         // 首頁動畫選單：放在配色按鈕旁邊，選了存 localStorage zzAnim 後重新整理
         (function () {
@@ -1962,7 +1989,6 @@
             if (!(window.ZZ13App && ZZ13App.driveMode)) return;
             const fab = document.getElementById("driveFab"), txt = document.getElementById("driveTxt");
             fab.style.display = "inline-flex";
-            document.body.classList.add("has-drive");
             // 藍牙、定位、地圖、神盾任一個開著就顯示「關閉行車模式」
             window.onZZDrive = function () {
                 let on = false;
