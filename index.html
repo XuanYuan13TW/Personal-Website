@@ -1898,7 +1898,7 @@
             <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
             <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
         </div>
-        <button type="button" class="fab-main" id="fabMain" aria-label="展開快捷按鈕" aria-expanded="false" aria-controls="fabItems"><span aria-hidden="true">＋</span></button>
+        <button type="button" class="fab-main" id="fabMain" aria-label="展開十三工具" aria-expanded="false" aria-controls="fabItems"><span class="fab-txt" aria-hidden="true">十三<br>工具</span><span class="fab-x" aria-hidden="true">✕</span></button>
     </div>
     <style>
         .fab-dial { position: fixed; right: 22px; bottom: 84px; z-index: 900; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
@@ -1907,8 +1907,10 @@
             background: #F5DEB3; color: #0D1B2A; font-size: 28px; line-height: 1; display: flex; align-items: center; justify-content: center;
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); font-family: inherit;
         }
-        .fab-main span { display: block; transition: transform .25s; }
-        .fab-dial.open .fab-main span { transform: rotate(45deg); }
+        .fab-main .fab-txt { font-size: 13px; font-weight: 700; line-height: 1.15; letter-spacing: 0.05em; }
+        .fab-main .fab-x { display: none; font-size: 22px; }
+        .fab-dial.open .fab-main .fab-txt { display: none; }
+        .fab-dial.open .fab-main .fab-x { display: block; }
         .fab-items { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
         .note-fab {
             pointer-events: none; display: inline-flex; align-items: center; gap: .4rem;
@@ -1921,13 +1923,13 @@
         .fab-dial.open .note-fab:nth-child(2) { transition-delay: .04s; }
         .drive-fab { display: none; }
         .note-fab span { font-size: 1.15rem; }
-        @media (max-width: 600px) { .fab-dial { right: 14px; bottom: 72px; } .fab-main { width: 48px; height: 48px; font-size: 26px; } }
+        @media (max-width: 600px) { .fab-dial { right: 14px; bottom: 72px; } .fab-main { width: 50px; height: 50px; } }
         footer { padding-bottom: 90px !important; }
     </style>
     <script>
         (function () {
             const dial = document.getElementById("fabDial"), main = document.getElementById("fabMain");
-            const set = open => { dial.classList.toggle("open", open); main.setAttribute("aria-expanded", open); main.setAttribute("aria-label", open ? "收起快捷按鈕" : "展開快捷按鈕"); };
+            const set = open => { dial.classList.toggle("open", open); main.setAttribute("aria-expanded", open); main.setAttribute("aria-label", open ? "收起十三工具" : "展開十三工具"); };
             main.addEventListener("click", e => { e.stopPropagation(); set(!dial.classList.contains("open")); });
             document.addEventListener("click", e => { if (!dial.contains(e.target)) set(false); });
             document.addEventListener("keydown", e => { if (e.key === "Escape") set(false); });
