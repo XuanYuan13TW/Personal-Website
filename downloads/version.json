@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 52,
-    "versionName": "測試版 5.9",
+    "versionCode": 53,
+    "versionName": "測試版 6.0",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "35431657f3364bb14d37d89636112df545bedb8da235f0a3243a809924cb437f",
-    "notes": "行事曆每天可加備註，當天早上 8 點跳通知"
+    "sha256": "fd57c1c2ae7ee9dffb645d9ec84f4c14851bac01840c000ee8006e2b84ad62ee",
+    "notes": "月曆小工具顯示備註，點日期看節日和備註；備註加上必填標題"
   }
 }
