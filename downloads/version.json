@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 56,
-    "versionName": "測試版 6.3",
+    "versionCode": 57,
+    "versionName": "測試版 6.4",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "fcc4500effce345b8aa5a6f742b59c14f7243e916f7a9bd1359b54bea21fafad",
-    "notes": "新增月經日記與月經提醒"
+    "sha256": "397e64b817f14194fd7b7af7388ca20fc1c7450849a389cb9dc4fa95c646bd61",
+    "notes": "月經日記備份改用 txt 檔"
   }
 }

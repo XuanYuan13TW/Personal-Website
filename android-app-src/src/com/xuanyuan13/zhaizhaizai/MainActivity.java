@@ -134,6 +134,11 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public String saveText(String text, String name) {
+                return Wallpaper.saveText(MainActivity.this, text, name);
+            }
+
+            @android.webkit.JavascriptInterface
             public boolean saveImage(String b64, String name) {
                 return Wallpaper.save(MainActivity.this, b64, name);
             }
