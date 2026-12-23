@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>月經日記 — 宅宅仔十三</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <script src="../../js/theme.js?v=20261221a"></script>
+  <script src="../../js/ask.js?v=20261221a"></script>
+  <style>
+    :root { --pink: #f28b9b; --pink-bg: rgba(242,139,155,0.18); }
+    body { padding-bottom: 90px; }
+    main { max-width: 560px; }
+    h1 { display: flex; align-items: center; gap: .4rem; }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .small { font-size: .78rem; color: var(--muted); line-height: 1.6; }
+    .btn { font: inherit; font-weight: 700; border-radius: 999px; padding: .55rem 1.2rem; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+    .btn.main { background: var(--accent); color: #0D1B2A; }
+    .btn.pink { background: var(--pink); border-color: var(--pink); color: #2a0d14; }
+    .btn.danger { border-color: #e74c3c; color: #ff8a7a; }
+    .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+    .field { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem .8rem; padding: .55rem 0; border-bottom: 1px dashed var(--border); }
+    .field label { flex: 1 1 auto; min-width: 7em; }
+    .field > input, .field > span, .field > select { flex-shrink: 0; }
+    input[type=date], input[type=number], input[type=time], select, textarea {
+      font: inherit; color: #fff; background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: .35rem .5rem; color-scheme: dark;
+    }
+    input[type=number] { width: 5em; text-align: center; }
+    input[type=date] { width: 10em; max-width: 100%; min-width: 0; }
+    input[type=time] { width: 7.5em; max-width: 40vw; }
+    select { width: auto; max-width: 40vw; }
+    .extra input[type=date] { width: 100%; max-width: none; }
+    #suGo { margin-top: .4rem; }
+    textarea { width: 100%; min-height: 80px; resize: vertical; }
+    section.page { display: none; }
+    section.page.on { display: block; }
+    /* 首頁 */
+    .ring { width: 210px; height: 210px; margin: 1rem auto; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      border: 10px solid var(--accent-bg); box-shadow: inset 0 0 0 2px var(--border); }
+    .ring.period { border-color: var(--pink-bg); box-shadow: inset 0 0 0 2px var(--pink); }
+    .ring .k { font-size: .85rem; color: var(--muted); }
+    .ring .v { font-size: 2.6rem; font-weight: 700; color: var(--accent); line-height: 1.15; }
+    .ring.period .v { color: var(--pink); }
+    .ring .p { font-size: .9rem; margin-top: .2rem; }
+    .info { background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; margin: .8rem 0; }
+    .info b { color: var(--accent); }
+    .basis { font-size: .8rem; color: var(--muted); margin-top: .3rem; }
+    .warn { color: #ffcf8a; }
+    /* 月曆 */
+    .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
+    .cal-head button { font: inherit; background: transparent; border: none; color: var(--accent); font-size: 1.3rem; cursor: pointer; padding: 0 .6rem; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+    .cal-grid .wk { font-size: .78rem; color: var(--muted); padding-bottom: 2px; }
+    .cal-grid .d { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 50%; font: inherit; color: #fff; background: transparent; border: 2px solid transparent; cursor: pointer; padding: 0; }
+    .cal-grid .d.real { background: var(--pink); color: #2a0d14; font-weight: 700; }
+    .cal-grid .d.pred { border: 2px dashed var(--pink); color: var(--pink); }
+    .cal-grid .d.today { box-shadow: 0 0 0 2px var(--accent); }
+    .cal-grid .d.log::after { content: ""; position: absolute; bottom: 3px; left: 50%; margin-left: -3px; width: 6px; height: 6px; border-radius: 50%; background: #8ecae6; }
+    .legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin-top: .7rem; }
+    .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -2px; margin-right: 4px; }
+    /* 日記 */
+    .day-head { display: flex; justify-content: space-between; align-items: center; }
+    .day-head button { font: inherit; background: transparent; border: none; color: var(--accent); font-size: 1.3rem; cursor: pointer; padding: 0 .6rem; }
+    .day-head b { font-size: 1.1rem; color: var(--accent); }
+    .group { margin-top: 1rem; }
+    .group h3 { margin: 0 0 .4rem; font-size: .95rem; color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .chip { font: inherit; font-size: .88rem; padding: .3rem .85rem; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: #fff; cursor: pointer; }
+    .chip.on { background: var(--accent); color: #0D1B2A; border-color: var(--accent); font-weight: 700; }
+    .chip.pon { background: var(--pink); color: #2a0d14; border-color: var(--pink); font-weight: 700; }
+    .saved { font-size: .78rem; color: #8ecae6; min-height: 1.2em; margin-top: .4rem; }
+    /* 分析 */
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    .stat { background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: .8rem; text-align: center; }
+    .stat .v { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+    .stat .k { font-size: .8rem; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin-top: .6rem; font-size: .88rem; }
+    th, td { padding: .45rem .3rem; border-bottom: 1px dashed var(--border); text-align: center; }
+    th { color: var(--accent); font-weight: 700; font-size: .8rem; }
+    td button { font: inherit; background: transparent; border: none; color: var(--muted); cursor: pointer; }
+    /* 底部導覽 */
+    .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; display: flex; background: rgba(6,14,26,0.97); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
+    .tabs button { flex: 1; font: inherit; font-size: .78rem; background: transparent; border: none; color: var(--muted); padding: .5rem 0 .55rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .tabs button span { font-size: 1.25rem; line-height: 1; }
+    .tabs button.on { color: var(--accent); font-weight: 700; }
+    .only-app { text-align: center; padding: 2rem 0; }
+    .setup .field label small { display: block; color: var(--muted); font-size: .75rem; }
+    .extra { display: flex; flex-direction: column; gap: .4rem; margin-top: .4rem; }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>🌸 月經日記</h1>
+
+    <!-- 只限手機 App -->
+    <div class="only-app" id="onlyApp" hidden>
+      <p>月經日記只在「宅十三助手」手機 App 裡使用。</p>
+      <p class="small">紀錄屬於私人健康資料，只存在你的手機裡，不放在瀏覽器。</p>
+      <p><a class="btn main" href="../../index.html" style="text-decoration:none;display:inline-block">回首頁</a></p>
+    </div>
+
+    <!-- 第一次使用 -->
+    <div class="setup" id="setup" hidden>
+      <p class="muted">先填幾個你知道的數字，馬上就能看到初步預測。之後記錄越多，預測越貼近你自己的週期。</p>
+      <div class="field"><label for="suLast">上一次月經開始日</label><input type="date" id="suLast"></div>
+      <div class="field"><label for="suCycle">平均週期長度<small>上次第一天到下次第一天，常見 21～35 天</small></label><span><input type="number" id="suCycle" min="15" max="60" value="28"> 天</span></div>
+      <div class="field"><label for="suLen">平均經期天數</label><span><input type="number" id="suLen" min="1" max="14" value="5"> 天</span></div>
+      <div class="group">
+        <h3>選填：更早幾次的開始日</h3>
+        <div class="extra" id="suExtra"></div>
+        <button type="button" class="btn" id="suAdd" style="margin-top:.5rem">＋ 再加一個日期</button>
+      </div>
+      <p class="small">資料只存在這支手機的 App 裡，不會上傳。</p>
+      <p><button type="button" class="btn main" id="suGo">開始使用</button> <span class="warn" id="suWarn"></span></p>
+    </div>
+
+    <!-- 首頁 -->
+    <section class="page" id="pg-home">
+      <div class="ring" id="ring"><span class="k" id="ringK">週期第</span><span class="v" id="ringV">-</span><span class="p" id="ringP"></span></div>
+      <div class="info" id="nextInfo"></div>
+      <div class="row" style="justify-content:center">
+        <button type="button" class="btn pink" id="btnPeriod">🩸 月經來了</button>
+        <button type="button" class="btn main" id="btnToday">✏️ 記錄今天</button>
+      </div>
+      <p class="small" style="margin-top:1rem">預測是依日期推算的估計值，每個人、每個週期都會有差異，不能用來避孕或代替醫療診斷。</p>
+    </section>
+
+    <!-- 月曆 -->
+    <section class="page" id="pg-cal">
+      <div class="cal-head"><button type="button" id="calPrev" aria-label="上個月">‹</button><b id="calTitle"></b><button type="button" id="calNext" aria-label="下個月">›</button></div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="legend">
+        <span><i style="background:var(--pink)"></i>已記錄經期</span>
+        <span><i style="border:2px dashed var(--pink)"></i>預測經期（估計）</span>
+        <span><i style="background:#8ecae6;width:7px;height:7px"></i>有日記</span>
+      </div>
+      <p class="small">點日期就能看或寫那天的日記。</p>
+    </section>
+
+    <!-- 日記 -->
+    <section class="page" id="pg-day">
+      <div class="day-head"><button type="button" id="dayPrev" aria-label="前一天">‹</button><b id="dayTitle"></b><button type="button" id="dayNext" aria-label="後一天">›</button></div>
+      <div class="group"><h3>經期</h3><div class="chips"><button type="button" class="chip" id="dayIsPeriod">🩸 這天是經期</button></div></div>
+      <div class="group"><h3>經血量</h3><div class="chips" id="flowChips"></div></div>
+      <div class="group"><h3>身體症狀</h3><div class="chips" id="symChips"></div></div>
+      <div class="group"><h3>心情</h3><div class="chips" id="moodChips"></div></div>
+      <div class="group"><h3>備註</h3><textarea id="dayNote" placeholder="想記什麼都可以寫"></textarea></div>
+      <div class="saved" id="daySaved"></div>
+    </section>
+
+    <!-- 分析 -->
+    <section class="page" id="pg-stat">
+      <div class="stats">
+        <div class="stat"><div class="v" id="stCycle">-</div><div class="k">平均週期（天）</div></div>
+        <div class="stat"><div class="v" id="stLen">-</div><div class="k">平均經期（天）</div></div>
+      </div>
+      <p class="basis" id="stBasis"></p>
+      <h2 style="margin-top:1.2rem">歷史紀錄</h2>
+      <table><thead><tr><th>開始日</th><th>經期</th><th>週期</th><th></th></tr></thead><tbody id="stRows"></tbody></table>
+      <p class="small">週期是這次第一天到下次第一天的天數。少於 15 天或多於 60 天的週期當成不完整紀錄，不算進平均。要改日期，到月曆點那天切換「這天是經期」。</p>
+    </section>
+
+    <!-- 設定 -->
+    <section class="page" id="pg-set">
+      <h2>週期設定</h2>
+      <div class="field"><label for="setCycle">平均週期長度（還沒有足夠紀錄時用這個）</label><span><input type="number" id="setCycle" min="15" max="60"> 天</span></div>
+      <div class="field"><label for="setLen">平均經期天數</label><span><input type="number" id="setLen" min="1" max="14"> 天</span></div>
+      <h2 style="margin-top:1.2rem">月經提醒</h2>
+      <div class="field"><label for="remOn">預測日前跳通知</label><input type="checkbox" id="remOn" style="width:20px;height:20px"></div>
+      <div class="field"><label for="remBefore">提前幾天</label><select id="remBefore"><option value="0">當天</option><option value="1">1 天</option><option value="2">2 天</option><option value="3">3 天</option><option value="5">5 天</option></select></div>
+      <div class="field"><label for="remTime">提醒時間</label><input type="time" id="remTime"></div>
+      <p class="small" id="remNote"></p>
+      <h2 style="margin-top:1.2rem">配色</h2>
+      <p class="small">月經日記跟著網站的配色主題，到主站右上角 🎨 切換。</p>
+      <h2 style="margin-top:1.2rem">資料管理</h2>
+      <p class="small">所有紀錄只存在這支手機的 App 裡，不會上傳到任何地方。換手機或重裝 App 前，記得先備份。</p>
+      <div class="row">
+        <button type="button" class="btn" id="bkExport">📤 匯出備份</button>
+        <button type="button" class="btn" id="bkImport">📥 匯入備份</button>
+        <button type="button" class="btn danger" id="bkDelete">🗑 刪除全部資料</button>
+      </div>
+      <div id="bkBox" hidden style="margin-top:.8rem">
+        <p class="small" id="bkHint"></p>
+        <textarea id="bkText" spellcheck="false" style="font-size:.75rem"></textarea>
+        <p><button type="button" class="btn main" id="bkDo" hidden>匯入</button> <span class="saved" id="bkMsg"></span></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" id="tabs" hidden>
+    <button type="button" data-pg="home" class="on"><span>🏠</span>首頁</button>
+    <button type="button" data-pg="cal"><span>📅</span>月曆</button>
+    <button type="button" data-pg="day"><span>✏️</span>日記</button>
+    <button type="button" data-pg="stat"><span>📊</span>分析</button>
+    <button type="button" data-pg="set"><span>⚙️</span>設定</button>
+  </nav>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const APP = window.ZZ13App;
+  if (!APP) { $("onlyApp").hidden = false; return; }   // 僅限手機 App
+
+  // ===== 日期工具（一律用本地日期字串 YYYY-MM-DD） =====
+  const p2 = n => String(n).padStart(2, "0");
+  const keyOf = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  const parse = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const add = (k, n) => { const d = parse(k); d.setDate(d.getDate() + n); return keyOf(d); };
+  const diff = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);   // b - a 天數
+  const today = () => keyOf(new Date());
+  const WK = ["日", "一", "二", "三", "四", "五", "六"];
+  const md = k => { const d = parse(k); return (d.getMonth() + 1) + "/" + d.getDate(); };
+  const mdw = k => { const d = parse(k); return (d.getMonth() + 1) + "/" + d.getDate() + "（" + WK[d.getDay()] + "）"; };
+
+  // ===== 資料 =====
+  // zzPeriod = { setup:{cycle,len}, periods:[{s,e}]（e 為 null 表示還在經期中）, days:{日期:{flow,sym:[],mood:[],note}}, remind:{on,before,time} }
+  const STORE = "zzPeriod";
+  let D = null;
+  try { D = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { D = null; }
+  function fix(d) {
+    d = d && typeof d === "object" ? d : {};
+    d.setup = Object.assign({ cycle: 28, len: 5 }, d.setup || {});
+    d.periods = Array.isArray(d.periods) ? d.periods.filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(p.s)) : [];
+    d.days = d.days && typeof d.days === "object" ? d.days : {};
+    d.remind = Object.assign({ on: true, before: 2, time: "09:00" }, d.remind || {});
+    d.periods.sort((a, b) => a.s < b.s ? -1 : 1);
+    return d;
+  }
+  function save() {
+    D.periods.sort((a, b) => a.s < b.s ? -1 : 1);
+    try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { }
+    syncRemind();
+  }
+
+  // 還沒結束的經期，超過 14 天沒按結束就當作已結束（用設定的天數）
+  function endOf(p) {
+    if (p.e) return p.e;
+    const t = today(), cap = add(p.s, 13);
+    return t < cap ? t : add(p.s, Math.max(1, D.setup.len) - 1);
+  }
+  const ongoing = () => { const p = D.periods[D.periods.length - 1]; return p && !p.e && diff(p.s, today()) <= 13 ? p : null; };
+  const isReal = k => D.periods.some(p => k >= p.s && k <= endOf(p));
+
+  // ===== 預測 =====
+  function predict() {
+    const ps = D.periods, n = ps.length;
+    if (!n) return null;
+    const cycles = [];
+    for (let i = 1; i < n; i++) { const c = diff(ps[i - 1].s, ps[i].s); if (c >= 15 && c <= 60) cycles.push(c); }
+    const used = cycles.slice(-6);
+    let cycle, kind;
+    if (!used.length) { cycle = +D.setup.cycle || 28; kind = "set"; }
+    else { cycle = Math.round(used.reduce((a, b) => a + b, 0) / used.length); kind = used.length >= 3 ? "own" : "early"; }
+    const lens = ps.filter(p => p.e).map(p => diff(p.s, p.e) + 1).filter(l => l >= 1 && l <= 14).slice(-6);
+    const len = lens.length ? Math.max(1, Math.round(lens.reduce((a, b) => a + b, 0) / lens.length)) : (+D.setup.len || 5);
+    const spread = used.length >= 2 ? Math.max(...used) - Math.min(...used) : 0;
+    const range = spread >= 8 ? Math.min(7, Math.ceil(spread / 2)) : 0;
+    const last = ps[n - 1].s;
+    return { cycle, len, kind, range, cycles, used, lens, last, next: add(last, cycle), avgCycle: cycles.length ? (cycles.slice(-6).reduce((a, b) => a + b, 0) / Math.min(6, cycles.length)) : null, avgLen: lens.length ? lens.reduce((a, b) => a + b, 0) / lens.length : null };
+  }
+  const BASIS = {
+    set: "目前依照你設定的平均週期估算。",
+    early: "初步預測：目前依照已記錄的週期資料估算。",
+    own: "個人週期預測：依照最近數次有效週期的平均值估算。"
+  };
+  // 預測的經期日子（往後三次），已記錄的不算
+  function predSet(P) {
+    const set = new Set();
+    let s = P.next;
+    const t = today();
+    if (s < t && !ongoing()) s = t;   // 已經過了預測日還沒來：從今天起標
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < P.len; i++) { const d = add(s, i); if (!isReal(d)) set.add(d); }
+      s = add(s, P.cycle);
+    }
+    return set;
+  }
+
+  // ===== 提醒：交給 App 排通知 =====
+  function syncRemind() {
+    try {
+      if (!APP.setPeriodRemind) return;
+      const P = predict();
+      APP.setPeriodRemind(JSON.stringify({ on: !!D.remind.on, before: +D.remind.before, time: D.remind.time, next: P && !ongoing() ? P.next : "" }));
+    } catch (e) { }
+  }
+
+  // ===== 第一次使用 =====
+  function showSetup() {
+    $("setup").hidden = false; $("tabs").hidden = true;
+    document.querySelectorAll("section.page").forEach(s => s.classList.remove("on"));
+    $("suLast").max = today();
+  }
+  $("suAdd").addEventListener("click", () => {
+    if ($("suExtra").children.length >= 5) return;
+    const i = document.createElement("input"); i.type = "date"; i.max = today(); $("suExtra").appendChild(i);
+  });
+  $("suGo").addEventListener("click", () => {
+    const last = $("suLast").value, cyc = +$("suCycle").value, len = +$("suLen").value;
+    if (!last) { $("suWarn").textContent = "請先填上一次月經開始日"; return; }
+    if (!(cyc >= 15 && cyc <= 60)) { $("suWarn").textContent = "週期長度請填 15～60 天"; return; }
+    if (!(len >= 1 && len <= 14)) { $("suWarn").textContent = "經期天數請填 1～14 天"; return; }
+    D = fix({ setup: { cycle: cyc, len } });
+    const starts = new Set([last]);
+    $("suExtra").querySelectorAll("input").forEach(i => { if (i.value && i.value < last) starts.add(i.value); });
+    for (const s of starts) {
+      const end = add(s, len - 1);
+      D.periods.push({ s, e: end > today() ? null : end });
+    }
+    save();
+    $("setup").hidden = true;
+    start();
+  });
+
+  // ===== 分頁 =====
+  let page = "home";
+  function go(pg) {
+    page = pg;
+    document.querySelectorAll("section.page").forEach(s => s.classList.toggle("on", s.id === "pg-" + pg));
+    document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.pg === pg));
+    ({ home: drawHome, cal: drawCal, day: drawDay, stat: drawStat, set: drawSet })[pg]();
+    scrollTo(0, 0);
+  }
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => go(b.dataset.pg)));
+
+  // ===== 首頁 =====
+  function drawHome() {
+    const P = predict(), t = today(), on = ongoing(), ring = $("ring");
+    const last = D.periods[D.periods.length - 1];
+    const day = diff(last.s, t) + 1;
+    ring.classList.toggle("period", !!on);
+    $("ringK").textContent = "週期第";
+    $("ringV").textContent = day > 0 ? day + " 天" : "-";
+    let phase;
+    const left = diff(t, P.next);
+    if (on) phase = "🩸 經期中";
+    else if (left < 0) phase = "已超過預測日";
+    else if (left <= 7) phase = "經前一週";
+    else if (day <= P.len + 7) phase = "經期後";
+    else phase = "週期中段";
+    $("ringP").textContent = phase;
+    const box = $("nextInfo"); box.textContent = "";
+    const line = (html) => { const p = document.createElement("div"); p.innerHTML = html; box.appendChild(p); };
+    const rg = P.range ? "（前後約 " + P.range + " 天）" : "";
+    if (on) {
+      line("經期第 <b>" + day + "</b> 天，平均約 " + P.len + " 天");
+      line("下次月經預計 <b>" + mdw(add(on.s, P.cycle)) + "</b>" + rg);
+    } else if (left > 0) {
+      line("距離下次月經約 <b>" + left + "</b> 天");
+      line("預計 <b>" + mdw(P.next) + "</b> 開始" + rg);
+    } else if (left === 0) {
+      line("下次月經預計<b>今天</b>開始" + rg);
+    } else {
+      line("比預測日 " + md(P.next) + " 晚了 <b>" + (-left) + "</b> 天");
+      line("<span class='small'>週期本來就會浮動，來了記得按「月經來了」。</span>");
+    }
+    const b = document.createElement("div"); b.className = "basis";
+    b.textContent = BASIS[P.kind] + (P.range ? " 週期變化較大，預測日期可能有較大誤差，建議持續記錄。" : "");
+    box.appendChild(b);
+    $("btnPeriod").textContent = on ? "✅ 月經結束了" : "🩸 月經來了";
+  }
+  $("btnPeriod").addEventListener("click", async () => {
+    const on = ongoing(), t = today();
+    if (on) { on.e = t; save(); drawHome(); return; }
+    if (isReal(t)) { drawHome(); return; }
+    // 跟前一次相隔不到 15 天：當作同一次延續
+    const last = D.periods[D.periods.length - 1];
+    if (last && diff(endOf(last), t) <= 2) { last.e = null; }
+    else D.periods.push({ s: t, e: null });
+    save(); drawHome();
+  });
+  $("btnToday").addEventListener("click", () => { cur = today(); go("day"); });
+
+  // ===== 月曆 =====
+  let vy, vm;
+  function drawCal() {
+    const P = predict(), pred = predSet(P), t = today();
+    $("calTitle").textContent = vy + " 年 " + vm + " 月";
+    const g = $("calGrid"); g.textContent = "";
+    WK.forEach(w => { const s = document.createElement("div"); s.className = "wk"; s.textContent = w; g.appendChild(s); });
+    const first = new Date(vy, vm - 1, 1).getDay(), days = new Date(vy, vm, 0).getDate();
+    for (let i = 0; i < first; i++) g.appendChild(document.createElement("div"));
+    for (let d = 1; d <= days; d++) {
+      const k = vy + "-" + p2(vm) + "-" + p2(d), b = document.createElement("button");
+      b.type = "button"; b.className = "d"; b.textContent = d;
+      if (isReal(k)) b.classList.add("real"); else if (pred.has(k)) b.classList.add("pred");
+      if (k === t) b.classList.add("today");
+      if (hasLog(k)) b.classList.add("log");
+      b.addEventListener("click", () => { cur = k; go("day"); });
+      g.appendChild(b);
+    }
+  }
+  $("calPrev").addEventListener("click", () => { if (--vm < 1) { vm = 12; vy--; } drawCal(); });
+  $("calNext").addEventListener("click", () => { if (++vm > 12) { vm = 1; vy++; } drawCal(); });
+
+  // ===== 日記 =====
+  const FLOW = ["少量", "普通", "大量"];
+  const SYM = ["經痛", "腹脹", "頭痛", "腰痠", "乳房脹痛", "疲倦", "長痘痘", "噁心", "失眠"];
+  const MOOD = ["開心", "平靜", "焦慮", "煩躁", "低落", "易怒", "想哭"];
+  let cur = today();
+  const hasLog = k => { const r = D.days[k]; return !!(r && (r.flow || (r.sym && r.sym.length) || (r.mood && r.mood.length) || r.note)); };
+  function rec(k) { return D.days[k] || { flow: 0, sym: [], mood: [], note: "" }; }
+  function put(k, r) {
+    if (r.flow || r.sym.length || r.mood.length || r.note) D.days[k] = r; else delete D.days[k];
+    save(); $("daySaved").textContent = "已儲存";
+    clearTimeout(put.t); put.t = setTimeout(() => $("daySaved").textContent = "", 1500);
+  }
+  function chips(el, list, isOn, toggle) {
+    el.textContent = "";
+    list.forEach((name, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (isOn(name, i) ? " on" : ""); b.textContent = name;
+      b.addEventListener("click", () => { toggle(name, i); drawDay(); });
+      el.appendChild(b);
+    });
+  }
+  function drawDay() {
+    const k = cur, r = rec(k), t = today();
+    $("dayTitle").textContent = (k === t ? "今天 " : "") + parse(k).getFullYear() + "/" + mdw(k);
+    $("dayNext").disabled = k >= t; $("dayNext").style.opacity = k >= t ? .3 : 1;
+    const real = isReal(k), ip = $("dayIsPeriod");
+    ip.className = "chip" + (real ? " pon" : ""); ip.disabled = k > t;
+    chips($("flowChips"), FLOW, (n, i) => r.flow === i + 1, (n, i) => { r.flow = r.flow === i + 1 ? 0 : i + 1; put(k, r); });
+    const tog = (arr, n) => { const j = arr.indexOf(n); j < 0 ? arr.push(n) : arr.splice(j, 1); };
+    chips($("symChips"), SYM, n => r.sym.includes(n), n => { tog(r.sym, n); put(k, r); });
+    chips($("moodChips"), MOOD, n => r.mood.includes(n), n => { tog(r.mood, n); put(k, r); });
+    $("dayNote").value = r.note || "";
+  }
+  $("dayNote").addEventListener("input", () => { const r = rec(cur); r.note = $("dayNote").value; clearTimeout(drawDay.t); drawDay.t = setTimeout(() => put(cur, r), 500); });
+  $("dayPrev").addEventListener("click", () => { cur = add(cur, -1); drawDay(); });
+  $("dayNext").addEventListener("click", () => { if (cur < today()) { cur = add(cur, 1); drawDay(); } });
+  // 切換「這天是經期」：接在前後一天就併成同一次，拿掉中間一天就拆成兩次
+  $("dayIsPeriod").addEventListener("click", () => {
+    const k = cur;
+    if (k > today()) return;
+    const i = D.periods.findIndex(p => k >= p.s && k <= endOf(p));
+    if (i >= 0) {
+      const p = D.periods[i], e = endOf(p);
+      if (p.s === e) D.periods.splice(i, 1);
+      else if (k === p.s) p.s = add(k, 1);
+      else if (k === e) p.e = add(k, -1);
+      else { D.periods.splice(i + 1, 0, { s: add(k, 1), e: p.e }); p.e = add(k, -1); }
+    } else {
+      const before = D.periods.find(p => endOf(p) === add(k, -1)), after = D.periods.find(p => p.s === add(k, 1));
+      if (before && after) { before.e = after.e; D.periods.splice(D.periods.indexOf(after), 1); }
+      else if (before) before.e = k;
+      else if (after) after.s = k;
+      else D.periods.push({ s: k, e: k });
+    }
+    if (!D.periods.length) { save(); showSetup(); return; }
+    save(); drawDay();
+  });
+
+  // ===== 分析 =====
+  function drawStat() {
+    const P = predict(), ps = D.periods;
+    $("stCycle").textContent = P.avgCycle ? Math.round(P.avgCycle * 10) / 10 : "-";
+    $("stLen").textContent = P.avgLen ? Math.round(P.avgLen * 10) / 10 : "-";
+    let txt = "目前有 " + ps.length + " 次月經紀錄、" + P.cycles.length + " 個有效週期。";
+    if (!P.cycles.length) txt += " 還算不出週期，先用你設定的 " + D.setup.cycle + " 天。至少要 2 次月經開始日才能算出第一個週期。";
+    else if (P.cycles.length < 3) txt += " 資料還少，平均值僅供初步參考。";
+    else txt += " 平均週期取最近 " + P.used.length + " 個週期。";
+    if (!P.lens.length) txt += " 還沒有完整的經期紀錄，經期天數先用設定的 " + D.setup.len + " 天。";
+    $("stBasis").textContent = txt;
+    const tb = $("stRows"); tb.textContent = "";
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const p = ps[i], tr = document.createElement("tr");
+      const c = i < ps.length - 1 ? diff(p.s, ps[i + 1].s) : null;
+      const cells = [parse(p.s).getFullYear() + "/" + md(p.s), p.e ? (diff(p.s, p.e) + 1) + " 天" : "進行中", c == null ? "-" : c + " 天" + (c < 15 || c > 60 ? "（不計）" : "")];
+      cells.forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+      const td = document.createElement("td"), del = document.createElement("button");
+      del.type = "button"; del.textContent = "🗑"; del.setAttribute("aria-label", "刪除這次紀錄");
+      del.addEventListener("click", async () => {
+        if (!await zzAsk("刪除 " + parse(p.s).getFullYear() + "/" + md(p.s) + " 這次月經紀錄？", "每日日記會保留。", "刪除")) return;
+        D.periods.splice(D.periods.indexOf(p), 1); save();
+        if (!D.periods.length) { showSetup(); return; }
+        drawStat();
+      });
+      td.appendChild(del); tr.appendChild(td); tb.appendChild(tr);
+    }
+  }
+
+  // ===== 設定 =====
+  function drawSet() {
+    $("setCycle").value = D.setup.cycle; $("setLen").value = D.setup.len;
+    $("remOn").checked = !!D.remind.on; $("remBefore").value = String(D.remind.before); $("remTime").value = D.remind.time;
+    $("remNote").textContent = APP.setPeriodRemind ? "通知由手機 App 在預測日前發出，預測日會隨紀錄更新。" : "請先更新 App 到最新測試版，才能收到月經提醒。";
+    $("bkBox").hidden = true;
+  }
+  $("setCycle").addEventListener("change", () => { const v = +$("setCycle").value; if (v >= 15 && v <= 60) { D.setup.cycle = v; save(); } else $("setCycle").value = D.setup.cycle; });
+  $("setLen").addEventListener("change", () => { const v = +$("setLen").value; if (v >= 1 && v <= 14) { D.setup.len = v; save(); } else $("setLen").value = D.setup.len; });
+  $("remOn").addEventListener("change", () => { D.remind.on = $("remOn").checked; save(); });
+  $("remBefore").addEventListener("change", () => { D.remind.before = +$("remBefore").value; save(); });
+  $("remTime").addEventListener("change", () => { if ($("remTime").value) { D.remind.time = $("remTime").value; save(); } });
+  $("bkExport").addEventListener("click", async () => {
+    const txt = JSON.stringify(D);
+    $("bkBox").hidden = false; $("bkDo").hidden = true; $("bkText").value = txt; $("bkMsg").textContent = "";
+    $("bkHint").textContent = "下面是你的備份文字，已經複製。貼到筆記或傳給自己存好，換手機時用「匯入備份」貼回來。";
+    try { await navigator.clipboard.writeText(txt); } catch (e) { $("bkText").select(); try { document.execCommand("copy"); } catch (e2) { } }
+  });
+  $("bkImport").addEventListener("click", () => {
+    $("bkBox").hidden = false; $("bkDo").hidden = false; $("bkText").value = ""; $("bkMsg").textContent = "";
+    $("bkHint").textContent = "把之前匯出的備份文字貼在下面，再按匯入。匯入會取代目前的資料。";
+    $("bkText").focus();
+  });
+  $("bkDo").addEventListener("click", async () => {
+    let d; try { d = JSON.parse($("bkText").value); } catch (e) { d = null; }
+    if (!d || !Array.isArray(d.periods)) { $("bkMsg").textContent = "看不懂這段文字，請確認是完整的備份。"; return; }
+    if (!await zzAsk("用備份取代目前的資料？", "目前手機上的月經日記會被覆蓋。", "匯入")) return;
+    D = fix(d); save(); $("bkMsg").textContent = "匯入完成";
+    if (!D.periods.length) showSetup();
+  });
+  $("bkDelete").addEventListener("click", async () => {
+    if (!await zzAsk("刪除全部月經日記資料？", "所有月經紀錄、每日日記和設定都會清掉，無法復原。", "全部刪除")) return;
+    try { localStorage.removeItem(STORE); } catch (e) { }
+    D = fix(null);
+    try { if (APP.setPeriodRemind) APP.setPeriodRemind(JSON.stringify({ on: false })); } catch (e) { }
+    showSetup();
+  });
+
+  // ===== 開始 =====
+  function start() {
+    $("tabs").hidden = false;
+    [vy, vm] = today().split("-").map(Number);
+    go(/^#(home|cal|day|stat|set)$/.test(location.hash) ? location.hash.slice(1) : "home");
+    syncRemind();
+  }
+  D = fix(D);
+  if (!D.periods.length) showSetup(); else start();
+})();
+</script>
+</body>
+</html>
