@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 51,
-    "versionName": "測試版 5.8",
+    "versionCode": 52,
+    "versionName": "測試版 5.9",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "b15dfc60ba056f550c0f8dd4b727bbb26042b8fd5cb21cff17daffd83c385052",
-    "notes": "天氣小工具降雨機率說明改得更清楚"
+    "sha256": "35431657f3364bb14d37d89636112df545bedb8da235f0a3243a809924cb437f",
+    "notes": "行事曆每天可加備註，當天早上 8 點跳通知"
   }
 }
