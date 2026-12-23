@@ -245,11 +245,18 @@
         .cal-tip.below { transform: translate(-50%, 0); }
         .cal-tip.below::after { bottom: auto; top: -6px; border: 6px solid transparent; border-top: none; border-bottom-color: rgba(245,222,179,0.4); }
         /* 每天的備註：存在這台裝置（localStorage zzCalNotes） */
-        .cal-day.has-note::before { content: ""; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #8ecae6; }
+        .cal-day.has-note::before { content: ""; position: absolute; top: 5px; left: 6px; width: 6px; height: 6px; border-radius: 50%; background: #8ecae6; }
         .cal-tip .tip-memo { display: block; max-width: 220px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(245,222,179,0.3); white-space: pre-wrap; word-break: break-word; color: #dceefa; font-size: 0.8rem; text-align: left; }
         .cal-tip .tip-btns { display: flex; gap: 6px; margin-top: 6px; justify-content: center; }
         .cal-tip .tip-btns button { font: inherit; font-size: 0.75rem; padding: 3px 10px; border-radius: 999px; cursor: pointer; border: 1px solid rgba(245,222,179,0.5); background: transparent; color: #F5DEB3; }
         .cal-tip .tip-btns button.main { background: #F5DEB3; color: #0D1B2A; font-weight: 700; }
+        .cal-day.has-note .fest { display: none; }   /* 格子放不下三行小字，有備註時節日改在提示框看 */
+        .cal-day .memo { font-size: 0.66rem; color: #8ecae6; margin-top: 1px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
+        .cal-tip .tip-memo b { color: #fff; font-size: 0.85rem; }
+        .cal-tip .tip-title { display: block; width: 220px; max-width: 70vw; margin-top: 6px; box-sizing: border-box; font: inherit; font-size: 0.85rem; font-weight: 700; color: #fff; background: rgba(0,0,0,0.45); border: 1px solid rgba(245,222,179,0.4); border-radius: 6px; padding: 4px 6px; }
+        .cal-tip .tip-title.bad { border-color: #e74c3c; }
+        .cal-tip .tip-warn { display: block; color: #ff8a7a; font-size: 0.72rem; margin-top: 2px; text-align: left; }
+        .cal-tip .tip-warn[hidden] { display: none; }
         .cal-tip textarea { display: block; width: 220px; max-width: 70vw; height: 70px; margin-top: 6px; box-sizing: border-box; resize: vertical; font: inherit; font-size: 0.8rem; color: #fff; background: rgba(0,0,0,0.45); border: 1px solid rgba(245,222,179,0.4); border-radius: 6px; padding: 4px 6px; }
         .cal-tip::after {
             content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px;
@@ -818,16 +825,26 @@
         // 每天的備註：只存在這台裝置
         let notes = {};
         try { notes = JSON.parse(localStorage.getItem("zzCalNotes") || "{}") || {}; } catch (e) { notes = {}; }
+        // 每則備註 {t: 標題（必填）, b: 內容}；舊版只有文字的，第一行當標題
+        for (const k of Object.keys(notes)) if (typeof notes[k] === "string") {
+            const lines = notes[k].split("\n"), t = lines.shift().trim().slice(0, 20);
+            notes[k] = { t: t || "備註", b: lines.join("\n").trim() };
+        }
         // 手機 App：同步給 App，備註那天早上 8 點跳通知
         function syncNotes() { try { if (window.ZZ13App && ZZ13App.setCalNotes) ZZ13App.setCalNotes(JSON.stringify(notes)); } catch (e) { } }
         syncNotes();
-        function saveNote(key, text) {
-            text = text.trim();
-            if (text) notes[key] = text; else delete notes[key];
+        function saveNote(key, title, body) {
+            title = (title || "").trim(); body = (body || "").trim();
+            if (title) notes[key] = { t: title, b: body }; else delete notes[key];
             try { localStorage.setItem("zzCalNotes", JSON.stringify(notes)); } catch (e) { }
             syncNotes();
             const b = daysEl.querySelector('[data-key="' + key + '"]');
-            if (b) b.classList.toggle("has-note", !!text);
+            if (b) {
+                b.classList.toggle("has-note", !!title);
+                let el = b.querySelector(".memo");
+                if (title) { if (!el) { el = document.createElement("span"); el.className = "memo"; const f = b.querySelector(".fest"); f ? b.insertBefore(el, f) : b.appendChild(el); } el.textContent = title; }
+                else if (el) el.remove();
+            }
         }
         function hideTip() { tip.hidden = true; daysEl.querySelectorAll(".picked").forEach(b => b.classList.remove("picked")); }
 
@@ -851,6 +868,7 @@
                 b.textContent = d;
                 const ln = lunarText(vy, vm, d);
                 if (ln) b.appendChild(Object.assign(document.createElement("span"), { className: "lunar", textContent: ln }));
+                if (notes[key]) b.appendChild(Object.assign(document.createElement("span"), { className: "memo", textContent: notes[key].t }));
                 const fs = festivals(vy, vm, d);
                 if (fs.length) {
                     const f = fs[0], el = document.createElement("span");
@@ -896,21 +914,37 @@
             const btn = (text, main, fn) => { const x = document.createElement("button"); x.type = "button"; x.textContent = text; if (main) x.className = "main"; x.addEventListener("click", ev => { ev.stopPropagation(); fn(); }); return x; };
             const showMemo = () => {
                 box.innerHTML = "";
-                if (notes[key]) box.appendChild(Object.assign(document.createElement("span"), { className: "tip-memo", textContent: notes[key] }));
+                if (notes[key]) {
+                    const mm = Object.assign(document.createElement("span"), { className: "tip-memo" });
+                    mm.append(Object.assign(document.createElement("b"), { textContent: notes[key].t }));
+                    if (notes[key].b) mm.append("\n" + notes[key].b);
+                    box.appendChild(mm);
+                }
                 const row = document.createElement("div"); row.className = "tip-btns";
                 row.appendChild(btn(notes[key] ? "✏️ 編輯備註" : "＋ 新增備註", false, editMemo));
                 box.appendChild(row); place();
             };
             const editMemo = () => {
                 box.innerHTML = "";
+                const ti = document.createElement("input");
+                ti.type = "text"; ti.className = "tip-title"; ti.value = notes[key] ? notes[key].t : ""; ti.placeholder = "標題（必填）"; ti.maxLength = 20;
+                ti.setAttribute("aria-label", m + "月" + d + "日備註標題");
                 const ta = document.createElement("textarea");
-                ta.value = notes[key] || ""; ta.placeholder = "這天要記的事…"; ta.maxLength = 500;
-                ta.setAttribute("aria-label", m + "月" + d + "日備註");
-                ta.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { saveNote(key, ta.value); showMemo(); } if (ev.key === "Escape") showMemo(); });
+                ta.value = notes[key] ? notes[key].b : ""; ta.placeholder = "內容（可不填）"; ta.maxLength = 500;
+                ta.setAttribute("aria-label", m + "月" + d + "日備註內容");
+                const warn = Object.assign(document.createElement("span"), { className: "tip-warn", textContent: "請先輸入標題" });
+                warn.hidden = true;
+                const save = () => {
+                    if (!ti.value.trim()) { warn.hidden = false; ti.classList.add("bad"); ti.focus(); place(); return; }
+                    saveNote(key, ti.value, ta.value); showMemo();
+                };
+                ti.addEventListener("input", () => { warn.hidden = true; ti.classList.remove("bad"); });
+                ti.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); ta.focus(); } if (ev.key === "Escape") showMemo(); });
+                ta.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) save(); if (ev.key === "Escape") showMemo(); });
                 const row = document.createElement("div"); row.className = "tip-btns";
-                row.append(btn("儲存", true, () => { saveNote(key, ta.value); showMemo(); }), btn("取消", false, showMemo));
+                row.append(btn("儲存", true, save), btn("取消", false, showMemo));
                 if (notes[key]) row.appendChild(btn("刪除", false, () => { saveNote(key, ""); showMemo(); }));
-                box.append(ta, row); place(); ta.focus();
+                box.append(ti, warn, ta, row); place(); ti.focus();
             };
             tip.appendChild(box);
             tip.hidden = false;
@@ -935,6 +969,22 @@
         yearSel.addEventListener("change", () => { vy = +yearSel.value; render(); });
         monSel.addEventListener("change", () => { vm = +monSel.value; render(); });
         render();
+        // 網址 #cal=YYYY-MM-DD（手機小工具「編輯備註」）：跳到那個月並打開那天的提示框
+        function openFromHash() {
+            const mt = /^#cal=(\d{4})-(\d{2})-(\d{2})(?:&edit)?$/.exec(location.hash);
+            if (!mt) return;
+            vy = +mt[1]; vm = +mt[2]; render();
+            const b = daysEl.querySelector('[data-key="' + mt[1] + "-" + mt[2] + "-" + mt[3] + '"]');
+            if (!b) return;
+            cal.scrollIntoView({ block: "center" });
+            setTimeout(() => {
+                b.click();
+                if (/&edit$/.test(location.hash)) { const e = tip.querySelector(".tip-btns button"); if (e) e.click(); }
+                history.replaceState(null, "", location.pathname + location.search);
+            }, 300);
+        }
+        openFromHash();
+        window.addEventListener("hashchange", openFromHash);
     })();
 
     // 連假倒數：從行事曆的國定假日資料找出下一個 3 天以上連假

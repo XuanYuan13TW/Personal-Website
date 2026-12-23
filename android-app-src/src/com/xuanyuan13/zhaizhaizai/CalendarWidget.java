@@ -95,7 +95,7 @@ public class CalendarWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.cal_next, W.action(c, CalendarWidget.class, NEXT, id, 301));
         v.setOnClickPendingIntent(R.id.cal_title, W.action(c, CalendarWidget.class, TODAY, id, 302));
 
-        android.app.PendingIntent openApp = W.open(c, 30, "");
+        org.json.JSONObject notes = CalNotes.all(c);
         for (int i = 0; i < 42; i++) {
             int cell = c.getResources().getIdentifier("c" + i, "id", c.getPackageName());
             int d = i - lead + 1;
@@ -110,16 +110,31 @@ public class CalendarWidget extends AppWidgetProvider {
             String ln = level >= 1 ? W.lunar(day) : "";
             String num = String.valueOf(d);
             String[] fest = level >= 2 ? Festivals.of(day) : null;
+            String key = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m, d);
+            String[] note = CalNotes.get(notes, key);
+            // 有備註：數字旁藍點，農曆下方顯示標題（太長截斷），格子放不下就不顯示節日
+            String dot = note != null ? "•" : "";
+            String tl = note != null && level >= 1 ? "\n" + (note[0].length() > 4 ? note[0].substring(0, 3) + "…" : note[0]) : "";
+            if (!tl.isEmpty()) fest = null;
             String fl = fest == null ? "" : "\n" + fest[0] + fest[1];
-            SpannableString s = new SpannableString((ln.isEmpty() ? num : num + "\n" + ln) + fl);
-            int lnEnd = s.length() - fl.length();
+            SpannableString s = new SpannableString((ln.isEmpty() ? num + dot : num + dot + "\n" + ln) + tl + fl);
+            int lnEnd = s.length() - fl.length() - tl.length();
             int color = T.col(c, off2 ? GOLD : WHITE);
             s.setSpan(new ForegroundColorSpan(color), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (off2) s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (!dot.isEmpty()) {
+                s.setSpan(new ForegroundColorSpan(0xFF8ECAE6), num.length(), num.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new android.text.style.SuperscriptSpan(), num.length(), num.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            int lnStart = num.length() + dot.length() + 1;
             if (!ln.isEmpty()) {
-                s.setSpan(new RelativeSizeSpan(0.66f), num.length() + 1, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new RelativeSizeSpan(0.66f), lnStart, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(T.col(c, named ? 0xCCF1C40F : (off2 ? 0x8CF1C40F : 0x73FFFFFF))),
-                        num.length() + 1, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        lnStart, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (!tl.isEmpty()) {
+                s.setSpan(new RelativeSizeSpan(0.6f), lnEnd, lnEnd + tl.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new ForegroundColorSpan(0xFF8ECAE6), lnEnd, lnEnd + tl.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (fest != null) {
                 // 節日：「農」金色、「公」白色，後面接節日名稱
@@ -132,7 +147,12 @@ public class CalendarWidget extends AppWidgetProvider {
             v.setTextViewText(cell, s);
             boolean isToday = y == ty && m == tm && d == td;
             v.setInt(cell, "setBackgroundResource", isToday ? T.drawable(c, R.drawable.cal_today) : 0);
-            v.setOnClickPendingIntent(cell, openApp);
+            // 點日期：跳出那天的節日和備註
+            android.content.Intent di = new android.content.Intent(c, DayActivity.class)
+                    .setData(android.net.Uri.parse("zz13day://" + key))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            v.setOnClickPendingIntent(cell, android.app.PendingIntent.getActivity(c, 7300 + i, di,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE));
         }
         return v;
     }

@@ -37,6 +37,24 @@ public class CalNotes {
         try { new JSONObject(json); } catch (Exception e) { return; }
         p(c).edit().putString("notes", json).apply();
         schedule(c);
+        try { CalendarWidget.renderAll(c); } catch (Throwable ignored) { }
+    }
+
+    /** 備註 {t: 標題, b: 內容}；舊版是純文字，第一行當標題。回傳 {標題, 內容}，沒有就 null。 */
+    static String[] get(Context c, String key) { return get(all(c), key); }
+
+    static String[] get(JSONObject n, String key) {
+        Object v = n.opt(key);
+        if (v instanceof JSONObject) {
+            String t = ((JSONObject) v).optString("t", "").trim();
+            return t.isEmpty() ? null : new String[]{t, ((JSONObject) v).optString("b", "").trim()};
+        }
+        if (v instanceof String && !((String) v).trim().isEmpty()) {
+            String s = ((String) v).trim();
+            int i = s.indexOf('\n');
+            return i < 0 ? new String[]{s, ""} : new String[]{s.substring(0, i).trim(), s.substring(i + 1).trim()};
+        }
+        return null;
     }
 
     static SimpleDateFormat fmt() {
@@ -66,7 +84,7 @@ public class CalNotes {
         long now = System.currentTimeMillis(), best = Long.MAX_VALUE;
         for (Iterator<String> it = n.keys(); it.hasNext(); ) {
             String k = it.next();
-            if (n.optString(k).trim().isEmpty()) continue;
+            if (get(n, k) == null) continue;
             long t = at(k);
             if (t > now && t < best) best = t;
         }
@@ -82,12 +100,12 @@ public class CalNotes {
     /** 時間到：把今天的備註跳成通知，再排下一個。 */
     static void fire(Context c) {
         String key = fmt().format(new Date());
-        String text = all(c).optString(key, "").trim();
-        if (!text.isEmpty()) notify(c, key, text);
+        String[] note = get(c, key);
+        if (note != null) notify(c, key, note[0], note[1]);
         schedule(c);
     }
 
-    static void notify(Context c, String key, String text) {
+    static void notify(Context c, String key, String title, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("calnote") == null) {
@@ -98,11 +116,11 @@ public class CalNotes {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "calnote") : new Notification.Builder(c);
         String[] d = key.split("-");
         b.setSmallIcon(android.R.drawable.ic_menu_my_calendar)
-                .setContentTitle("📅 今天的備註（" + Integer.parseInt(d[1]) + "/" + Integer.parseInt(d[2]) + "）")
-                .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentTitle("📅 " + title)
+                .setContentText(text.isEmpty() ? "今天（" + Integer.parseInt(d[1]) + "/" + Integer.parseInt(d[2]) + "）的備註" : text)
+                .setStyle(new Notification.BigTextStyle().bigText(text.isEmpty() ? "今天（" + Integer.parseInt(d[1]) + "/" + Integer.parseInt(d[2]) + "）的備註" : text))
                 .setAutoCancel(true)
-                .setContentIntent(W.open(c, 7101, ""));
+                .setContentIntent(W.open(c, 7101, "#cal=" + key));
         nm.notify(NOTE_BASE + (key.hashCode() & 0xFF), b.build());
     }
 }
