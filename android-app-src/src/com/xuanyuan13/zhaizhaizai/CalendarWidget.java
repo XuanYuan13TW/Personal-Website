@@ -66,8 +66,8 @@ public class CalendarWidget extends AppWidgetProvider {
             // 縮矮時先拿掉節日，再拿掉農曆，格子才放得下
             java.util.Map<android.util.SizeF, RemoteViews> m = new android.util.ArrayMap<>();
             m.put(new android.util.SizeF(150f, 110f + extra), build(c, id, layout, 0, combo));
-            m.put(new android.util.SizeF(150f, 175f + extra), build(c, id, layout, 1, combo));
-            m.put(new android.util.SizeF(150f, 235f + extra), full);
+            m.put(new android.util.SizeF(150f, 190f + extra), build(c, id, layout, 1, combo));
+            m.put(new android.util.SizeF(150f, 255f + extra), full);
             AppWidgetManager.getInstance(c).updateAppWidget(id, new RemoteViews(m));
         } else AppWidgetManager.getInstance(c).updateAppWidget(id, full);
     }
@@ -128,18 +128,18 @@ public class CalendarWidget extends AppWidgetProvider {
             }
             int lnStart = num.length() + dot.length() + 1;
             if (!ln.isEmpty()) {
-                s.setSpan(new RelativeSizeSpan(0.66f), lnStart, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new RelativeSizeSpan(0.74f), lnStart, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(T.col(c, named ? 0xCCF1C40F : (off2 ? 0x8CF1C40F : 0x73FFFFFF))),
                         lnStart, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (!tl.isEmpty()) {
-                s.setSpan(new RelativeSizeSpan(0.6f), lnEnd, lnEnd + tl.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new RelativeSizeSpan(0.7f), lnEnd, lnEnd + tl.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(0xFF8ECAE6), lnEnd, lnEnd + tl.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (fest != null) {
                 // 節日：「農」金色、「公」白色，後面接節日名稱
                 int a = lnEnd + 1;
-                s.setSpan(new RelativeSizeSpan(0.6f), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new RelativeSizeSpan(0.68f), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(T.col(c, "農".equals(fest[0]) ? 0xFFF5DEB3 : 0xFFFFFFFF)), a + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(T.col(c, "農".equals(fest[0]) ? 0xB3F5DEB3 : 0x99FFFFFF)), a, a + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

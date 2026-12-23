@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 53,
-    "versionName": "測試版 6.0",
+    "versionCode": 54,
+    "versionName": "測試版 6.1",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "fd57c1c2ae7ee9dffb645d9ec84f4c14851bac01840c000ee8006e2b84ad62ee",
-    "notes": "月曆小工具顯示備註，點日期看節日和備註；備註加上必填標題"
+    "sha256": "e8ac98029c37a527c2a2a6c84ecaa062ebefa5c13e50115bbdce666f262b5529",
+    "notes": "月曆小工具字放大"
   }
 }
