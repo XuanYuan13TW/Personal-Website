@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 54,
-    "versionName": "測試版 6.1",
+    "versionCode": 55,
+    "versionName": "測試版 6.2",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "e8ac98029c37a527c2a2a6c84ecaa062ebefa5c13e50115bbdce666f262b5529",
-    "notes": "月曆小工具字放大"
+    "sha256": "b8a4152ab521056a036736b4367c6146dc7e58bea0bde938260c76ef3590b43d",
+    "notes": "月曆小工具的備註標題不再被切掉"
   }
 }

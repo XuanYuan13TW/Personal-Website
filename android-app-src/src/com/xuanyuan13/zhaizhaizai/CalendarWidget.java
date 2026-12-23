@@ -124,7 +124,7 @@ public class CalendarWidget extends AppWidgetProvider {
             if (off2) s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (!dot.isEmpty()) {
                 s.setSpan(new ForegroundColorSpan(0xFF8ECAE6), num.length(), num.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                s.setSpan(new android.text.style.SuperscriptSpan(), num.length(), num.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                // 不用 SuperscriptSpan：會把第一行撐高，最下面的標題被格子切掉一半
             }
             int lnStart = num.length() + dot.length() + 1;
             if (!ln.isEmpty()) {
