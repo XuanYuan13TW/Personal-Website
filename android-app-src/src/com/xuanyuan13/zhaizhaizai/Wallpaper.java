@@ -44,6 +44,31 @@ final class Wallpaper {
         }
     }
 
+    /** 存文字檔到「下載/宅十三助手」，Android 10 以上不用權限。回傳存好的路徑，失敗回傳空字串。 */
+    static String saveText(Activity a, String text, String name) {
+        if (Build.VERSION.SDK_INT < 29 || text == null || name == null) return "";
+        try {
+            String fn = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+            ContentResolver cr = a.getContentResolver();
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, fn);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/宅十三助手");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return "";
+            OutputStream o = cr.openOutputStream(u);
+            if (o == null) return "";
+            try { o.write(text.getBytes("UTF-8")); } finally { o.close(); }
+            v.clear();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            cr.update(u, v, null, null);
+            return "下載/宅十三助手/" + fn;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** 問要設在哪裡，再用螢幕大小的純色圖設成桌布。 */
     static void ask(final Activity a, final String hex, final Say say) {
         final int color;
