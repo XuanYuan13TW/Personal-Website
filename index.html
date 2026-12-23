@@ -1950,6 +1950,7 @@
             <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵行車模式"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">行車模式</b></button>
             <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
             <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+            <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
         </div>
         <button type="button" class="fab-main" id="fabMain" aria-label="展開十三工具" aria-expanded="false" aria-controls="fabItems"><span class="fab-txt" aria-hidden="true">十三<br>工具</span><span class="fab-x" aria-hidden="true">✕</span></button>
     </div>
@@ -2037,6 +2038,10 @@
             }
             if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(add, 0)); else setTimeout(add, 0);
         })();
+    </script>
+    <script>
+        // 月經日記只在手機 App 裡顯示（私人健康資料只存在手機）
+        if (window.ZZ13App) document.getElementById("periodFab").style.display = "inline-flex";
     </script>
     <script>
         (function () {

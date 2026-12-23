@@ -212,6 +212,9 @@ public class MainActivity extends Activity {
             public void setCalNotes(String json) { CalNotes.save(app, json); }
 
             @android.webkit.JavascriptInterface
+            public void setPeriodRemind(String json) { PeriodRemind.save(app, json); }
+
+            @android.webkit.JavascriptInterface
             public boolean driveOn() { return DriveActivity.isOn(app); }
 
             @android.webkit.JavascriptInterface

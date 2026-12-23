@@ -33,6 +33,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             return;
         }
         if (CalNotes.FIRE.equals(a)) { CalNotes.fire(c); return; }
+        if (PeriodRemind.FIRE.equals(a)) { PeriodRemind.fire(c); return; }
         if (Alarms.SKIP.equals(a)) { Alarms.skip(c, intent.getIntExtra("id", -1), intent.getLongExtra("at", 0)); return; }
         if (Alarms.UNSKIP.equals(a)) { Alarms.unskip(c, intent.getIntExtra("id", -1)); return; }
         if (AlarmService.SNOOZE.equals(a)) { AlarmService.snoozeNow(); return; }
@@ -45,5 +46,6 @@ public class AlarmReceiver extends BroadcastReceiver {
         // 開機、更新 App、改時間或時區：重新排程
         Alarms.schedule(c);
         try { CalNotes.schedule(c); } catch (Throwable ignored) { }
+        try { PeriodRemind.schedule(c); } catch (Throwable ignored) { }
     }
 }

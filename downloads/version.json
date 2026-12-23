@@ -7,10 +7,10 @@
     "notes": "更新提示改成「測試版有新內容」"
   },
   "android": {
-    "versionCode": 55,
-    "versionName": "測試版 6.2",
+    "versionCode": 56,
+    "versionName": "測試版 6.3",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "b8a4152ab521056a036736b4367c6146dc7e58bea0bde938260c76ef3590b43d",
-    "notes": "月曆小工具的備註標題不再被切掉"
+    "sha256": "fcc4500effce345b8aa5a6f742b59c14f7243e916f7a9bd1359b54bea21fafad",
+    "notes": "新增月經日記與月經提醒"
   }
 }
