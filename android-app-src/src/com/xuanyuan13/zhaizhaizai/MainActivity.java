@@ -209,6 +209,9 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public void setCalNotes(String json) { CalNotes.save(app, json); }
+
+            @android.webkit.JavascriptInterface
             public boolean driveOn() { return DriveActivity.isOn(app); }
 
             @android.webkit.JavascriptInterface

@@ -240,8 +240,17 @@
             position: absolute; z-index: 30; transform: translate(-50%, -100%);
             padding: 0.45rem 0.8rem; border-radius: 8px; white-space: nowrap;
             background: rgba(6, 14, 26, 0.96); border: 1px solid rgba(245,222,179,0.4);
-            box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-size: 0.85rem; pointer-events: none;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-size: 0.85rem;
         }
+        .cal-tip.below { transform: translate(-50%, 0); }
+        .cal-tip.below::after { bottom: auto; top: -6px; border: 6px solid transparent; border-top: none; border-bottom-color: rgba(245,222,179,0.4); }
+        /* 每天的備註：存在這台裝置（localStorage zzCalNotes） */
+        .cal-day.has-note::before { content: ""; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #8ecae6; }
+        .cal-tip .tip-memo { display: block; max-width: 220px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(245,222,179,0.3); white-space: pre-wrap; word-break: break-word; color: #dceefa; font-size: 0.8rem; text-align: left; }
+        .cal-tip .tip-btns { display: flex; gap: 6px; margin-top: 6px; justify-content: center; }
+        .cal-tip .tip-btns button { font: inherit; font-size: 0.75rem; padding: 3px 10px; border-radius: 999px; cursor: pointer; border: 1px solid rgba(245,222,179,0.5); background: transparent; color: #F5DEB3; }
+        .cal-tip .tip-btns button.main { background: #F5DEB3; color: #0D1B2A; font-weight: 700; }
+        .cal-tip textarea { display: block; width: 220px; max-width: 70vw; height: 70px; margin-top: 6px; box-sizing: border-box; resize: vertical; font: inherit; font-size: 0.8rem; color: #fff; background: rgba(0,0,0,0.45); border: 1px solid rgba(245,222,179,0.4); border-radius: 6px; padding: 4px 6px; }
         .cal-tip::after {
             content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px;
             border: 6px solid transparent; border-bottom: none; border-top-color: rgba(245,222,179,0.4);
@@ -806,6 +815,20 @@
         for (let y = 1900; y <= 2100; y++) yearSel.add(new Option(y + " 年", y));
         for (let m = 1; m <= 12; m++) monSel.add(new Option(m + " 月", m));
 
+        // 每天的備註：只存在這台裝置
+        let notes = {};
+        try { notes = JSON.parse(localStorage.getItem("zzCalNotes") || "{}") || {}; } catch (e) { notes = {}; }
+        // 手機 App：同步給 App，備註那天早上 8 點跳通知
+        function syncNotes() { try { if (window.ZZ13App && ZZ13App.setCalNotes) ZZ13App.setCalNotes(JSON.stringify(notes)); } catch (e) { } }
+        syncNotes();
+        function saveNote(key, text) {
+            text = text.trim();
+            if (text) notes[key] = text; else delete notes[key];
+            try { localStorage.setItem("zzCalNotes", JSON.stringify(notes)); } catch (e) { }
+            syncNotes();
+            const b = daysEl.querySelector('[data-key="' + key + '"]');
+            if (b) b.classList.toggle("has-note", !!text);
+        }
         function hideTip() { tip.hidden = true; daysEl.querySelectorAll(".picked").forEach(b => b.classList.remove("picked")); }
 
         function render() {
@@ -836,13 +859,15 @@
                     b.appendChild(el);
                 }
                 b.dataset.key = key;
+                if (notes[key]) b.classList.add("has-note");
                 b.setAttribute("aria-label", vm + "月" + d + "日 " + (name || (off ? "週末假日" : "平日")) + (ln ? " 農曆" + ln : "") + fs.map(f => (f.lunar ? " 農曆節日" : " 公曆節日") + f.f).join(""));
                 frag.appendChild(b);
             }
             daysEl.replaceChildren(frag);
             note.textContent = DATA_YEARS.includes(vy)
                 ? "國定假日依行政院人事行政總處公告的 " + vy + " 年辦公日曆表標示。"
-                : "國定假日目前收錄 " + DATA_YEARS[0] + "–" + DATA_YEARS[DATA_YEARS.length - 1] + " 年（已公告年份），其他年份只標示週末。";
+                : "國定假日目前收錄 " + DATA_YEARS[0] + "–" + DATA_YEARS[DATA_YEARS.length - 1] + " 年（已公告年份），其他年份只標示週末。"
+            note.textContent += "點日期可加備註，只存在這台裝置" + (window.ZZ13App && ZZ13App.setCalNotes ? "，當天早上 8 點會跳通知。" : "，手機 App 會在當天早上 8 點跳通知。");
         }
 
         daysEl.addEventListener("click", e => {
@@ -867,16 +892,43 @@
             tip.append(dEl, nEl);
             for (const f of festivals(y, m, d)) tip.appendChild(Object.assign(document.createElement("span"), { className: "tip-fest", textContent: (f.lunar ? "農曆節日：" : "公曆節日：") + f.f }));
             tip.append(lEl);
+            const key = b.dataset.key, box = document.createElement("div");
+            const btn = (text, main, fn) => { const x = document.createElement("button"); x.type = "button"; x.textContent = text; if (main) x.className = "main"; x.addEventListener("click", ev => { ev.stopPropagation(); fn(); }); return x; };
+            const showMemo = () => {
+                box.innerHTML = "";
+                if (notes[key]) box.appendChild(Object.assign(document.createElement("span"), { className: "tip-memo", textContent: notes[key] }));
+                const row = document.createElement("div"); row.className = "tip-btns";
+                row.appendChild(btn(notes[key] ? "✏️ 編輯備註" : "＋ 新增備註", false, editMemo));
+                box.appendChild(row); place();
+            };
+            const editMemo = () => {
+                box.innerHTML = "";
+                const ta = document.createElement("textarea");
+                ta.value = notes[key] || ""; ta.placeholder = "這天要記的事…"; ta.maxLength = 500;
+                ta.setAttribute("aria-label", m + "月" + d + "日備註");
+                ta.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { saveNote(key, ta.value); showMemo(); } if (ev.key === "Escape") showMemo(); });
+                const row = document.createElement("div"); row.className = "tip-btns";
+                row.append(btn("儲存", true, () => { saveNote(key, ta.value); showMemo(); }), btn("取消", false, showMemo));
+                if (notes[key]) row.appendChild(btn("刪除", false, () => { saveNote(key, ""); showMemo(); }));
+                box.append(ta, row); place(); ta.focus();
+            };
+            tip.appendChild(box);
             tip.hidden = false;
-            const cr = cal.getBoundingClientRect(), br = b.getBoundingClientRect();
-            let left = br.left - cr.left + br.width / 2;
-            tip.style.left = left + "px";
-            tip.style.top = (br.top - cr.top - 8) + "px";
-            const tr = tip.getBoundingClientRect();
-            if (tr.left < cr.left + 4) tip.style.left = (left + (cr.left + 4 - tr.left)) + "px";
-            if (tr.right > cr.right - 4) tip.style.left = (left - (tr.right - cr.right + 4)) + "px";
+            // 放在日期上方，上面空間不夠就放到下方（月曆外面會被裁掉）
+            function place() {
+                const cr = cal.getBoundingClientRect(), br = b.getBoundingClientRect();
+                const left = br.left - cr.left + br.width / 2;
+                tip.classList.remove("below");
+                tip.style.left = left + "px";
+                tip.style.top = (br.top - cr.top - 8) + "px";
+                let tr = tip.getBoundingClientRect();
+                if (tr.top < cr.top + 4) { tip.classList.add("below"); tip.style.top = (br.bottom - cr.top + 8) + "px"; tr = tip.getBoundingClientRect(); }
+                if (tr.left < cr.left + 4) tip.style.left = (left + (cr.left + 4 - tr.left)) + "px";
+                if (tr.right > cr.right - 4) tip.style.left = (left - (tr.right - cr.right + 4)) + "px";
+            }
+            showMemo();
         });
-        document.addEventListener("click", e => { if (!e.target.closest(".cal-day")) hideTip(); });
+        document.addEventListener("click", e => { if (!e.target.closest(".cal-day") && !e.target.closest(".cal-tip")) hideTip(); });
         document.getElementById("calPrev").addEventListener("click", () => { if (--vm < 1) { vm = 12; vy--; } if (vy < 1900) { vy = 1900; vm = 1; } render(); });
         document.getElementById("calNext").addEventListener("click", () => { if (++vm > 12) { vm = 1; vy++; } if (vy > 2100) { vy = 2100; vm = 12; } render(); });
         document.getElementById("calToday").addEventListener("click", () => { [vy, vm] = todayKey().split("-").map(Number); render(); });
