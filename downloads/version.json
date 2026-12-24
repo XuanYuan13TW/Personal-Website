@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 16,
-    "name": "測試版 3.4",
+    "version": 17,
+    "name": "測試版 3.5",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "6d3775d9d6950ae7174ef17b2bd00b43d58a284121e246dfcd4ecce71765fd93",
-    "notes": "網路檢測修正授權按鈕被藏起來、新算法沒啟動的問題，並顯示啟動失敗代碼"
+    "sha256": "827b67a5e03393ec2673f5e3deff205943e074ef73a52fe4e5a1e7d03849661f",
+    "notes": "修正舊版還在背景執行時更新失敗，更新後桌面精靈和桌布會自動換成新版"
   },
   "android": {
     "versionCode": 60,

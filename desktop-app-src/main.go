@@ -273,8 +273,8 @@ func runMain() {
 	v.Init(linkScript)
 	v.Init(widgetButtonScript)
 	load(v, siteURL)
-	autoUpdate(func(name string) {
-		v.Dispatch(func() { v.Eval(updatedToast(name)) })
+	autoUpdate(func() {
+		v.Dispatch(func() { v.Eval(updatedToast()) })
 	})
 	v.Run()
 }
@@ -683,9 +683,9 @@ func runWidget() {
 	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
 	_ = v.Bind("widgetClose", func() { v.Dispatch(func() { v.Terminate() }) })
 	// 自動更新完成：桌面精靈重新啟動成新版
-	autoUpdate(func(name string) {
+	autoUpdate(func() {
 		v.Dispatch(func() {
-			t.balloon("宅十三助手已自動更新", "桌面精靈會重新開啟成新版 "+name+"。")
+			t.balloon("宅十三助手已自動更新", "測試版有新內容，桌面精靈會重新開啟。")
 			restartSelf("--widget", "--after-update")
 			v.Terminate()
 		})
@@ -750,8 +750,7 @@ func runWidget() {
 }
 
 // 主程式右下角的「已更新」提示
-func updatedToast(name string) string {
-	_ = name
+func updatedToast() string {
 	msg := "宅十三助手測試版有新內容，已自動更新，下次開啟生效"
 	return `(function(){var d=document.createElement("div");d.textContent=` + fmt.Sprintf("%q", msg) + `;` +
 		`d.style.cssText="position:fixed;right:20px;bottom:24px;z-index:99999;padding:10px 16px;border-radius:12px;background:rgba(6,14,26,.92);color:#F5DEB3;border:1px solid rgba(245,222,179,.5);font:600 14px 'Microsoft JhengHei',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45)";` +
