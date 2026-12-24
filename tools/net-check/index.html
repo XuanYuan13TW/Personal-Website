@@ -305,7 +305,9 @@
     function drawCompare(h60) {
       const n = v => Math.round(v).toLocaleString("en-US"), sec = Math.round(h60.span);
       const list = h60.list.map(p => ({ ...p, sum: p.allRx + p.allTx })).filter(p => p.sum >= 1).sort((a, b) => b.sum - a.sum).slice(0, 30);
-      $("exeNote").textContent = "跟資源監視器「網路」分頁最上面那份程式清單對照，那裡每個程式編號（PID）各一列。" + (sec < 55 ? "剛開始收集，等滿 1 分鐘再比（現在 " + sec + " 秒）。" : "×2 代表有兩個同名程式，要加起來比。") + "網頁引擎 msedgewebview2 算在開啟的程式名下。";
+      $("exeNote").textContent = "跟資源監視器「網路」分頁最上面那份程式清單對照，那裡每個程式編號（PID）各一列。" + "×2 代表有兩個同名程式，要加起來比。" + "網頁引擎 msedgewebview2 算在開啟的程式名下。";
+      // 資源監視器是 1 分鐘平均，沒收集滿就比一定對不上，先不顯示數字
+      if (sec < 56) { $("procTable").innerHTML = '<div class="box">收集中，再等 ' + Math.max(1, 58 - sec) + " 秒。滿 1 分鐘才能跟資源監視器比，這段時間請不要離開這一頁。</div>"; return; }
       $("procTable").innerHTML = "<table><tr><th>程式</th><th>傳送（B/秒）</th><th>接收（B/秒）</th><th>總計（B/秒）</th></tr>" + list.map(p => "<tr><td>" + esc(p.name) + (p.pids > 1 ? ' <span class="muted">×' + p.pids + "</span>" : "") + "</td><td>" + n(p.allTx) + "</td><td>" + n(p.allRx) + "</td><td>" + n(p.sum) + "</td></tr>").join("") + "</table>";
     }
     function draw({ s, h60 }) {
