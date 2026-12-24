@@ -71,6 +71,14 @@ type conn struct {
 	v6     *tcp6Row
 }
 
+// 連到這台電腦自己，沒有出網路
+func (c conn) loopback() bool {
+	if c.v6 != nil {
+		return loopback(c.v6.LocalAddr[:], c.v6.RemoteAddr[:])
+	}
+	return loopback((*[4]byte)(unsafe.Pointer(&c.v4.LocalAddr))[:], (*[4]byte)(unsafe.Pointer(&c.v4.RemoteAddr))[:])
+}
+
 type NetProc struct {
 	Name   string  `json:"name"`
 	Pids   int     `json:"pids"`
@@ -86,6 +94,7 @@ type NetSnap struct {
 	Procs   []NetProc `json:"procs"`
 	Stats   bool      `json:"stats"`  // 有沒有流量資料
 	Engine  string    `json:"engine"` // etw：核心事件（含 UDP），estats：只有 TCP
+	NoLoop  bool      `json:"noLoop"` // 已扣掉本機程式互傳
 	Helper  bool      `json:"helper"` // 系統管理員小程式有在跑
 	Fail    uint64    `json:"fail"`   // 核心事件啟動失敗代碼，見 netetw.go
 	NicRx   float64   `json:"nicRx"`  // 整張網卡每秒收發，不需要權限
@@ -101,6 +110,7 @@ var (
 	nicLast   [2]uint64
 	nicIdx    uint32
 	nameCache = map[uint32]string{}
+	nameTime  time.Time
 )
 
 func tableBuf(proc *windows.LazyProc, af, class uintptr) []byte {
@@ -257,15 +267,39 @@ func procName(pid uint32) string {
 			name = filepath.Base(windows.UTF16ToString(buf[:size]))
 		}
 		windows.CloseHandle(h)
-	} else if n := snapshotNames()[pid]; n != "" {
+	} else if n := procTree()[pid].name; n != "" {
 		name = n // 受保護的系統服務打不開，改從程序清單拿名稱
+	}
+	if strings.EqualFold(name, "msedgewebview2.exe") {
+		name = webviewHost(pid, name)
 	}
 	nameCache[pid] = name
 	return name
 }
 
-func snapshotNames() map[uint32]string {
-	m := map[uint32]string{}
+// 網頁引擎 msedgewebview2 是別的程式開的，往上找到開它的程式，流量算在那個程式
+func webviewHost(pid uint32, name string) string {
+	tree := procTree()
+	for i := 0; i < 8; i++ {
+		p, ok := tree[tree[pid].parent]
+		if !ok {
+			return name
+		}
+		if !strings.EqualFold(p.name, name) {
+			return p.name
+		}
+		pid = tree[pid].parent
+	}
+	return name
+}
+
+type procNode struct {
+	name   string
+	parent uint32
+}
+
+func procTree() map[uint32]procNode {
+	m := map[uint32]procNode{}
 	h, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return m
@@ -274,7 +308,7 @@ func snapshotNames() map[uint32]string {
 	e := windows.ProcessEntry32{}
 	e.Size = uint32(unsafe.Sizeof(e))
 	for err = windows.Process32First(h, &e); err == nil; err = windows.Process32Next(h, &e) {
-		m[e.ProcessID] = windows.UTF16ToString(e.ExeFile[:])
+		m[e.ProcessID] = procNode{windows.UTF16ToString(e.ExeFile[:]), e.ParentProcessID}
 	}
 	return m
 }
@@ -282,10 +316,10 @@ func snapshotNames() map[uint32]string {
 func netSnapshot() NetSnap {
 	netMu.Lock()
 	defer netMu.Unlock()
-	if len(nameCache) > 2000 {
-		nameCache = map[uint32]string{}
-	}
 	now := time.Now()
+	if now.Sub(nameTime) > 30*time.Second { // 程式關掉後編號會給別的程式用，定期重查
+		nameCache, nameTime = map[uint32]string{}, now
+	}
 	dt := now.Sub(netLastT).Seconds()
 	conns := listTCP()
 	udp := udpCounts()
@@ -311,6 +345,9 @@ func netSnapshot() NetSnap {
 	readable := map[*agg]bool{}
 	cur := map[string][2]uint64{}
 	for _, c := range conns {
+		if c.loopback() {
+			continue
+		}
 		a := get(c.pid)
 		a.p.Conns++
 		a.remotes[c.remote] = true
@@ -345,7 +382,7 @@ func netSnapshot() NetSnap {
 		}
 	}
 	pidLast = perPid
-	snap := NetSnap{Stats: engine != "", Engine: engine, Elapsed: dt}
+	snap := NetSnap{NoLoop: true, Stats: engine != "", Engine: engine, Elapsed: dt}
 	snap.Helper, snap.Fail = netHelperState()
 	rx, tx, idx := nicOctets()
 	if idx != 0 && idx == nicIdx && fresh && rx >= nicLast[0] && tx >= nicLast[1] {
