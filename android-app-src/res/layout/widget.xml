@@ -15,15 +15,13 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <TextClock
+        <TextClock android:fontFamily="@font/zzpixel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:format12Hour="HH:mm"
             android:format24Hour="HH:mm"
             android:textColor="#FFFFFF"
             android:textSize="36sp"
-            android:textStyle="bold"
-            android:fontFamily="monospace"
             android:includeFontPadding="false" />
 
         <LinearLayout

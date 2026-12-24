@@ -7,10 +7,10 @@
     "notes": "新增網路檢測：可看各程式的連線與即時流量"
   },
   "android": {
-    "versionCode": 58,
-    "versionName": "測試版 6.5",
+    "versionCode": 59,
+    "versionName": "測試版 6.6",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "6b6cfa87965e5e5c007793dd9c3cc685ef54c377bd04f82f6acc36a00ddfb2b6",
-    "notes": "新增網路檢測：可看各 App 的網路用量"
+    "sha256": "07fd7d47fb639c136ff38a4a68a37eca525c468d88bab466c2507dc65b4353dc",
+    "notes": "桌面小工具改成像素幾何風格"
   }
 }
