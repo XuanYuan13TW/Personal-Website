@@ -840,21 +840,19 @@
         const dateEl = document.getElementById("clockDate");
         const timeFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
         const hmFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-        // 電腦版桌布：預設不顯示秒數，一分鐘才重畫一次（桌布模式面板可以打開秒數）
-        const wallSec = () => { try { return JSON.parse(localStorage.getItem("zzWallCfg") || "{}").sec === 1; } catch (e) { return false; } };
+        // 電腦版桌布一律不顯示秒數，一分鐘才重畫一次，省效能（cyrus 2026-12-24 要求）
         const dateFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "long", day: "numeric", weekday: "long" });
         // 文字有變才寫入，日期一天只變一次，減少重畫
         let lastT = "", lastD = "", timer = 0;
         function tick() {
             clearTimeout(timer);
             const now = new Date();
-            const sec = !window.__zzWallpaper || wallSec();
+            const sec = !window.__zzWallpaper;
             const t = (sec ? timeFmt : hmFmt).format(now), d = dateFmt.format(now);
             if (t !== lastT) timeEl.textContent = lastT = t;
             if (d !== lastD) dateEl.textContent = lastD = d;
             timer = setTimeout(tick, sec ? 1000 - now.getMilliseconds() : 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 20);
         }
-        window.__zzClockTick = tick;
         tick();
     })();
 
@@ -2289,7 +2287,7 @@
             if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(add, 0)); else setTimeout(add, 0);
         })();
     </script>
-    <script src="js/wall-panel.js?v=20261224y"></script>
+    <script src="js/wall-panel.js?v=20261224z"></script>
     <script>
         // 重新整理按鈕只在電腦版（exe 沒有網址列和 F5 提示），放在十三工具上面
         if (window.zzWallToggle || window.openWidget) {
