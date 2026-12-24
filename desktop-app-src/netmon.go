@@ -86,6 +86,8 @@ type NetSnap struct {
 	Procs   []NetProc `json:"procs"`
 	Stats   bool      `json:"stats"`  // 有沒有流量資料
 	Engine  string    `json:"engine"` // etw：核心事件（含 UDP），estats：只有 TCP
+	Helper  bool      `json:"helper"` // 系統管理員小程式有在跑
+	Fail    uint64    `json:"fail"`   // 核心事件啟動失敗代碼，見 netetw.go
 	NicRx   float64   `json:"nicRx"`  // 整張網卡每秒收發，不需要權限
 	NicTx   float64   `json:"nicTx"`
 	Elapsed float64   `json:"elapsed"`
@@ -344,6 +346,7 @@ func netSnapshot() NetSnap {
 	}
 	pidLast = perPid
 	snap := NetSnap{Stats: engine != "", Engine: engine, Elapsed: dt}
+	snap.Helper, snap.Fail = netHelperState()
 	rx, tx, idx := nicOctets()
 	if idx != 0 && idx == nicIdx && fresh && rx >= nicLast[0] && tx >= nicLast[1] {
 		snap.NicRx, snap.NicTx = float64(rx-nicLast[0])/dt, float64(tx-nicLast[1])/dt

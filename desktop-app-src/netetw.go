@@ -27,7 +27,7 @@ var (
 var kernelNetwork = windows.GUID{Data1: 0x7DD42A49, Data2: 0x5329, Data3: 0x4832, Data4: [8]byte{0x8D, 0xFD, 0x43, 0xD9, 0x79, 0x15, 0x3A, 0x88}}
 
 const (
-	netShmName  = `Local\ZhaiZhaiZai13Net`
+	netShmName  = `Local\ZhaiZhaiZai13Net2`
 	netSession  = "ZhaiZhaiZai13Net"
 	netMaxPids  = 2000
 	netIdle     = 10 // 主程式幾秒沒讀就暫停追蹤
@@ -41,6 +41,7 @@ type netShm struct {
 	want  uint64 // 主程式最後一次讀取的時間（秒）
 	alive uint64 // 小程式最後一次更新的時間（秒）
 	etw   uint64 // 1：已經收到核心事件
+	fail  uint64 // 核心事件啟動失敗：步驟*1000000+Windows 錯誤碼，0 代表沒失敗
 	count uint64
 	slots [netMaxPids]netSlot
 }
@@ -150,29 +151,39 @@ func (t *netTracer) onEvent(rec unsafe.Pointer) uintptr {
 	return 0
 }
 
+// 記下哪一步失敗，畫面會顯示，方便回報
+func (t *netTracer) failed(step int, code uintptr) bool {
+	atomic.StoreUint64(&t.shm.fail, uint64(step)*1000000+uint64(code)%1000000)
+	return false
+}
+
 // 開始追蹤，成功就在背景一直收到停止為止
 func (t *netTracer) start() bool {
 	stopNetTrace() // 上次沒關乾淨的先停掉
 	var session uint64
 	p := newTraceProps()
 	if r, _, _ := procStartTrace.Call(uintptr(unsafe.Pointer(&session)), uintptr(unsafe.Pointer(utf16(netSession))), uintptr(unsafe.Pointer(p))); r != 0 {
-		return false
+		return t.failed(1, r)
 	}
 	// 關鍵字 0x10 是 IPv4，0x20 是 IPv6
 	if r, _, _ := procEnableTrace.Call(uintptr(session), uintptr(unsafe.Pointer(&kernelNetwork)), 1, 5, 0x30, 0, 0, 0); r != 0 {
 		stopNetTrace()
-		return false
+		return t.failed(2, r)
 	}
 	lf := &traceLogfile{LoggerName: utf16(netSession), Mode: 0x100 | 0x10000000, Callback: t.callback}
-	h, _, _ := procOpenTrace.Call(uintptr(unsafe.Pointer(lf)))
+	h, _, oerr := procOpenTrace.Call(uintptr(unsafe.Pointer(lf)))
 	if uint64(h) == traceClosed {
 		stopNetTrace()
-		return false
+		code, _ := oerr.(windows.Errno)
+		return t.failed(3, uintptr(code))
 	}
+	atomic.StoreUint64(&t.shm.fail, 0)
 	t.running.Store(true)
 	go func() {
 		hs := [1]uint64{uint64(h)}
-		procProcessTrace.Call(uintptr(unsafe.Pointer(&hs[0])), 1, 0, 0)
+		if r, _, _ := procProcessTrace.Call(uintptr(unsafe.Pointer(&hs[0])), 1, 0, 0); r != 0 {
+			t.failed(4, r)
+		}
 		procCloseTrace.Call(h)
 		t.running.Store(false)
 	}()
@@ -197,6 +208,7 @@ func runNetEnable(parent uint32) {
 	if shm != nil {
 		atomic.StoreUint64(&shm.etw, 0)
 		atomic.StoreUint64(&shm.count, 0)
+		atomic.StoreUint64(&shm.fail, 0)
 		t = &netTracer{shm: shm, slot: map[uint32]*netSlot{}}
 		t.callback = windows.NewCallback(func(rec unsafe.Pointer) uintptr { return t.onEvent(rec) })
 	}
@@ -260,6 +272,17 @@ func readNetShm() (map[uint32][2]uint64, bool) {
 		out[uint32(atomic.LoadUint64(&s.pid))] = [2]uint64{atomic.LoadUint64(&s.rx), atomic.LoadUint64(&s.tx)}
 	}
 	return out, true
+}
+
+// 系統管理員小程式有沒有在跑，以及核心事件啟動失敗的代碼
+func netHelperState() (running bool, fail uint64) {
+	if netView == nil {
+		return false, 0
+	}
+	if nowSec()-atomic.LoadUint64(&netView.alive) > 5 {
+		return false, 0
+	}
+	return true, atomic.LoadUint64(&netView.fail)
 }
 
 // 對外那張網卡的累計收發量，不需要系統管理員
