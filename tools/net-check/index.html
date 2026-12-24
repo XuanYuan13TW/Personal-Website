@@ -140,41 +140,53 @@
     return wins.length >= 3 ? p90(wins) : bytes * 8 / (el / 1000) / 1e6;
   }
 
-  // ---------- 上傳：3 條連線反覆上傳 2 MB，用進度事件算速度 ----------
+  // ---------- 上傳：6 條連線反覆上傳，只算伺服器確認收到的量 ----------
+  // 瀏覽器的上傳進度是「交給系統」的量，還沒真的送出去，拿來算會偏高
   async function upload(onRate) {
-    const DUR = 10000, WARM = 2000, STREAMS = 6, SIZE = 4 * 1024 * 1024;
-    const blob = new Blob([new Uint8Array(SIZE).map(() => Math.random() * 256)]);
-    let bytes = 0, warmBytes = 0, t0 = performance.now(), warmed = false;
-    const xhrs = [];
+    const DUR = 10000, WARM = 2000, STREAMS = 6, MIN = 128 * 1024, MAX = 16 * 1024 * 1024;
+    const rnd = new Uint8Array(1024 * 1024);
+    for (let i = 0; i < rnd.length; i += 65536) crypto.getRandomValues(rnd.subarray(i, i + 65536));
+    const blob = new Blob(Array(MAX / rnd.length).fill(rnd));
+    const t0 = performance.now(), xhrs = new Set(), acks = [];   // acks：每份送達的時間和大小
     const end = () => performance.now() - t0 > DUR || stopFlag;
-    function one() {
+    // 從暖機後第一份送達算到最後一份送達，第一份本身不算
+    const rate = () => {
+      const w = acks.filter(a => a.t - t0 >= WARM), use = w.length > STREAMS ? w : acks;
+      if (use.length < 2) return 0;
+      const sec = (use[use.length - 1].t - use[0].t) / 1000;
+      return sec > 0 ? use.slice(1).reduce((n, a) => n + a.n, 0) * 8 / sec / 1e6 : 0;
+    };
+    function one(size) {
       return new Promise(res => {
-        const x = new XMLHttpRequest(); xhrs.push(x);
-        let last = 0;
-        x.upload.onprogress = e => { bytes += e.loaded - last; last = e.loaded; if (end()) x.abort(); };
-        x.onloadend = () => { if (last < SIZE && x.status >= 200 && x.status < 300) bytes += SIZE - last; res(); };
+        const x = new XMLHttpRequest(); xhrs.add(x);
+        x.onloadend = () => {
+          xhrs.delete(x);
+          const ok = x.status >= 200 && x.status < 300;
+          if (ok) acks.push({ t: performance.now(), n: size });
+          res(ok);
+        };
         x.open("POST", HOST + "/__up?r=" + Math.random());
-        x.send(blob);
+        x.send(blob.slice(0, size));
       });
     }
-    async function stream() { while (!end()) { await one(); } }
-    // 每 0.5 秒取一次區間速度，結果取第 90 百分位（跟 fast.com 一樣看跑滿時的速度，不被暖機和偶發停頓拉低）
-    const wins = []; let lastB = 0, lastT = t0;
-    const tick = setInterval(() => {
-      const now = performance.now(), el = now - t0;
-      if (!warmed && el > WARM) { warmed = true; warmBytes = bytes; }
-      if (now - lastT >= 500) {
-        const r = (bytes - lastB) * 8 / ((now - lastT) / 1000) / 1e6;
-        if (warmed) wins.push(r);
-        lastB = bytes; lastT = now;
-        onRate(warmed ? p90(wins) : r);
+    async function stream() {
+      let size = MIN;
+      while (!end()) {
+        const s = performance.now();
+        if (!await one(size)) { if (!end()) await sleep(200); continue; }
+        // 每份調整到大約 0.8 秒送完：太大更新慢，太小浪費在來回等待
+        size = Math.round(Math.min(MAX, Math.max(MIN, size * Math.min(4, 800 / (performance.now() - s)))));
       }
-    }, 100);
+    }
+    const tick = setInterval(() => {
+      const r = rate(); if (r) onRate(r);
+      if (end()) xhrs.forEach(x => x.abort());
+    }, 300);
     await Promise.all(Array.from({ length: STREAMS }, stream));
     clearInterval(tick);
-    xhrs.forEach(x => { try { x.abort(); } catch (e) { } });
-    const el = performance.now() - t0;
-    return wins.length >= 3 ? p90(wins) : bytes * 8 / (el / 1000) / 1e6;
+    const r = rate();
+    if (!r && !stopFlag) throw new Error("upload");
+    return r;
   }
 
   function grade(d, u, p) {
