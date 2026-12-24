@@ -309,7 +309,7 @@
         .wx-grid b { display: block; margin-top: 0.15rem; font-size: 1rem; font-variant-numeric: tabular-nums; }
         .wx-grid b small { font-size: 0.7rem; font-weight: 400; color: rgba(255,255,255,0.6); margin-left: 0.1rem; }
         .wx-foot { margin-top: 0.6rem; font-size: 0.72rem; color: rgba(255,255,255,0.45); }
-        .wx-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; margin-top: 0.6rem; }
+        .wx-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; margin-top: 0.6rem; }
         .wx-week div { background: rgba(245,222,179,0.05); border-radius: 10px; padding: 0.35rem 0.1rem; text-align: center; font-size: 0.72rem; line-height: 1.35; }
         .wx-week .d { color: rgba(255,255,255,0.6); }
         .wx-week .md { display: block; font-size: 0.62rem; color: rgba(255,255,255,0.45); font-variant-numeric: tabular-nums; }
@@ -375,9 +375,9 @@
         .wx-col { display: none; }
         @media (min-width: 1240px) and (orientation: landscape) {
             .widget-row { width: min(98vw, 1240px); flex-wrap: nowrap; }
-            .wx-col { display: flex; flex-direction: column; gap: 1rem; width: 340px; flex: none; }
+            .wx-col { display: flex; flex-direction: column; gap: 1rem; width: max(340px, min(400px, calc(98vw - 840px))); flex: none; }   /* cyrus 要求七天方塊寬一點 */
             .wx-col .weather { width: 100%; margin-top: 0; }
-            .widget-row .left-col { width: 380px; flex: none; }
+            .widget-row .left-col { width: 360px; flex: none; }
             .widget-row .cal-col { width: 440px; flex: none; }
         }
         .holiday-countdown {
