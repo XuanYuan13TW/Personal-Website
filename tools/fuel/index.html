@@ -270,10 +270,10 @@
     if (editId) {
       const r = R().find(x => x.id === editId);
       if (r) { const keepPr = r.g === g ? r.pr : pr; Object.assign(r, { d, amt, km, g, pr: keepPr }); }
-      save(); resetForm(); msg("✅ 已更新");
+      pickKey.month = d.slice(0, 7); pickKey.year = d.slice(0, 4); save(); resetForm(); msg("✅ 已更新");
     } else {
       R().push({ id: newId(), d, amt, km, g, pr });
-      save(); resetForm(); msg("✅ 已新增");
+      pickKey.month = d.slice(0, 7); pickKey.year = d.slice(0, 4); save(); resetForm(); msg("✅ 已新增");
     }
   });
   $("fCancel").addEventListener("click", () => { resetForm(); msg(""); });
