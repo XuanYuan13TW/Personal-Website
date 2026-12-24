@@ -165,6 +165,10 @@ button:hover{background:#fff0cf}
 <button id="x" style="display:none" onclick="window.widgetClose()">關閉</button></div>
 <script>if(window.widgetClose)document.getElementById("x").style.display="inline-block";</script></body></html>`
 
+const loadingPage = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><style>
+html,body{height:100%;margin:0}body{background:#0D1B2A;color:#F5DEB3;font-family:"Microsoft JhengHei",sans-serif;display:flex;align-items:center;justify-content:center}
+</style></head><body>載入中…</body></html>`
+
 func online() bool {
 	c := &http.Client{Timeout: 8 * time.Second}
 	resp, err := c.Head(siteURL)
@@ -217,31 +221,41 @@ func newView(title string, w, h uint, sub string) webview2.WebView {
 }
 
 func load(v webview2.WebView, url string) {
+	// 網站有離線快取（sw.js）：曾經在有網路時打開過，就算現在沒網路也直接開，用存著的頁面
+	mark := filepath.Join(dataDir(""), "offline_ready_"+filepath.Base(url))
+	if url == siteURL {
+		mark = filepath.Join(dataDir(""), "offline_ready_main")
+	}
 	_ = v.Bind("retry", func() {
 		go func() {
 			ok := online()
 			v.Dispatch(func() {
 				if ok {
 					v.Navigate(url)
+					_ = os.WriteFile(mark, []byte("1"), 0o644)
 				} else {
 					v.SetHtml(offlinePage)
 				}
 			})
 		}()
 	})
-	// 網站有離線快取（sw.js）：曾經在有網路時打開過，就算現在沒網路也直接開，用存著的頁面
-	mark := filepath.Join(dataDir(""), "offline_ready_"+filepath.Base(url))
-	if url == siteURL {
-		mark = filepath.Join(dataDir(""), "offline_ready_main")
-	}
-	if online() {
+	if _, err := os.Stat(mark); err == nil {
 		v.Navigate(url)
-		_ = os.WriteFile(mark, []byte("1"), 0o644)
-	} else if _, err := os.Stat(mark); err == nil {
-		v.Navigate(url)
-	} else {
-		v.SetHtml(offlinePage)
+		return
 	}
+	// 第一次開：先確認連得到網站。在背景確認，網路慢的時候視窗才不會卡住
+	v.SetHtml(loadingPage)
+	go func() {
+		ok := online()
+		v.Dispatch(func() {
+			if ok {
+				v.Navigate(url)
+				_ = os.WriteFile(mark, []byte("1"), 0o644)
+			} else {
+				v.SetHtml(offlinePage)
+			}
+		})
+	}()
 }
 
 func startWidgetProcess() {

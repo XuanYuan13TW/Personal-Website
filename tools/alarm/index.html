@@ -6,7 +6,7 @@
   <title>鬧鐘 — 宅宅仔十三</title>
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
-  <script src="../../js/theme.js?v=20261225a"></script>
+  <script src="../../js/theme.js?v=20261225c"></script>
   <script src="../../js/ask.js?v=20261225b"></script>
   <style>
     main { max-width: 640px; }
@@ -97,7 +97,7 @@
     <section id="app" hidden style="margin:0;padding:0;border:0">
       <div id="warns"></div>
       <div class="next" id="next"></div>
-      <div class="vol">🔊 鬧鐘音量 <input type="range" id="vol" min="10" max="200" step="5"><output id="volOut"></output><button type="button" class="btn small" id="volPlay" aria-label="用這個音量試聽">▶ 試聽</button></div>
+      <div class="vol">🔊 鬧鐘音量 <input type="range" id="vol" aria-label="鬧鐘音量" min="10" max="200" step="5"><output id="volOut"></output><button type="button" class="btn small" id="volPlay" aria-label="用這個音量試聽">▶ 試聽</button></div>
       <p class="small muted" id="volTip" style="margin:-10px 0 14px"></p>
       <div class="tog" style="margin:0 0 16px"><span>通知欄顯示下一個鬧鐘<small>有開啟的鬧鐘時，常駐在通知欄，點一下回到這裡</small></span><button type="button" class="sw" id="pin" aria-label="通知欄顯示下一個鬧鐘"></button></div>
       <div class="list" id="list"></div>
@@ -110,7 +110,7 @@
   <div class="sheet" id="sheet" hidden>
     <div class="box">
       <h2 id="edTitle">新增鬧鐘</h2>
-      <div class="time"><input type="time" id="edTime" value="07:00"></div>
+      <div class="time"><input type="time" id="edTime" aria-label="鬧鐘時間" value="07:00"></div>
       <div class="f"><div>名稱</div><input id="edLabel" maxlength="30" placeholder="例如：起床、吃藥"></div>
       <div class="f">
         <div>重複（都不選就只響一次）</div>
@@ -163,9 +163,9 @@
       const soundName = s => { const c = (st.sounds || []).find(x => x.id === s); return c ? c.name : (SOUNDS.find(x => x[0] === s) || SOUNDS[0])[1]; };
 
       function draw() {
-        $("next").innerHTML = st.next
-          ? "<span>下一個鬧鐘" + (st.next.snooze ? "（貪睡中）" : "") + "</span><b>" + st.next.when + "</b><span>" + st.next.left + "</span>"
-          : "<span>目前沒有開啟的鬧鐘</span><b>--:--</b><span>按右下角 ＋ 新增</span>";
+        const nx = $("next"); nx.innerHTML = "<span></span><b></b><span></span>";
+        const nt = st.next ? ["下一個鬧鐘" + (st.next.snooze ? "（貪睡中）" : ""), st.next.when, st.next.left] : ["目前沒有開啟的鬧鐘", "--:--", "按右下角 ＋ 新增"];
+        [...nx.children].forEach((e, i) => e.textContent = nt[i]);
         const w = $("warns"); w.innerHTML = "";
         const warn = (t, k) => { const d = document.createElement("div"); d.className = "warn"; d.innerHTML = "<span>" + t + "</span>"; const b = document.createElement("button"); b.className = "btn small"; b.textContent = "去開啟"; b.onclick = () => app.alarmPermission(k); d.appendChild(b); w.appendChild(d); };
         if (st.notif === false) warn("通知被關閉，鬧鐘響時看不到畫面和按鈕。", "notif");

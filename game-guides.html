@@ -24,21 +24,7 @@
             margin-top: 70px;
         }
 
-        .toolkit-bg {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: -1;
-            overflow: hidden;
-        }
 
-        #bgCanvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
 
         .toolkit-header {
             text-align: center;
@@ -320,7 +306,7 @@
         .video-date { margin-top: auto; font-size: 0.78rem; color: rgba(255,255,255,0.55); letter-spacing: 0.05em; }
         .short-badge { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 4px; background: rgba(255,0,51,0.85); color: #fff; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; }
     </style>
-    <script src="js/theme.js?v=20261225a"></script>
+    <script src="js/theme.js?v=20261225c"></script>
 </head>
 <body>
     <nav class="navbar">
@@ -355,9 +341,6 @@
     </nav>
 
     <section class="toolkit-hero">
-        <div class="toolkit-bg">
-            <canvas id="bgCanvas"></canvas>
-        </div>
 
         <div class="toolkit-header">
             <h2>遊戲攻略專區</h2>
@@ -1002,9 +985,8 @@
         </div>
     </footer>
 
-    <script src="js/site.js?v=20261219j"></script>
+    <script src="js/site.js?v=20261225a"></script>
     <script>
-        initFloatingBg(".toolkit-hero", { count: 50, maxSize: 40, speed: 1.5, alpha: 0.5 });
 
         function filterTools() {
             const query = document.getElementById('toolSearch').value.trim().toLowerCase();

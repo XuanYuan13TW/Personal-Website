@@ -68,12 +68,17 @@ function initFloatingBg(heroSelector, opts) {
     const canvas = document.getElementById("bgCanvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
+    let W = canvas.width, H = canvas.height;
 
     function resizeCanvas() {
         const hero = document.querySelector(heroSelector);
         if (hero) {
-            canvas.width = window.innerWidth;
-            canvas.height = hero.offsetHeight;
+            // 畫一半大小再由 CSS 放大，圓圈本來就淡，看不出差別，要畫的點剩四分之一
+            W = window.innerWidth; H = hero.offsetHeight;
+            canvas.width = Math.ceil(W / 2);
+            canvas.height = Math.ceil(H / 2);
+            canvas.style.width = "100%"; canvas.style.height = "100%";
+            ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
         }
     }
     window.addEventListener("resize", resizeCanvas);
@@ -83,8 +88,8 @@ function initFloatingBg(heroSelector, opts) {
     const shapes = [];
     for (let i = 0; i < o.count; i++) {
         shapes.push({
-            x: Math.random() * canvas.width,
-            y: Math.random() * canvas.height,
+            x: Math.random() * W,
+            y: Math.random() * H,
             size: Math.random() * o.maxSize + 10,
             dx: Math.random() * o.speed - o.speed / 2,
             dy: Math.random() * o.speed - o.speed / 2,
@@ -92,21 +97,34 @@ function initFloatingBg(heroSelector, opts) {
         });
     }
 
-    function animate() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // 一秒約 30 張，速度照時間算（144Hz 螢幕不會變快）。捲走看不到、視窗切到背景時不畫，系統設「減少動態」就只畫一張
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let last = 0, seen = true, queued = false;
+    function draw(k) {
+        ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = "rgba(13, 27, 42, 0.95)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, W, H);
         shapes.forEach(s => {
             ctx.fillStyle = s.color;
             ctx.beginPath();
             ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
             ctx.fill();
-            s.x += s.dx;
-            s.y += s.dy;
-            if (s.x <= 0 || s.x >= canvas.width) s.dx *= -1;
-            if (s.y <= 0 || s.y >= canvas.height) s.dy *= -1;
+            s.x += s.dx * k;
+            s.y += s.dy * k;
+            if (s.x <= 0 || s.x >= W) { s.x = Math.max(0, Math.min(W, s.x)); s.dx = s.x > 0 ? -Math.abs(s.dx) : Math.abs(s.dx); }
+            if (s.y <= 0 || s.y >= H) { s.y = Math.max(0, Math.min(H, s.y)); s.dy = s.y > 0 ? -Math.abs(s.dy) : Math.abs(s.dy); }
         });
-        requestAnimationFrame(animate);
     }
-    animate();
+    // 先等 30 毫秒再要下一張，瀏覽器中間那幾張就不用動
+    function next() { if (!queued && seen && !still) { queued = true; setTimeout(() => requestAnimationFrame(animate), 30); } }
+    function animate(t) {
+        queued = false;
+        draw(Math.min(t - last, 100) / 16.7);
+        last = t;
+        next();
+    }
+    window.addEventListener("resize", () => { if (still) draw(0); });
+    if (window.IntersectionObserver) new IntersectionObserver(es => { seen = es[es.length - 1].isIntersecting; next(); }).observe(canvas);
+    draw(0);
+    next();
 }

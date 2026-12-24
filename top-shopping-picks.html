@@ -17,13 +17,6 @@
             flex-direction: column;
             align-items: center;
         }
-        .recommend-bg {
-            position: absolute;
-            inset: 0;
-            z-index: -1;
-            overflow: hidden;
-        }
-        #bgCanvas { width: 100%; height: 100%; display: block; }
         .recommend-header {
             text-align: center;
             margin-bottom: 2rem;
@@ -83,7 +76,7 @@
         .recommend-tools-cross a:hover { color:#F5DEB3; border-bottom-color:#F5DEB3; }
         @media (max-width:600px) { .recommend-header h2 { font-size:1.45rem; } .recommend-tool-list > li { font-size:0.88rem; grid-template-columns:1fr; } .recommend-tool-list .tool-links { padding-top:0.1rem; } }
     </style>
-    <script src="js/theme.js?v=20261225a"></script>
+    <script src="js/theme.js?v=20261225c"></script>
 </head>
 <body>
     <nav class="navbar">
@@ -118,7 +111,6 @@
     </nav>
 
     <section class="recommend-hero">
-        <div class="recommend-bg"><canvas id="bgCanvas"></canvas></div>
         <div class="recommend-header">
             <h2>大推購物</h2>
             <p>我常用/推薦的購物平台與折扣來源，僅供參考。</p>
@@ -236,9 +228,8 @@
         </div>
     </footer>
 
-    <script src="js/site.js?v=20261219j"></script>
+    <script src="js/site.js?v=20261225a"></script>
     <script>
-        initFloatingBg(".recommend-hero", { count: 45, maxSize: 36, speed: 1.4, alpha: 0.45 });
     </script>
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>

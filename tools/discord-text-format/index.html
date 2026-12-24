@@ -745,7 +745,7 @@
             }
         }
     </style>
-    <script src="../../js/theme.js?v=20261225a"></script>
+    <script src="../../js/theme.js?v=20261225c"></script>
 </head>
 <body>
     <div class="top-nav">
@@ -1328,11 +1328,14 @@
             el.innerHTML = renderDiscordPreview(textArea.value);
         }
 
+        // 照看到的字數算：表情符號一個算一個字（.length 會算成 2 到 11 個）
+        const segmenter = window.Intl && Intl.Segmenter ? new Intl.Segmenter("zh-Hant") : null;
+        function charCount(t) { if (!segmenter) return Array.from(t).length; let n = 0; for (const s of segmenter.segment(t)) n++; return n; }
         function updateCharacterCount() {
             const text = textArea.value;
             document.getElementById('whiteSpaceCount').textContent = (text.match(/\s/g) || []).length;
-            document.getElementById('nonWhiteSpaceCount').textContent = text.replace(/\s/g, '').length;
-            document.getElementById('totalCount').textContent = text.length;
+            document.getElementById('nonWhiteSpaceCount').textContent = charCount(text.replace(/\s/g, ''));
+            document.getElementById('totalCount').textContent = charCount(text);
             const lines = text.length ? text.split(/\r\n|\r|\n/) : [];
             document.getElementById('lineCount').textContent = lines.length;
             document.getElementById('textLineCount').textContent = lines.filter(l => l.trim()).length;

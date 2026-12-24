@@ -1,7 +1,5 @@
 package com.xuanyuan13.zhaizhaizai;
 
-import android.icu.util.ChineseCalendar;
-
 import java.util.Calendar;
 
 /** 節日：農曆節日看農曆月日，公曆節日看國曆月日（跟網站首頁月曆同一份清單）。 */
@@ -10,36 +8,24 @@ class Festivals {
     static String[] of(Calendar day) {
         int y = day.get(Calendar.YEAR), m = day.get(Calendar.MONTH) + 1, d = day.get(Calendar.DAY_OF_MONTH);
         try {
-            int[] l = lunar(y, m, d);
+            int[] l = Lunar.of(y, m, d);
             if (l[2] == 0) {
                 String f = lunarName(l[0], l[1]);
                 if (f != null) return new String[]{"農", f};
                 if (l[0] == 12) {
                     Calendar n = Calendar.getInstance();
                     n.clear(); n.set(y, m - 1, d, 12, 0); n.add(Calendar.DAY_OF_MONTH, 1);
-                    int[] nl = lunar(n.get(Calendar.YEAR), n.get(Calendar.MONTH) + 1, n.get(Calendar.DAY_OF_MONTH));
+                    int[] nl = Lunar.of(n);
                     if (nl[0] == 1 && nl[1] == 1 && nl[2] == 0) return new String[]{"農", "除夕"};
                 }
             }
         } catch (Throwable ignored) { }
-        if (m == 4 && d == term(y, 4.81)) return new String[]{"農", "清明"};
-        if (m == 12 && d == term(y, 21.94)) return new String[]{"農", "冬至"};
+        if (m == 4 && d == Lunar.qingming(y)) return new String[]{"農", "清明"};
+        if (m == 12 && d == Lunar.dongzhi(y)) return new String[]{"農", "冬至"};
         String s = solarName(m, d);
         if (s != null) return new String[]{"公", s};
         if (m == 5 && d > 7 && d <= 14 && day.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) return new String[]{"公", "母親節"};
         return null;
-    }
-
-    // 清明、冬至是節氣，用 21 世紀的近似公式算日期
-    static int term(int y, double c) { int yy = y % 100; return (int) Math.floor(yy * 0.2422 + c) - yy / 4; }
-
-    static int[] lunar(int y, int m, int d) {
-        ChineseCalendar cc = new ChineseCalendar();
-        Calendar local = Calendar.getInstance();
-        local.clear();
-        local.set(y, m - 1, d, 12, 0);
-        cc.setTimeInMillis(local.getTimeInMillis());
-        return new int[]{cc.get(ChineseCalendar.MONTH) + 1, cc.get(ChineseCalendar.DAY_OF_MONTH), cc.get(ChineseCalendar.IS_LEAP_MONTH)};
     }
 
     static String lunarName(int m, int d) {
