@@ -8,5 +8,5 @@
     <TextView android:id="@+id/nti_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
         android:textColor="#FFFFFF" android:textSize="13sp" android:singleLine="true" android:ellipsize="end" />
     <TextView android:id="@+id/nti_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_marginStart="8dp" android:textColor="#99FFFFFF" android:textSize="11sp" android:singleLine="true" />
+        android:layout_marginStart="8dp" android:textColor="#B3FFFFFF" android:textSize="11sp" android:singleLine="true" />
 </LinearLayout>

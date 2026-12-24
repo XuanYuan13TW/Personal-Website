@@ -6,5 +6,5 @@
         android:adjustViewBounds="true" android:scaleType="fitCenter" />
     <TextView android:id="@+id/ntp_label" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center" android:paddingTop="3dp" android:paddingBottom="6dp"
-        android:textColor="#99FFFFFF" android:textSize="10sp" />
+        android:textColor="#B3FFFFFF" android:textSize="10sp" />
 </LinearLayout>

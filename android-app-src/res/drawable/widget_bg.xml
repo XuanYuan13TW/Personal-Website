@@ -1,15 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 小工具底：直角＋左上右下實心三角、右上左下 L 角框（跟網站賽博像素風一致，cyrus 2026-12-24 要求） -->
+<!-- 小工具底：階梯切角外框（gen_themes.py 畫的九宮格）加右下角淡淡的幾何線框 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="#EB0D1B2A" />
-            <stroke android:width="1dp" android:color="#66F5DEB3" />
-            <corners android:radius="2dp" />
-        </shape>
-    </item>
-    <item android:width="14dp" android:height="14dp" android:gravity="top|left" android:drawable="@drawable/geo_tri_tl" />
-    <item android:width="14dp" android:height="14dp" android:gravity="bottom|right" android:drawable="@drawable/geo_tri_br" />
-    <item android:width="12dp" android:height="12dp" android:gravity="top|right" android:drawable="@drawable/geo_l_tr" />
-    <item android:width="12dp" android:height="12dp" android:gravity="bottom|left" android:drawable="@drawable/geo_l_bl" />
+    <item android:drawable="@drawable/px_panel" />
+    <item android:width="120dp" android:height="96dp" android:gravity="bottom|right" android:right="22dp" android:bottom="6dp" android:drawable="@drawable/geo_wire" />
 </layer-list>

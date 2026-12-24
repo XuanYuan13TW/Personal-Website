@@ -10,6 +10,9 @@ import android.widget.RemoteViews;
 /** 時間＋鬧鐘融合版，鬧鐘列點一下打開鬧鐘設定。也順便更新時間＋月曆＋鬧鐘的鬧鐘列。 */
 public class ComboWidget extends AppWidgetProvider {
     @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) { renderAll(c); }
+
+    @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         renderAll(c);
         WidgetProvider.scheduleMidnight(c);
@@ -22,10 +25,12 @@ public class ComboWidget extends AppWidgetProvider {
     }
 
     static RemoteViews build(Context c, int id, int layout, boolean sw) {
-        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        Px v = new Px(c, layout);
         WidgetProvider.clockText(c, v, true);
         v.setOnClickPendingIntent(R.id.w_root, W.open(c, 32, ""));
+        int w = Px.width(c, id);
+        v.max(R.id.w_holiday, w - 40).max(R.id.al_sub, w - 145);
         AlarmWidget.fill(c, v);
-        return v;
+        return v.done();
     }
 }

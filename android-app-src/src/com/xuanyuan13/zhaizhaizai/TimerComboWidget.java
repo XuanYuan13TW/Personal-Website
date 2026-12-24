@@ -14,7 +14,7 @@ public class TimerComboWidget extends AppWidgetProvider {
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) { renderAll(c); }
 
     static RemoteViews build(Context c, int layout, int id) {
-        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        Px v = new Px(c, layout);
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();
         boolean swRun = p.getBoolean("sw_run", false);
@@ -23,7 +23,7 @@ public class TimerComboWidget extends AppWidgetProvider {
         boolean cdRun = p.getBoolean("cd_run", false);
         long remain = cdRun ? p.getLong("cd_end", now) - now : p.getLong("cd_remain", 0);
         CountdownWidget.apply(c, v, id, now, remain, cdRun, p.getBoolean("cd_done", false));
-        return v;
+        return v.done();
     }
 
     static void renderAll(Context c) {

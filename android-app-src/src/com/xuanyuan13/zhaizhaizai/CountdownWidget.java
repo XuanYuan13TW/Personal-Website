@@ -152,9 +152,9 @@ public class CountdownWidget extends AppWidgetProvider {
     }
 
     static RemoteViews fill(Context c, int layout, int id, long now, long remain, boolean running, boolean done) {
-        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        Px v = new Px(c, layout);
         apply(c, v, id, now, remain, running, done);
-        return v;
+        return v.done();
     }
 
     static void apply(Context c, RemoteViews v, int id, long now, long remain, boolean running, boolean done) {

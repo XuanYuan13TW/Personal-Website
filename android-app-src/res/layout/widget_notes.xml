@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="10dp">
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="14dp">
     <!-- 標題｜切換筆記清單｜新增 -->
     <LinearLayout android:layout_width="match_parent" android:layout_height="30dp" android:orientation="horizontal"
         android:gravity="center_vertical">
@@ -24,17 +24,17 @@
         <ListView android:id="@+id/nt_picker" android:layout_width="match_parent" android:layout_height="match_parent"
             android:background="@drawable/widget_bg" android:divider="@null" android:dividerHeight="4dp" android:visibility="gone" />
         <TextView android:id="@+id/nt_empty" android:layout_width="match_parent" android:layout_height="match_parent"
-            android:gravity="center" android:text="還沒有筆記\n點這裡或右上角 ＋ 開始寫" android:textColor="#99FFFFFF" android:textSize="13sp"
+            android:gravity="center" android:text="還沒有筆記\n點這裡或右上角 ＋ 開始寫" android:textColor="#B3FFFFFF" android:textSize="13sp"
             android:background="@drawable/widget_btn" android:visibility="gone" />
     </FrameLayout>
     <!-- 切換筆記 -->
     <LinearLayout android:id="@+id/nt_nav" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="6dp"
         android:orientation="horizontal" android:gravity="center_vertical">
         <TextView android:id="@+id/nt_nprev" android:layout_width="44dp" android:layout_height="match_parent"
-            android:background="@drawable/widget_btn" android:gravity="center" android:text="‹" android:textColor="#F5DEB3" android:textSize="17sp" />
+            android:background="@drawable/widget_btn" android:gravity="center" android:text="◀" android:textColor="#F5DEB3" android:textSize="17sp" />
         <TextView android:id="@+id/nt_ninfo" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
             android:gravity="center" android:textColor="#CCFFFFFF" android:textSize="11sp" android:singleLine="true" android:ellipsize="end" />
         <TextView android:id="@+id/nt_nnext" android:layout_width="44dp" android:layout_height="match_parent"
-            android:background="@drawable/widget_btn" android:gravity="center" android:text="›" android:textColor="#F5DEB3" android:textSize="17sp" />
+            android:background="@drawable/widget_btn" android:gravity="center" android:text="▶" android:textColor="#F5DEB3" android:textSize="17sp" />
     </LinearLayout>
 </LinearLayout>

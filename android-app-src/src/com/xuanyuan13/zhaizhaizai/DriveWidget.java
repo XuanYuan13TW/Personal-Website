@@ -15,11 +15,12 @@ public class DriveWidget extends AppWidgetProvider {
     static void refresh(Context c) {
         int[] ids = W.ids(c, DriveWidget.class);
         if (ids.length == 0) return;
-        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_drive));
+        Px v = new Px(c, R.layout.widget_drive);
         v.setTextViewText(R.id.dr_label, DriveActivity.isOn(c) ? "關閉行車" : "行車");
         Intent i = new Intent(c, DriveActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         v.setOnClickPendingIntent(R.id.dr_root, PendingIntent.getActivity(c, 7020, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        v.done();
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
         for (int id : ids) mgr.updateAppWidget(id, v);
     }

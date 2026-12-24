@@ -2,11 +2,11 @@
 <!-- 碼錶＋倒數計時融合版（直排） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="10dp">
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="14dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
         <TextView android:id="@+id/sw_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="碼錶" android:textColor="#99FFFFFF" android:textSize="11sp" android:letterSpacing="0.2" />
-        <Chronometer android:fontFamily="@font/zzpixel" android:id="@+id/sw_time" android:layout_width="wrap_content" android:layout_height="0dp"
+            android:text="碼錶" android:textColor="#B3FFFFFF" android:textSize="11sp" android:letterSpacing="0.2" />
+        <Chronometer android:id="@+id/sw_time" android:layout_width="wrap_content" android:layout_height="0dp"
             android:layout_weight="1" android:gravity="center" android:textColor="#FFFFFF" android:textSize="30sp" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:orientation="horizontal">
             <TextView android:id="@+id/sw_toggle" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
@@ -19,8 +19,8 @@
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal" android:layout_marginTop="12dp">
         <TextView android:id="@+id/cd_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="倒數計時" android:textColor="#99FFFFFF" android:textSize="11sp" android:letterSpacing="0.2" />
-        <Chronometer android:fontFamily="@font/zzpixel" android:id="@+id/cd_time" android:layout_width="wrap_content" android:layout_height="0dp"
+            android:text="倒數計時" android:textColor="#B3FFFFFF" android:textSize="11sp" android:letterSpacing="0.2" />
+        <Chronometer android:id="@+id/cd_time" android:layout_width="wrap_content" android:layout_height="0dp"
             android:layout_weight="1" android:gravity="center" android:textColor="#FFFFFF" android:textSize="30sp" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="26dp" android:layout_marginBottom="5dp" android:orientation="horizontal">
             <TextView android:id="@+id/cd_add1" style="@style/WidgetChip" android:text="+1分" />

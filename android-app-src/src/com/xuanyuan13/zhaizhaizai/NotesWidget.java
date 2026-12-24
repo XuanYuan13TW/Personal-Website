@@ -31,6 +31,9 @@ public class NotesWidget extends AppWidgetProvider {
     static final String PAGE_URL = "tools/quick-notes/index.html";
 
     @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) { render(c, id); }
+
+    @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) render(c, id); }
 
     @Override
@@ -146,8 +149,10 @@ public class NotesWidget extends AppWidgetProvider {
 
     static PendingIntent open(Context c, int req, String hash) { return W.open(c, req, PAGE_URL + hash); }
 
+    static void render(Context c, int id) { AppWidgetManager.getInstance(c).updateAppWidget(id, build(c, id)); }
+
     @SuppressWarnings("deprecation")
-    static void render(Context c, int id) {
+    static RemoteViews build(Context c, int id) {
         JSONArray notes = notes(c);
         int n = notes.length();
         SharedPreferences p = W.prefs(c);
@@ -156,7 +161,9 @@ public class NotesWidget extends AppWidgetProvider {
         int pc = pageCount(note);
         boolean picker = n > 0 && p.getBoolean("nt_picker_" + id, false);
 
-        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_notes));
+        Px v = new Px(c, R.layout.widget_notes);
+        int w = Px.width(c, id);
+        v.max(R.id.nt_title, w - 120).max(R.id.nt_ninfo, w - 125);
         v.setRemoteAdapter(R.id.nt_pages, adapter(c, id, "pages"));
         v.setRemoteAdapter(R.id.nt_picker, adapter(c, id, "picker"));
         v.setViewVisibility(R.id.nt_empty, n == 0 ? View.VISIBLE : View.GONE);
@@ -188,6 +195,6 @@ public class NotesWidget extends AppWidgetProvider {
         Intent pk = new Intent(c, NotesWidget.class).setAction(PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
         pk.setData(android.net.Uri.parse("zz13://" + PICK + "/" + id));
         v.setPendingIntentTemplate(R.id.nt_picker, PendingIntent.getBroadcast(c, 4900 + id % 90, pk, PendingIntent.FLAG_UPDATE_CURRENT | mutable()));
-        AppWidgetManager.getInstance(c).updateAppWidget(id, v);
+        return v.done();
     }
 }

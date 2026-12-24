@@ -7,10 +7,10 @@
     "notes": "新增網路檢測：可看各程式的連線與即時流量"
   },
   "android": {
-    "versionCode": 59,
-    "versionName": "測試版 6.6",
+    "versionCode": 60,
+    "versionName": "測試版 6.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "07fd7d47fb639c136ff38a4a68a37eca525c468d88bab466c2507dc65b4353dc",
-    "notes": "桌面小工具改成像素幾何風格"
+    "sha256": "a3ae8d269b0e051cf4fae2aaa977d6e0309b2802631e08894961d17a70711e2b",
+    "notes": "桌面小工具重做：像素字、階梯切角外框、點陣時間"
   }
 }
