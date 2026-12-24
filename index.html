@@ -406,6 +406,8 @@
         .zz-wall .stopwatch, .zz-wall .countdown, .zz-wall .holiday-countdown, .zz-wall .slogan-space, .zz-wall #sloganCanvas, .zz-wall .clock-alarm { display: none !important; }
         .zz-wall .hero { margin-top: 0; padding-top: 3vh; justify-content: flex-start; min-height: 100vh; box-sizing: border-box; }
         .zz-wall .widget-row { margin-top: 0; }
+        .zz-wall .wx-col { display: none !important; }
+        .zz-wall .left-col .weather { margin-top: 0.2rem; width: 100%; box-sizing: border-box; }
         .zz-still .crowd, .zz-still .ghost { animation: none !important; }
         .zz-plain .city-scene { display: none !important; } /* 純色背景：不顯示城市、人群、月亮死神 */
     </style>
@@ -1600,7 +1602,7 @@
         const wx = document.getElementById("weather"), col = document.getElementById("wxCol"), left = document.querySelector(".left-col");
         if (!wx || !col || !left) return;
         const mq = window.matchMedia("(min-width: 1240px) and (orientation: landscape)");
-        const place = () => { const target = mq.matches ? col : left; if (wx.parentNode !== target) target.appendChild(wx); };
+        const place = () => { const target = mq.matches && !window.__zzWallpaper ? col : left; /* 桌布模式：天氣放時間下方 */ if (wx.parentNode !== target) target.appendChild(wx); };
         place();
         if (mq.addEventListener) mq.addEventListener("change", place); else mq.addListener(place);
     })();
