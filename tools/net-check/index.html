@@ -51,10 +51,11 @@
     <h1>網路檢測</h1>
     <p class="muted">測下載、上傳速度和延遲，並查看哪些程式在用網路。</p>
 
+    <h2>測速 <span class="muted">你的網路最快能跑多少</span></h2>
     <div class="gauges">
       <div class="g" id="gPing"><div class="k">延遲</div><div class="v" id="vPing">--</div><div class="u">毫秒 <span id="vJit"></span></div></div>
-      <div class="g" id="gDown"><div class="k">⬇ 下載</div><div class="v" id="vDown">--</div><div class="u">Mbps</div><div class="bar"><i id="bDown"></i></div></div>
-      <div class="g" id="gUp"><div class="k">⬆ 上傳</div><div class="v" id="vUp">--</div><div class="u">Mbps</div><div class="bar"><i id="bUp"></i></div></div>
+      <div class="g" id="gDown"><div class="k">⬇ 最快下載</div><div class="v" id="vDown">--</div><div class="u">Mbps<span id="uDown"></span></div><div class="bar"><i id="bDown"></i></div></div>
+      <div class="g" id="gUp"><div class="k">⬆ 最快上傳</div><div class="v" id="vUp">--</div><div class="u">Mbps<span id="uUp"></span></div><div class="bar"><i id="bUp"></i></div></div>
     </div>
     <div class="acts">
       <button type="button" class="btn main" id="go">▶ 開始測速</button>
@@ -76,6 +77,12 @@
   const app = window.ZZ13App && typeof window.ZZ13App.netUsage === "function" ? window.ZZ13App : null;
   let running = false, stopFlag = false;
 
+  // 測速結果同時寫 Mbps 和 MB/秒，才能跟下面表格的單位對照
+  const showSpeed = (dir, v) => {
+    $("v" + dir).textContent = fmtMbps(v); setBar("b" + dir, v);
+    const mb = v / 8;
+    $("u" + dir).textContent = "，約 " + (mb >= 10 ? Math.round(mb) : mb.toFixed(1)) + " MB/秒";
+  };
   const fmtMbps = v => v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
   const setBar = (id, mbps) => { $(id).style.width = Math.min(100, Math.log10(1 + mbps) / 3 * 100) + "%"; };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -217,7 +224,7 @@
     window.__netFast = true;
     $("grade").textContent = "";
     ["vPing", "vDown", "vUp"].forEach(id => $(id).textContent = "--");
-    $("vJit").textContent = "";
+    $("vJit").textContent = $("uDown").textContent = $("uUp").textContent = "";
     setBar("bDown", 0); setBar("bUp", 0);
     const on = id => ["gPing", "gDown", "gUp"].forEach(g => $(g).classList.toggle("on", g === id));
     let p, d, u;
@@ -227,12 +234,12 @@
       $("vPing").textContent = Math.round(p.med); $("vJit").textContent = "抖動 " + Math.round(p.jit);
       if (stopFlag) throw new Error("stop");
       $("msg").textContent = "測下載中…"; on("gDown");
-      d = await download(v => { $("vDown").textContent = fmtMbps(v); setBar("bDown", v); });
-      $("vDown").textContent = fmtMbps(d); setBar("bDown", d);
+      d = await download(v => showSpeed("Down", v));
+      showSpeed("Down", d);
       if (stopFlag) throw new Error("stop");
       $("msg").textContent = "測上傳中…"; on("gUp");
-      u = await upload(v => { $("vUp").textContent = fmtMbps(v); setBar("bUp", v); });
-      $("vUp").textContent = fmtMbps(u); setBar("bUp", u);
+      u = await upload(v => showSpeed("Up", v));
+      showSpeed("Up", u);
       $("msg").textContent = "測完了，" + new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
       if (!stopFlag) $("grade").innerHTML = grade(d, u, p.med);
     } catch (e) {
@@ -294,10 +301,10 @@
       list = list.slice(0, 30);
       window.__netStats = stats;
       // 完整算法時顯示各列加總，表格才對得起來；沒授權時顯示整張網卡的速度
-      $("whoLive").textContent = stats && (etw || !("nicRx" in s)) ? "合計 ⬇ " + fmtRate(totRx) + "　⬆ " + fmtRate(totTx) : "nicRx" in s ? "整台電腦 ⬇ " + fmtRate(s.nicRx) + "　⬆ " + fmtRate(s.nicTx) : "";
+      $("whoLive").textContent = stats && (etw || !("nicRx" in s)) ? "現在用了 ⬇ " + fmtRate(totRx) + "　⬆ " + fmtRate(totTx) : "nicRx" in s ? "現在用了 ⬇ " + fmtRate(s.nicRx) + "　⬆ " + fmtRate(s.nicTx) : "";
       $("exeNote").textContent = !stats
         ? "依連線數排序，每 2 秒更新。Windows 要系統管理員權限才看得到各程式的流量，按下方按鈕授權一次，關掉電腦版之前都會顯示即時速度。"
-        : "依 1 分鐘平均由多到少排。下載、上傳是最近幾秒的速度。" +
+        : "這裡是現在實際用掉的量，沒有程式在大量傳輸時，會比上面的測速小很多。依 1 分鐘平均由多到少排，下載、上傳是最近幾秒的速度。" +
           (etw ? (s.noLoop ? "只算真正進出網路的流量，程式之間在這台電腦內部互傳不算，資源監視器會算，兩邊名次可能不同。" : "")
             : s.fail ? "Windows 沒有開放核心事件（代碼 " + s.fail + "），改用備案，只算得到 TCP，「—」是讀不到。"
             : s.helper ? "正在等核心事件，先用備案，只算得到 TCP。"
