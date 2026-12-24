@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 11,
-    "name": "測試版 2.9",
+    "version": 12,
+    "name": "測試版 3.0",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "1df89e8942182fab5fef29fb076693ceab97d87697761f10df97718d86a8fdb2",
-    "notes": "桌布模式更省效能"
+    "sha256": "af3aa85aabaf3d0eebedf1580a04d0e33303a1ac444fc2072b5cd755c2b9ee8e",
+    "notes": "桌布模式更省顯卡"
   },
   "android": {
     "versionCode": 57,

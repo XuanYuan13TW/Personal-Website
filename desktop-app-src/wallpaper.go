@@ -61,6 +61,20 @@ const wallScript = `
       cb(t);
     });
   };
+  // CSS 無限循環動畫（人群呼吸、幽靈走動）不受上面限制，螢幕多快就畫多快。
+  // 改成暫停後每 100 毫秒手動推進一次，約 10 fps，這幾個動畫很慢看不出差別
+  var stepCss = function () {
+    if (window.__zzPause || !document.getAnimations) return;
+    var now = performance.now();
+    document.getAnimations().forEach(function (a) {
+      if (!(window.CSSAnimation && a instanceof CSSAnimation)) return;
+      var tm = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+      if (!tm || tm.iterations !== Infinity) return;
+      if (a.__zzBase === undefined) { a.__zzBase = (a.currentTime || 0) - now; a.pause(); }
+      a.currentTime = now + a.__zzBase;
+    });
+  };
+  setInterval(stepCss, 100);
   var css = document.createElement("style");
   css.textContent = ".fab-dial,#backToTop,.back-to-top,#openWidgetBtn,.cfg-mask{display:none !important}html,body{overflow:hidden !important}";
   // 頁面剛建立時還沒有 <html>，等 DOM 好了再加
