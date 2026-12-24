@@ -242,6 +242,159 @@
     }
 })();
 
+// 動畫：換頁時幾何方塊刷過、首頁工具像素爆炸入場（cyrus 2026-12-24 要求）
+// 只在切換頁面與首頁載入時跑一次，跑完就移除，平常不佔效能。桌布模式、系統要求減少動態時不跑。
+(function () {
+    if (window.__zzWallpaper || window.__zzFx) return;
+    window.__zzFx = true;
+    var reduce = false;
+    try { reduce = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { }
+    if (reduce) return;
+    var Z = window.ZZTheme || {}, T = (Z.themes && Z.themes[Z.current]) || {};
+    var ACC = T.accent || [245, 222, 179], BG = T.bgA || [13, 27, 42];
+    var acc = "rgb(" + ACC.join(",") + ")", bg = "rgb(" + BG.join(",") + ")";
+    var root = document.documentElement;
+    var CELL = 110, STEP = 14, DUR = 230;
+
+    var css = document.createElement("style");
+    css.textContent =
+        ".zz-tr{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden}" +
+        ".zz-tr i{position:absolute;display:block;transform:scale(0) rotate(45deg);animation:zzTrIn " + DUR + "ms cubic-bezier(.6,0,.4,1) forwards}" +
+        ".zz-tr.full i{transform:none;animation:none}" +
+        ".zz-tr.out i{transform:none;animation:zzTrOut " + DUR + "ms cubic-bezier(.6,0,.4,1) forwards}" +
+        "@keyframes zzTrIn{to{transform:scale(1.02) rotate(0)}}" +
+        "@keyframes zzTrOut{to{transform:scale(0) rotate(-45deg)}}" +
+        "html.zz-intro .live-clock,html.zz-intro .stopwatch,html.zz-intro .countdown,html.zz-intro .weather,html.zz-intro .mini-cal,html.zz-intro .holiday-countdown{opacity:0}";
+    (document.head || root).appendChild(css);
+
+    // 方塊網格：斜向（左上到右下）依序出現或消失
+    function grid(mode) {
+        var w = innerWidth, h = innerHeight, cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL);
+        var cw = w / cols, ch = h / rows, box = document.createElement("div"), html = "";
+        box.className = "zz-tr " + mode;
+        for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++) {
+            var d = (x + y) * STEP, c = (x + y) % 3 === 0 ? acc : bg;
+            html += '<i style="left:' + (x * cw - 1) + "px;top:" + (y * ch - 1) + "px;width:" + (cw + 2) + "px;height:" + (ch + 2) + "px;background:" + c + ";animation-delay:" + d + 'ms"></i>';
+        }
+        box.innerHTML = html;
+        box.total = (cols + rows) * STEP + DUR;
+        root.appendChild(box);
+        return box;
+    }
+
+    // 新頁面：從上一頁的方塊畫面開始，方塊依序縮掉
+    var fromTr = false;
+    try { var t = +sessionStorage.getItem("zzTr"); sessionStorage.removeItem("zzTr"); fromTr = t && Date.now() - t < 4000; } catch (e) { }
+    if (fromTr) {
+        var cover = grid("full");
+        var reveal = function () {
+            cover.className = "zz-tr out";
+            setTimeout(function () { cover.remove(); }, cover.total + 50);
+        };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(reveal, 30); });
+        else setTimeout(reveal, 30);
+    }
+
+    // 點站內連結：方塊刷滿畫面再換頁
+    document.addEventListener("click", function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        var a = e.target.closest && e.target.closest("a[href]");
+        if (!a || a.target && a.target !== "_self" || a.hasAttribute("download")) return;
+        var u;
+        try { u = new URL(a.href, location.href); } catch (er) { return; }
+        if (u.origin !== location.origin || !/^https?:$/.test(u.protocol)) return;
+        if (u.pathname === location.pathname && u.search === location.search) return;   // 同頁錨點
+        if (/\.(exe|apk|zip|pdf|png|jpe?g|txt|json)$/i.test(u.pathname)) return;
+        e.preventDefault();
+        var g = grid("");
+        setTimeout(function () {
+            try { sessionStorage.setItem("zzTr", Date.now()); } catch (er) { }
+            location.href = u.href;
+        }, g.total);
+        setTimeout(function () { g.remove(); }, g.total + 3000);   // 換頁失敗時不要一直蓋著
+    }, false);
+    addEventListener("pageshow", function (e) {
+        if (e.persisted) document.querySelectorAll(".zz-tr").forEach(function (n) { n.remove(); });
+    });
+
+    // 首頁工具像素爆炸入場
+    var isHome = /\/(index\.html)?$/.test(location.pathname);
+    if (!isHome) return;
+    root.classList.add("zz-intro");
+    var SEL = [".live-clock", ".weather", ".stopwatch", ".mini-cal", ".countdown", ".holiday-countdown"];
+    function intro() {
+        var cards = [];
+        SEL.forEach(function (s) {
+            var el = document.querySelector(s);
+            if (!el) return;
+            var r = el.getBoundingClientRect();
+            if (r.width < 10 || r.bottom < 0 || r.top > innerHeight) { el.style.opacity = ""; return; }
+            cards.push({ el: el, r: r });
+        });
+        cards.sort(function (a, b) { return a.r.top - b.r.top || a.r.left - b.r.left; });
+        root.classList.remove("zz-intro");
+        if (!cards.length) return;
+        cards.forEach(function (c) { c.el.style.opacity = "0"; });
+        var cv = document.createElement("canvas");
+        cv.width = innerWidth; cv.height = innerHeight;
+        cv.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147482000;pointer-events:none";
+        root.appendChild(cv);
+        var ctx = cv.getContext("2d"), P = 12, NEO = ["rgba(0,240,255,.9)", "rgba(255,0,110,.85)"];
+        cards.forEach(function (c, k) {
+            var r = c.r, cx = r.left + r.width / 2, cy = r.top + r.height / 2, ps = [];
+            for (var y = r.top; y < r.bottom; y += P) for (var x = r.left; x < r.right; x += P) {
+                var ang = Math.random() * Math.PI * 2, dist = 60 + Math.random() * Math.max(r.width, r.height) * .9;
+                ps.push({
+                    tx: x, ty: y, w: Math.min(P, r.right - x), h: Math.min(P, r.bottom - y),
+                    bx: x + Math.cos(ang) * dist, by: y + Math.sin(ang) * dist,
+                    col: Math.random() < .07 ? NEO[Math.random() < .5 ? 0 : 1] : (Math.random() < .55 ? acc : bg),
+                    off: Math.random(), a: .55 + Math.random() * .45
+                });
+            }
+            c.ps = ps; c.cx = cx; c.cy = cy; c.t0 = k * 90; c.shown = false;
+        });
+        var BURST = 520, FADE = 360, start = performance.now();
+        function ease(t) { return 1 - Math.pow(1 - t, 3); }
+        function frame(now) {
+            var t = now - start, live = false;
+            ctx.clearRect(0, 0, cv.width, cv.height);
+            cards.forEach(function (c) {
+                var lt = t - c.t0;
+                if (lt < 0) { live = true; return; }
+                if (lt >= BURST && !c.shown) { c.shown = true; c.el.style.opacity = ""; }
+                if (lt > BURST + FADE) return;
+                live = true;
+                for (var i = 0; i < c.ps.length; i++) {
+                    var p = c.ps[i], x, y, s = 1;
+                    if (lt < BURST) {
+                        // 從中心炸開到外圍，再聚回自己的格子
+                        var u = ease(Math.min(1, lt / BURST)), m = 1 - u;
+                        x = m * m * c.cx + 2 * m * u * p.bx + u * u * p.tx;
+                        y = m * m * c.cy + 2 * m * u * p.by + u * u * p.ty;
+                        s = .4 + .6 * u;
+                        ctx.globalAlpha = p.a;
+                    } else {
+                        // 格子隨機消失，露出工具
+                        var f = (lt - BURST) / FADE;
+                        if (p.off < f) continue;
+                        x = p.tx; y = p.ty;
+                        ctx.globalAlpha = p.a * (1 - f * .5);
+                    }
+                    ctx.fillStyle = p.col;
+                    ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(p.w * s), Math.ceil(p.h * s));
+                }
+            });
+            ctx.globalAlpha = 1;
+            if (live && t < 4000) requestAnimationFrame(frame);
+            else { cards.forEach(function (c) { c.el.style.opacity = ""; }); cv.remove(); }
+        }
+        requestAnimationFrame(frame);
+    }
+    function go() { setTimeout(intro, fromTr ? 260 : 80); }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+    setTimeout(function () { root.classList.remove("zz-intro"); }, 4000);   // 保險：出錯也一定會顯示
+})();
+
 // 離線快取：基礎功能沒網路也能打開（見 sw.js）
 (function () {
     if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
