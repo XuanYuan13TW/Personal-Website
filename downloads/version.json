@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 13,
-    "name": "測試版 3.1",
+    "version": 14,
+    "name": "測試版 3.2",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "51dedb1209781339f8f0b21b6a8e373a14387ffd7e82b43d5543a447f9a901aa",
-    "notes": "修正桌布模式自動更新後沒有重新開啟"
+    "sha256": "4f7e57eaf386fc524d9b6a2929c8f74fcb395e36aab18cb29162b2b824cc216c",
+    "notes": "新增網路檢測：可看各程式的連線與即時流量"
   },
   "android": {
-    "versionCode": 57,
-    "versionName": "測試版 6.4",
+    "versionCode": 58,
+    "versionName": "測試版 6.5",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "397e64b817f14194fd7b7af7388ca20fc1c7450849a389cb9dc4fa95c646bd61",
-    "notes": "月經日記備份改用 txt 檔"
+    "sha256": "6b6cfa87965e5e5c007793dd9c3cc685ef54c377bd04f82f6acc36a00ddfb2b6",
+    "notes": "新增網路檢測：可看各 App 的網路用量"
   }
 }

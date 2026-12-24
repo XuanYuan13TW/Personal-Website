@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>網路檢測 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <script src="../../js/theme.js?v=20261224q"></script>
+  <style>
+    main { max-width: 680px; }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .small { font-size: .8rem; color: var(--muted); line-height: 1.6; }
+    .gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-top: 1rem; }
+    .g { background: var(--card2); border: 1px solid var(--border); padding: .8rem .4rem; text-align: center; position: relative; }
+    .g .k { font-size: .85rem; color: var(--muted); }
+    .g .v { font-size: clamp(1.6rem, 6vw, 2.2rem); font-weight: 700; color: var(--accent); line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .g .u { font-size: .8rem; color: var(--muted); }
+    .g .bar { height: 4px; background: var(--accent-bg); margin: .5rem .3rem 0; }
+    .g .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+    .g.on { border-color: var(--accent); }
+    .acts { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: 1rem; }
+    .btn { font: inherit; font-weight: 700; padding: .6rem 1.3rem; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+    .btn.main, .btn.main:hover:not(:disabled) { background: var(--accent); color: #0D1B2A; }
+    .btn.main:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .msg { font-size: .88rem; color: #8ecae6; }
+    .msg.bad { color: #ff8a7a; }
+    .grade { margin-top: .8rem; font-size: .92rem; line-height: 1.7; }
+    h2 { font-size: 1.15rem; margin: 2rem 0 .3rem; color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: .6rem; }
+    th, td { padding: .45rem .4rem; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    th { color: var(--muted); font-weight: 400; font-size: .8rem; }
+    th:first-child, td:first-child { text-align: left; white-space: normal; word-break: break-all; }
+    td.hot { color: var(--accent); font-weight: 700; }
+    .meter { display: block; height: 3px; background: var(--accent); margin-top: 3px; opacity: .7; }
+    .seg { display: flex; gap: .3rem; margin-top: .6rem; }
+    .seg button { font: inherit; font-size: .88rem; padding: .35rem .9rem; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+    .seg button.on { border-color: var(--accent); color: var(--accent); }
+    .box { background: var(--card2); border: 1px solid var(--border); padding: .8rem 1rem; margin-top: .6rem; font-size: .9rem; line-height: 1.7; }
+    @media (max-width: 420px) { .gauges { grid-template-columns: 1fr 1fr; } .gauges .g:first-child { grid-column: 1 / -1; } th, td { padding: .4rem .25rem; font-size: .8rem; } }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>網路檢測</h1>
+    <p class="muted">測下載、上傳速度和延遲，並查看哪些程式在用網路。</p>
+
+    <div class="gauges">
+      <div class="g" id="gPing"><div class="k">延遲</div><div class="v" id="vPing">--</div><div class="u">毫秒 <span id="vJit"></span></div></div>
+      <div class="g" id="gDown"><div class="k">⬇ 下載</div><div class="v" id="vDown">--</div><div class="u">Mbps</div><div class="bar"><i id="bDown"></i></div></div>
+      <div class="g" id="gUp"><div class="k">⬆ 上傳</div><div class="v" id="vUp">--</div><div class="u">Mbps</div><div class="bar"><i id="bUp"></i></div></div>
+    </div>
+    <div class="acts">
+      <button type="button" class="btn main" id="go">▶ 開始測速</button>
+      <span class="msg" id="msg"></span>
+    </div>
+    <div class="grade" id="grade"></div>
+    <p class="small">測速伺服器：Cloudflare（speed.cloudflare.com），選離你最近的機房。每次測速依網速約用掉 50～500 MB，用行動網路時請留意流量。結果會受同時在用網路的程式影響。</p>
+
+    <h2>誰在佔用網路</h2>
+    <div id="who"></div>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const HOST = "https://speed.cloudflare.com";
+  const isExe = typeof window.zzNetProcs === "function";
+  const app = window.ZZ13App && typeof window.ZZ13App.netUsage === "function" ? window.ZZ13App : null;
+  let running = false, stopFlag = false;
+
+  const fmtMbps = v => v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  const setBar = (id, mbps) => { $(id).style.width = Math.min(100, Math.log10(1 + mbps) / 3 * 100) + "%"; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- 延遲：取 10 次極小請求，用中位數，抖動是相鄰差的平均 ----------
+  async function ping() {
+    const t = [];
+    for (let i = 0; i < 10 && !stopFlag; i++) {
+      const s = performance.now();
+      try { await fetch(HOST + "/__down?bytes=0&r=" + Math.random(), { cache: "no-store" }); } catch (e) { if (i === 0) throw e; continue; }
+      t.push(performance.now() - s);
+    }
+    if (!t.length) throw new Error("ping");
+    const first = t.shift();   // 第一次含連線建立時間，不算
+    const arr = t.length ? t : [first];
+    const sorted = arr.slice().sort((a, b) => a - b);
+    const med = sorted[Math.floor(sorted.length / 2)];
+    let jit = 0;
+    for (let i = 1; i < arr.length; i++) jit += Math.abs(arr[i] - arr[i - 1]);
+    jit = arr.length > 1 ? jit / (arr.length - 1) : 0;
+    return { med, jit };
+  }
+
+  // ---------- 下載：4 條連線同時下載 8 秒，前 1.5 秒暖機不算 ----------
+  async function download(onRate) {
+    const DUR = 8000, WARM = 1500, STREAMS = 4;
+    let bytes = 0, warmBytes = 0, t0 = performance.now(), warmed = false;
+    const ctrls = [];
+    const end = () => performance.now() - t0 > DUR || stopFlag;
+    async function stream() {
+      while (!end()) {
+        const c = new AbortController(); ctrls.push(c);
+        try {
+          const r = await fetch(HOST + "/__down?bytes=25000000&r=" + Math.random(), { cache: "no-store", signal: c.signal });
+          const rd = r.body.getReader();
+          for (;;) {
+            const { done, value } = await rd.read();
+            if (done) break;
+            bytes += value.length;
+            if (end()) { c.abort(); break; }
+          }
+        } catch (e) { if (!end()) await sleep(200); }
+      }
+    }
+    const tick = setInterval(() => {
+      const el = performance.now() - t0;
+      if (!warmed && el > WARM) { warmed = true; warmBytes = bytes; }
+      if (warmed) onRate((bytes - warmBytes) * 8 / ((el - WARM) / 1000) / 1e6);
+    }, 250);
+    await Promise.all(Array.from({ length: STREAMS }, stream));
+    clearInterval(tick);
+    ctrls.forEach(c => { try { c.abort(); } catch (e) { } });
+    const el = performance.now() - t0;
+    return warmed ? (bytes - warmBytes) * 8 / ((el - WARM) / 1000) / 1e6 : bytes * 8 / (el / 1000) / 1e6;
+  }
+
+  // ---------- 上傳：3 條連線反覆上傳 2 MB，用進度事件算速度 ----------
+  async function upload(onRate) {
+    const DUR = 8000, WARM = 1500, STREAMS = 3, SIZE = 2 * 1024 * 1024;
+    const blob = new Blob([new Uint8Array(SIZE).map(() => Math.random() * 256)]);
+    let bytes = 0, warmBytes = 0, t0 = performance.now(), warmed = false;
+    const xhrs = [];
+    const end = () => performance.now() - t0 > DUR || stopFlag;
+    function one() {
+      return new Promise(res => {
+        const x = new XMLHttpRequest(); xhrs.push(x);
+        let last = 0;
+        x.upload.onprogress = e => { bytes += e.loaded - last; last = e.loaded; if (end()) x.abort(); };
+        x.onloadend = () => { if (last < SIZE && x.status >= 200 && x.status < 300) bytes += SIZE - last; res(); };
+        x.open("POST", HOST + "/__up?r=" + Math.random());
+        x.send(blob);
+      });
+    }
+    async function stream() { while (!end()) { await one(); } }
+    const tick = setInterval(() => {
+      const el = performance.now() - t0;
+      if (!warmed && el > WARM) { warmed = true; warmBytes = bytes; }
+      if (warmed) onRate((bytes - warmBytes) * 8 / ((el - WARM) / 1000) / 1e6);
+    }, 250);
+    await Promise.all(Array.from({ length: STREAMS }, stream));
+    clearInterval(tick);
+    xhrs.forEach(x => { try { x.abort(); } catch (e) { } });
+    const el = performance.now() - t0;
+    return warmed ? (bytes - warmBytes) * 8 / ((el - WARM) / 1000) / 1e6 : bytes * 8 / (el / 1000) / 1e6;
+  }
+
+  function grade(d, u, p) {
+    const lines = [];
+    if (d >= 100) lines.push("⬇ 下載很快：4K 串流、大型遊戲更新都沒問題。");
+    else if (d >= 25) lines.push("⬇ 下載夠用：4K 串流可以，多人同時用會稍微卡。");
+    else if (d >= 5) lines.push("⬇ 下載普通：1080p 影片可以，下載大檔要等比較久。");
+    else lines.push("⬇ 下載偏慢：看影片可能會卡，建議檢查 Wi-Fi 訊號或關掉其他在下載的程式。");
+    if (u >= 20) lines.push("⬆ 上傳很快：直播、傳大檔都順。");
+    else if (u >= 5) lines.push("⬆ 上傳夠用：視訊通話沒問題。");
+    else lines.push("⬆ 上傳偏慢：視訊通話或上傳雲端可能會卡。");
+    if (p <= 30) lines.push("⏱ 延遲很低：適合玩線上遊戲。");
+    else if (p <= 80) lines.push("⏱ 延遲普通：一般遊戲可以，競技遊戲會感覺到。");
+    else lines.push("⏱ 延遲偏高：線上遊戲會有明顯延遲。");
+    return lines.join("<br>");
+  }
+
+  $("go").addEventListener("click", async () => {
+    if (running) { stopFlag = true; $("go").disabled = true; return; }
+    running = true; stopFlag = false;
+    $("go").textContent = "■ 停止";
+    $("grade").textContent = "";
+    ["vPing", "vDown", "vUp"].forEach(id => $(id).textContent = "--");
+    $("vJit").textContent = "";
+    setBar("bDown", 0); setBar("bUp", 0);
+    const on = id => ["gPing", "gDown", "gUp"].forEach(g => $(g).classList.toggle("on", g === id));
+    let p, d, u;
+    try {
+      $("msg").className = "msg"; $("msg").textContent = "測延遲中…"; on("gPing");
+      p = await ping();
+      $("vPing").textContent = Math.round(p.med); $("vJit").textContent = "抖動 " + Math.round(p.jit);
+      if (stopFlag) throw new Error("stop");
+      $("msg").textContent = "測下載中…"; on("gDown");
+      d = await download(v => { $("vDown").textContent = fmtMbps(v); setBar("bDown", v); });
+      $("vDown").textContent = fmtMbps(d); setBar("bDown", d);
+      if (stopFlag) throw new Error("stop");
+      $("msg").textContent = "測上傳中…"; on("gUp");
+      u = await upload(v => { $("vUp").textContent = fmtMbps(v); setBar("bUp", v); });
+      $("vUp").textContent = fmtMbps(u); setBar("bUp", u);
+      $("msg").textContent = "測完了，" + new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
+      if (!stopFlag) $("grade").innerHTML = grade(d, u, p.med);
+    } catch (e) {
+      $("msg").className = "msg bad";
+      $("msg").textContent = stopFlag ? "已停止" : "連不到測速伺服器，請確認網路有連上。";
+    }
+    on("");
+    running = false; stopFlag = false;
+    $("go").disabled = false; $("go").textContent = "▶ 再測一次";
+  });
+
+  // ---------- 誰在佔用網路 ----------
+  const who = $("who");
+  const fmtRate = b => b >= 1e6 ? (b * 8 / 1e6).toFixed(1) + " Mbps" : b >= 1000 ? Math.round(b * 8 / 1000) + " Kbps" : b > 0 ? "< 1 Kbps" : "0";
+  const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : b >= 1000 ? Math.round(b / 1000) + " KB" : b + " B";
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  if (isExe) {
+    // 電腦版：每 2 秒讀一次各程式的連線
+    who.innerHTML = '<p class="small" id="exeNote"></p><div class="acts" id="elevBox" hidden><button type="button" class="btn" id="elev">📊 顯示即時流量（需要系統管理員）</button><span class="msg" id="elevMsg"></span></div><div id="procTable"></div>';
+    let timer = 0;
+    async function poll() {
+      let s;
+      try { s = await window.zzNetProcs(); } catch (e) { $("exeNote").textContent = "讀取失敗：" + e; return; }
+      const stats = !!s.stats, list = (s.procs || []).filter(p => p.conns || p.udp || p.rx || p.tx).slice(0, 30);
+      $("exeNote").textContent = stats
+        ? "依即時流量排序，每 2 秒更新。速度是這台電腦各程式的 TCP 傳輸量。"
+        : "依連線數排序，每 2 秒更新。Windows 要系統管理員權限才看得到各程式的流量，按下方按鈕授權一次，之後 30 分鐘內會顯示即時速度。";
+      $("elevBox").hidden = stats;
+      const max = Math.max(1, ...list.map(p => p.rx + p.tx));
+      let h = "<table><tr><th>程式</th>" + (stats ? "<th>⬇ 下載</th><th>⬆ 上傳</th>" : "") + "<th>連線</th><th>UDP</th><th>連線對象</th></tr>";
+      list.forEach(p => {
+        const hot = stats && p.rx + p.tx > 50000;
+        h += "<tr><td>" + esc(p.name) + (p.pids > 1 ? ' <span class="muted">×' + p.pids + "</span>" : "") +
+          (stats && p.rx + p.tx > 0 ? '<span class="meter" style="width:' + Math.max(2, (p.rx + p.tx) / max * 100) + '%"></span>' : "") + "</td>" +
+          (stats ? '<td class="' + (hot ? "hot" : "") + '">' + fmtRate(p.rx) + "</td><td>" + fmtRate(p.tx) + "</td>" : "") +
+          "<td>" + p.conns + "</td><td>" + p.udp + "</td><td>" + p.remote + "</td></tr>";
+      });
+      $("procTable").innerHTML = h + "</table>" + (list.length ? "" : '<p class="small">目前沒有程式在連網路。</p>');
+    }
+    function loop() { clearTimeout(timer); if (document.hidden) return; poll().finally(() => { timer = setTimeout(loop, 2000); }); }
+    document.addEventListener("visibilitychange", loop);
+    loop();
+    $("elev").addEventListener("click", async () => {
+      $("elevMsg").textContent = "請在跳出的視窗按「是」…";
+      let ok = false;
+      try { ok = await window.zzNetElevate(); } catch (e) { }
+      $("elevMsg").textContent = ok ? "已授權，幾秒後會顯示速度。新開的連線也會自動計算。" : "沒有取得權限。";
+    });
+  } else if (app) {
+    // 手機 App：系統只提供以約 2 小時為單位的用量統計
+    who.innerHTML = '<div class="seg"><button type="button" class="on" data-r="today">今天</button><button type="button" data-r="2h">最近 2 小時</button></div><div id="appList"></div><p class="small">Android 不讓 App 看其他 App 的即時速度，這裡顯示系統記錄的用量，大約每 2 小時更新一格。</p>';
+    let range = "today";
+    function show() {
+      let j;
+      try { j = JSON.parse(app.netUsage(range)); } catch (e) { $("appList").innerHTML = '<p class="msg bad">讀取失敗</p>'; return; }
+      if (!j.perm) {
+        $("appList").innerHTML = '<div class="box">要查看各 App 用了多少網路，需要開啟「使用量存取」權限。<br>按下面按鈕，在清單中找到「宅十三助手」並開啟，回來後會自動顯示。<div class="acts"><button type="button" class="btn main" id="perm">開啟使用量存取</button></div></div>';
+        $("perm").addEventListener("click", () => app.openUsageAccess());
+        return;
+      }
+      const list = j.apps || [];
+      const max = Math.max(1, ...list.map(a => a.rx + a.tx));
+      let h = "<table><tr><th>App</th><th>⬇ 下載</th><th>⬆ 上傳</th><th>Wi-Fi</th><th>行動</th></tr>";
+      list.forEach(a => {
+        h += "<tr><td>" + esc(a.name) + '<span class="meter" style="width:' + Math.max(2, (a.rx + a.tx) / max * 100) + '%"></span></td><td>' + fmtBytes(a.rx) + "</td><td>" + fmtBytes(a.tx) + "</td><td>" + fmtBytes(a.wifi) + "</td><td>" + fmtBytes(a.mobile) + "</td></tr>";
+      });
+      $("appList").innerHTML = list.length ? h + "</table>" : '<p class="small">這段時間沒有用量紀錄。</p>';
+    }
+    who.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+      range = b.dataset.r;
+      who.querySelectorAll(".seg button").forEach(x => x.classList.toggle("on", x === b));
+      show();
+    }));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) show(); });
+    show();
+  } else {
+    who.innerHTML = '<div class="box">瀏覽器沒辦法看到其他程式的網路用量。請用<b>電腦版宅十三助手</b>（可看各程式的連線與即時速度）或<b>手機 App</b>（可看各 App 今天用了多少）打開這一頁。</div>';
+  }
+})();
+</script>
+</body>
+</html>
