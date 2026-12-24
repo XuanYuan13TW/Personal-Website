@@ -178,17 +178,9 @@
       <h2 style="margin-top:1.2rem">配色</h2>
       <p class="small">月經日記跟著網站的配色主題，到主站右上角 🎨 切換。</p>
       <h2 style="margin-top:1.2rem">資料管理</h2>
-      <p class="small">所有紀錄只存在這支手機的 App 裡，不會上傳到任何地方。換手機或重裝 App 前，記得先匯出備份 txt 檔，存到雲端硬碟或傳給自己。</p>
+      <p class="small">所有紀錄只存在這支手機的 App 裡，不會上傳到任何地方。換手機或重裝 App 前，到主站右下「十三工具」的「💾 匯出設定」備份，月經日記會一起帶走。</p>
       <div class="row">
-        <button type="button" class="btn" id="bkExport">📤 匯出備份</button>
-        <button type="button" class="btn" id="bkImport">📥 匯入備份</button>
-        <input type="file" id="bkFile" accept=".txt,text/plain" hidden>
         <button type="button" class="btn danger" id="bkDelete">🗑 刪除全部資料</button>
-      </div>
-      <div id="bkBox" hidden style="margin-top:.8rem">
-        <p class="small" id="bkHint"></p>
-        <textarea id="bkText" spellcheck="false" style="font-size:.75rem"></textarea>
-        <p><button type="button" class="btn main" id="bkDo" hidden>匯入</button> <span class="saved" id="bkMsg"></span></p>
       </div>
     </section>
   </main>
@@ -491,48 +483,12 @@
     $("setCycle").value = D.setup.cycle; $("setLen").value = D.setup.len;
     $("remOn").checked = !!D.remind.on; $("remBefore").value = String(D.remind.before); $("remTime").value = D.remind.time;
     $("remNote").textContent = APP.setPeriodRemind ? "通知由手機 App 在預測日前發出，預測日會隨紀錄更新。" : "請先更新 App 到最新測試版，才能收到月經提醒。";
-    $("bkBox").hidden = true;
   }
   $("setCycle").addEventListener("change", () => { const v = +$("setCycle").value; if (v >= 15 && v <= 60) { D.setup.cycle = v; save(); } else $("setCycle").value = D.setup.cycle; });
   $("setLen").addEventListener("change", () => { const v = +$("setLen").value; if (v >= 1 && v <= 14) { D.setup.len = v; save(); } else $("setLen").value = D.setup.len; });
   $("remOn").addEventListener("change", () => { D.remind.on = $("remOn").checked; save(); });
   $("remBefore").addEventListener("change", () => { D.remind.before = +$("remBefore").value; save(); });
   $("remTime").addEventListener("change", () => { if ($("remTime").value) { D.remind.time = $("remTime").value; save(); } });
-  // 匯出：App 存成 txt 到「下載/宅十三助手」；舊版 App 沒有 saveText 就顯示文字並複製
-  $("bkExport").addEventListener("click", async () => {
-    const txt = JSON.stringify(D), n = new Date();
-    const name = "月經日記備份_" + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate()) + "_" + p2(n.getHours()) + p2(n.getMinutes()) + ".txt";
-    $("bkBox").hidden = false; $("bkDo").hidden = true; $("bkMsg").textContent = "";
-    let path = "";
-    try { if (APP.saveText) path = APP.saveText(txt, name) || ""; } catch (e) { path = ""; }
-    if (path) {
-      $("bkText").hidden = true;
-      $("bkHint").textContent = "✅ 已存成 txt 檔：" + path + "。可以用檔案管理員把它存到雲端硬碟，換手機時按「匯入備份」選這個檔案。";
-      return;
-    }
-    $("bkText").hidden = false; $("bkText").value = txt;
-    $("bkHint").textContent = APP.saveText ? "存檔失敗，下面是備份文字，已經複製，請貼到筆記存好。" : "請先更新 App 才能存成 txt 檔。下面是備份文字，已經複製，請貼到筆記存好。";
-    try { await navigator.clipboard.writeText(txt); } catch (e) { $("bkText").select(); try { document.execCommand("copy"); } catch (e2) { } }
-  });
-  // 匯入：選之前匯出的 txt 檔
-  $("bkImport").addEventListener("click", () => { $("bkFile").value = ""; $("bkFile").click(); });
-  $("bkFile").addEventListener("change", () => {
-    const f = $("bkFile").files[0];
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = () => importText(String(r.result || ""));
-    r.onerror = () => { $("bkBox").hidden = false; $("bkText").hidden = true; $("bkDo").hidden = true; $("bkHint").textContent = ""; $("bkMsg").textContent = "讀不到這個檔案。"; };
-    r.readAsText(f, "utf-8");
-  });
-  $("bkDo").addEventListener("click", () => importText($("bkText").value));
-  async function importText(text) {
-    $("bkBox").hidden = false; $("bkText").hidden = true; $("bkDo").hidden = true; $("bkHint").textContent = "";
-    let d; try { d = JSON.parse(text.replace(/^\uFEFF/, "").trim()); } catch (e) { d = null; }
-    if (!d || !Array.isArray(d.periods)) { $("bkMsg").textContent = "看不懂這個檔案，請選月經日記匯出的備份 txt。"; return; }
-    if (!await zzAsk("用備份取代目前的資料？", "目前手機上的月經日記會被覆蓋。", "匯入")) return;
-    D = fix(d); save(); $("bkMsg").textContent = "✅ 匯入完成，共 " + D.periods.length + " 次紀錄";
-    if (!D.periods.length) showSetup();
-  }
   $("bkDelete").addEventListener("click", async () => {
     if (!await zzAsk("刪除全部月經日記資料？", "所有月經紀錄、每日日記和設定都會清掉，無法復原。", "全部刪除")) return;
     try { localStorage.removeItem(STORE); } catch (e) { }

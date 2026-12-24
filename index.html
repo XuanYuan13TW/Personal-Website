@@ -397,6 +397,7 @@
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
     <script src="js/theme.js?v=20261221a"></script>
+    <script src="js/ask.js?v=20261221a"></script>
 </head>
 <body class="fade-in">
     <div id="root">
@@ -1950,6 +1951,7 @@
             <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵行車模式"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">行車模式</b></button>
             <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
             <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+            <button type="button" class="note-fab" id="cfgFab" aria-label="匯出／匯入設定檔"><span aria-hidden="true">💾</span>匯出設定</button>
             <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
         </div>
         <button type="button" class="fab-main" id="fabMain" aria-label="展開十三工具" aria-expanded="false" aria-controls="fabItems"><span class="fab-txt" aria-hidden="true">十三<br>工具</span><span class="fab-x" aria-hidden="true">✕</span></button>
@@ -1979,7 +1981,118 @@
         .note-fab span { font-size: 1.15rem; }
         @media (max-width: 600px) { .fab-dial { right: 14px; bottom: 72px; } .fab-main { width: 50px; height: 50px; } }
         footer { padding-bottom: 90px !important; }
+        button.note-fab { border: none; font: inherit; font-weight: 700; cursor: pointer; }
+        /* 匯出／匯入設定檔 */
+        .cfg-mask { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .cfg-mask[hidden] { display: none; }
+        .cfg-box { width: min(420px, 100%); max-height: 90vh; overflow-y: auto; background: #0a1628; color: #fff; border: 1px solid rgba(245,222,179,.4); border-radius: 16px; padding: 1.2rem 1.3rem; box-shadow: 0 14px 40px rgba(0,0,0,.6); text-align: left; }
+        .cfg-box h3 { margin: 0 0 .6rem; color: #F5DEB3; font-size: 1.15rem; }
+        .cfg-box .cfg-say { background: rgba(245,222,179,.08); border-left: 3px solid #F5DEB3; padding: .6rem .8rem; border-radius: 6px; line-height: 1.7; font-size: .92rem; }
+        .cfg-box label { display: block; margin: 1rem 0 .3rem; font-size: .85rem; color: rgba(255,255,255,.7); }
+        .cfg-box .cfg-name { display: flex; align-items: center; gap: .3rem; }
+        .cfg-box input[type=text] { flex: 1; min-width: 0; font: inherit; color: #fff; background: #060e1a; border: 1px solid rgba(245,222,179,.35); border-radius: 8px; padding: .45rem .6rem; }
+        .cfg-box .cfg-list { font-size: .78rem; color: rgba(255,255,255,.55); margin: .5rem 0 0; line-height: 1.6; }
+        .cfg-box .cfg-btns { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+        .cfg-box .cfg-btns button { font: inherit; font-weight: 700; border-radius: 999px; padding: .5rem 1.1rem; cursor: pointer; border: 1px solid #F5DEB3; background: transparent; color: #F5DEB3; }
+        .cfg-box .cfg-btns button.main { background: #F5DEB3; color: #0D1B2A; }
+        .cfg-box .cfg-msg { min-height: 1.3em; margin-top: .7rem; font-size: .85rem; color: #8ecae6; word-break: break-all; }
+        .cfg-box .cfg-msg.bad { color: #ff8a7a; }
     </style>
+    <div class="cfg-mask" id="cfgMask" hidden>
+        <div class="cfg-box" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
+            <h3 id="cfgTitle">💾 匯出／匯入設定檔</h3>
+            <p class="cfg-say">此功能能讓你在不同裝置下傳遞設定，讓宅十三繼續幫助您～不走網路儲存是避免資安問題</p>
+            <label for="cfgName">設定檔名稱</label>
+            <div class="cfg-name"><input type="text" id="cfgName" maxlength="60"><span>.txt</span></div>
+            <p class="cfg-list" id="cfgList"></p>
+            <div class="cfg-btns">
+                <button type="button" class="main" id="cfgExport">📤 匯出設定</button>
+                <button type="button" id="cfgImport">📥 匯入設定</button>
+                <button type="button" id="cfgClose">關閉</button>
+            </div>
+            <input type="file" id="cfgFile" accept=".txt,text/plain,application/json" hidden>
+            <div class="cfg-msg" id="cfgMsg" role="status"></div>
+        </div>
+    </div>
+    <script>
+        // 匯出／匯入設定檔：把這個裝置存在本機的資料（月曆備註、筆記、月經日記、配色、動畫、鈴聲、各工具設定，App 再加鬧鐘）打包成一個 txt
+        (function () {
+            const $ = id => document.getElementById(id), APP = window.ZZ13App;
+            const SKIP = ["fx-twd"];   // 匯率快取，不用帶
+            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzTheme: "配色", zzAnim: "首頁動畫", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", bill: "分帳", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
+            const p2 = n => String(n).padStart(2, "0");
+            function collect() {
+                const data = {};
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && SKIP.indexOf(k) < 0) data[k] = localStorage.getItem(k);
+                }
+                const out = { app: "宅宅仔十三", kind: "設定檔", v: 1, time: new Date().toISOString(), data };
+                try { if (APP && APP.getAlarms) out.alarms = APP.getAlarms(); } catch (e) { }
+                return out;
+            }
+            function names(o) {
+                const set = [];
+                Object.keys(o.data || {}).forEach(k => { const n = LABEL[k] || "其他工具設定"; if (set.indexOf(n) < 0) set.push(n); });
+                if (o.alarms) { try { if ((JSON.parse(o.alarms).alarms || []).length) set.push("鬧鐘"); } catch (e) { } }
+                return set;
+            }
+            function msg(t, bad) { $("cfgMsg").textContent = t; $("cfgMsg").classList.toggle("bad", !!bad); }
+            function open() {
+                const n = new Date();
+                $("cfgName").value = "宅十三設定_" + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate());
+                const list = names(collect());
+                $("cfgList").textContent = list.length ? "會匯出：" + list.join("、") : "這個裝置目前沒有存任何資料。";
+                msg(""); $("cfgMask").hidden = false;
+                const d = $("fabDial"); if (d) d.classList.remove("open");
+            }
+            function close() { $("cfgMask").hidden = true; }
+            $("cfgFab").addEventListener("click", e => { e.stopPropagation(); open(); });
+            $("cfgClose").addEventListener("click", close);
+            $("cfgMask").addEventListener("click", e => { if (e.target === $("cfgMask")) close(); });
+            document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("cfgMask").hidden) close(); });
+            $("cfgExport").addEventListener("click", () => {
+                let name = ($("cfgName").value || "").trim().replace(/\.txt$/i, "").replace(/[\\/:*?"<>|]/g, "_");
+                if (!name) { msg("請先幫設定檔取個名字", true); $("cfgName").focus(); return; }
+                const txt = JSON.stringify(collect()), file = name + ".txt";
+                // 手機 App：存到「下載/宅十三助手」
+                if (APP) {
+                    let path = "";
+                    try { if (APP.saveText) path = APP.saveText(txt, file) || ""; } catch (e) { path = ""; }
+                    if (path) msg("✅ 已存成 " + path);
+                    else msg(APP.saveText ? "存檔失敗，請再試一次" : "請先更新 App 才能匯出設定檔", true);
+                    return;
+                }
+                // 網頁、電腦版：直接下載
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=utf-8" }));
+                a.download = file; document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                msg("✅ 已下載 " + file + "，到另一台裝置按「匯入設定」選這個檔案");
+            });
+            $("cfgImport").addEventListener("click", () => { $("cfgFile").value = ""; $("cfgFile").click(); });
+            $("cfgFile").addEventListener("change", () => {
+                const f = $("cfgFile").files[0]; if (!f) return;
+                const r = new FileReader();
+                r.onerror = () => msg("讀不到這個檔案", true);
+                r.onload = async () => {
+                    let o; try { o = JSON.parse(String(r.result || "").replace(/^\uFEFF/, "").trim()); } catch (e) { o = null; }
+                    if (!o || o.kind !== "設定檔" || !o.data || typeof o.data !== "object") { msg("這不是宅十三的設定檔，請選「匯出設定」存下來的 txt", true); return; }
+                    const list = names(o);
+                    const ok = window.zzAsk ? await zzAsk("匯入這個設定檔？", "會用檔案裡的資料取代這台裝置的：" + (list.join("、") || "設定") + "。檔案裡沒有的資料會保留。", "匯入")
+                        : confirm("匯入這個設定檔？會取代這台裝置的：" + list.join("、"));
+                    if (!ok) return;
+                    try {
+                        Object.keys(o.data).forEach(k => { if (SKIP.indexOf(k) < 0 && typeof o.data[k] === "string") localStorage.setItem(k, o.data[k]); });
+                    } catch (e) { msg("儲存空間不夠，匯入失敗", true); return; }
+                    try { if (o.alarms && APP && APP.setAlarms) APP.setAlarms(o.alarms); } catch (e) { }
+                    msg("✅ 匯入完成，重新整理中…");
+                    setTimeout(() => location.reload(), 900);
+                };
+                r.readAsText(f, "utf-8");
+            });
+        })();
+    </script>
     <script>
         (function () {
             const dial = document.getElementById("fabDial"), main = document.getElementById("fabMain");
