@@ -363,7 +363,7 @@ func runWallpaper() {
 	_ = v.Bind("openExternal", func(u string) {})
 	v.Init(wallScript)
 	load(v, siteURL)
-	autoUpdate(func(name string) {
+	autoUpdate(func() {
 		v.Dispatch(func() {
 			restartSelf("--wallpaper", "--after-update")
 			v.Terminate()

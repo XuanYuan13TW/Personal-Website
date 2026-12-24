@@ -1,6 +1,6 @@
 // 自動更新：開啟時和之後每 6 小時讀網站上的 downloads/version.json，
 // 有新版就在背景下載、核對 SHA-256，換掉目前的 exe（舊檔改名 .old，下次啟動刪掉）。
-// 主程式下次開啟就是新版。桌面精靈會自己重新啟動成新版。
+// 主程式下次開啟就是新版。桌面精靈和桌布發現 exe 被換掉，一分鐘內會自己重新啟動成新版。
 package main
 
 import (
@@ -17,8 +17,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = 16 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
-const appVersionName = "測試版 3.4"
+const appVersion = 17 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
+const appVersionName = "測試版 3.5"
 
 // 最近一次檢查的結果是不是「已經是最新版」
 var updLatest bool
@@ -36,10 +36,51 @@ type versionInfo struct {
 }
 
 func cleanupOldExe() {
-	if exe, err := os.Executable(); err == nil {
-		_ = os.Remove(exe + ".old")
-		_ = os.Remove(exe + ".new")
+	exe, err := os.Executable()
+	if err != nil {
+		return
 	}
+	_ = os.Remove(exe + ".new")
+	go func() {
+		// 舊版可能還有程序沒關完（桌面精靈、桌布），刪不掉就晚點再試
+		for _, wait := range []time.Duration{0, 10 * time.Second, 2 * time.Minute, 10 * time.Minute, 30 * time.Minute} {
+			time.Sleep(wait)
+			left := false
+			for _, old := range oldNames(exe) {
+				if err := os.Remove(old); err != nil && !os.IsNotExist(err) {
+					left = true
+				}
+			}
+			if !left {
+				return
+			}
+		}
+	}()
+}
+
+// 換下來的舊檔可用的名稱。前一個還被舊版程序佔用時，改用下一個
+func oldNames(exe string) []string {
+	names := []string{exe + ".old"}
+	for i := 2; i <= 9; i++ {
+		names = append(names, exe+".old"+itoa(i))
+	}
+	return names
+}
+
+// 用 tmp 換掉 exe。Windows 允許把執行中的 exe 改名，但不能直接覆蓋或刪除
+func swapExe(exe, tmp string) bool {
+	for _, old := range oldNames(exe) {
+		if os.Rename(exe, old) != nil {
+			continue
+		}
+		if os.Rename(tmp, exe) == nil {
+			return true
+		}
+		_ = os.Rename(old, exe)
+		break
+	}
+	_ = os.Remove(tmp)
+	return false
 }
 
 func fileSHA256(path string) string {
@@ -115,29 +156,30 @@ func checkUpdate() (bool, string) {
 		os.Remove(tmp)
 		return false, ""
 	}
-	// Windows 允許把執行中的 exe 改名，但不能直接覆蓋
-	_ = os.Remove(exe + ".old")
-	if err := os.Rename(exe, exe+".old"); err != nil {
-		os.Remove(tmp)
-		return false, ""
-	}
-	if err := os.Rename(tmp, exe); err != nil {
-		_ = os.Rename(exe+".old", exe)
+	if !swapExe(exe, tmp) {
 		return false, ""
 	}
 	return true, w.Name
 }
 
-// 背景定期檢查，有更新時呼叫 onUpdated
-func autoUpdate(onUpdated func(name string)) {
+// 背景定期檢查，有更新時呼叫 onUpdated。
+// 每分鐘看一次 exe 的修改時間，別的程序（例如主程式的一鍵更新）換過檔也算更新
+func autoUpdate(onUpdated func()) {
+	exe, _ := os.Executable()
+	start, _ := os.Stat(exe)
 	go func() {
 		time.Sleep(15 * time.Second) // 不要拖慢啟動
-		for {
-			if ok, name := checkUpdate(); ok {
-				onUpdated(name)
+		for i := 0; ; i++ {
+			now, err := os.Stat(exe)
+			swapped := err == nil && start != nil && (now.Size() != start.Size() || !now.ModTime().Equal(start.ModTime()))
+			if !swapped && i%360 == 0 {
+				swapped, _ = checkUpdate()
+			}
+			if swapped {
+				onUpdated()
 				return
 			}
-			time.Sleep(6 * time.Hour)
+			time.Sleep(time.Minute)
 		}
 	}()
 }
