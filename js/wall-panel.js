@@ -10,8 +10,8 @@
         ["其他", [["calm-aurora", "極光"], ["calm-waves", "層層海浪"], ["calm-blobs", "柔光色塊"], ["calm-minimal", "極簡圓環"]]]
     ];
     const DIR = "images/wallpapers/";
-    const read = () => { try { return Object.assign({ img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1 }, v: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1 }, v: 0 }; } };
-    const TOOLS = [["clock", "時間", ".live-clock"], ["weather", "天氣", "#weather"], ["cal", "月曆", ".cal-col"]];
+    const read = () => { try { return Object.assign({ img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1, holiday: 1 }, v: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1, holiday: 1 }, v: 0 }; } };
+    const TOOLS = [["clock", "時間", ".live-clock"], ["weather", "天氣", "#weather"], ["cal", "月曆", ".mini-cal"], ["holiday", "連假預告", ".holiday-countdown"]];
     const shown = (c, k) => !c.show || c.show[k] !== 0;
     const write = c => { c.v = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { } };
 
@@ -76,6 +76,8 @@
             // 時間和天氣都關掉時，左欄整個收起來，月曆才會置中
             const left = document.querySelector(".left-col");
             if (left) left.style.display = shown(c, "clock") || shown(c, "weather") ? "" : "none";
+            const right = document.querySelector(".cal-col");
+            if (right) right.style.display = shown(c, "cal") || shown(c, "holiday") ? "" : "none";
         };
         const start = () => { apply(); setInterval(apply, 3000); };
         window.addEventListener("storage", e => { if (e.key === KEY) apply(); });
@@ -141,7 +143,7 @@
         '<p class="wp-tip">開啟後時間、天氣、月曆會顯示在桌面圖示後面，並在開機時自動開啟。下方的設定改了，桌布幾秒內就會跟著換。</p></div>' +
         '<div class="wp-sec"><b>顯示工具</b><div class="wp-row" id="wpTools"></div></div>' +
         '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
-        '<em data-k="clock" style="left:24%;top:5%;width:24%;height:14%"></em><em data-k="weather" style="left:24%;top:22%;width:24%;height:42%"></em><em data-k="cal" style="left:51%;top:5%;width:27%;height:66%"></em></div></div>' +
+        '<em data-k="clock" style="left:24%;top:5%;width:24%;height:14%"></em><em data-k="weather" style="left:24%;top:22%;width:24%;height:42%"></em><em data-k="cal" style="left:51%;top:5%;width:27%;height:66%"></em><em data-k="holiday" style="left:51%;top:74%;width:27%;height:14%"></em></div></div>' +
         '<div class="wp-sec"><b>桌布圖片</b><div class="wp-tabs" id="wpTabs"></div><div class="wp-grid" id="wpGrid"></div>' +
         '<div class="wp-state" style="margin-top:.6rem"><button type="button" class="wp-btn" id="wpPick">📁 自訂桌布（選一張圖片）</button><input type="file" id="wpFile" accept="image/*" hidden></div>' +
         '<p class="wp-tip" id="wpMsg" style="color:#ff8a7a"></p>' +
@@ -166,7 +168,7 @@
             l.className = "wp-chk";
             l.innerHTML = '<input type="checkbox"> ' + name;
             const cb = l.firstChild; cb.checked = shown(cfg, k);
-            cb.onchange = () => { const sh = Object.assign({ clock: 1, weather: 1, cal: 1 }, read().show); sh[k] = cb.checked ? 1 : 0; set({ show: sh }); };
+            cb.onchange = () => { const sh = Object.assign({ clock: 1, weather: 1, cal: 1, holiday: 1 }, read().show); sh[k] = cb.checked ? 1 : 0; set({ show: sh }); };
             box.appendChild(l);
         });
     }
