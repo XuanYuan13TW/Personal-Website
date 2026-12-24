@@ -1952,6 +1952,7 @@
             <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
             <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
             <a href="tools/fuel/index.html" class="note-fab" aria-label="加油金分析"><span aria-hidden="true">⛽</span>加油金分析</a>
+            <button type="button" class="note-fab" id="wallFab" style="display:none" aria-label="桌布模式"><span aria-hidden="true">🖼️</span><b id="wallTxt" style="font-weight:inherit">桌布模式</b></button>
             <button type="button" class="note-fab" id="cfgFab" aria-label="匯出／匯入設定檔"><span aria-hidden="true">💾</span>匯出設定</button>
             <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
         </div>
@@ -2153,6 +2154,22 @@
                 if (theme) theme.firstChild.addEventListener("click", () => wrap.classList.remove("open"));
             }
             if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(add, 0)); else setTimeout(add, 0);
+        })();
+    </script>
+    <script>
+        // 桌布模式只在電腦版：首頁放到桌面圖示後面當動態桌布
+        (function () {
+            if (!window.zzWallToggle || window.__zzWallpaper) return;
+            const fab = document.getElementById("wallFab"), txt = document.getElementById("wallTxt");
+            fab.style.display = "inline-flex";
+            const show = on => { txt.textContent = on ? "關閉桌布模式" : "桌布模式"; fab.title = on ? "關掉桌面上的動態首頁" : "把首頁設成會即時更新的桌布"; };
+            const refresh = () => Promise.resolve(window.zzWallState()).then(show).catch(() => { });
+            refresh();
+            fab.addEventListener("click", () => {
+                Promise.resolve(window.zzWallToggle()).then(on => { show(on); setTimeout(refresh, 2000); });
+                const d = document.getElementById("fabDial"); if (d) d.classList.remove("open");
+            });
+            document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
         })();
     </script>
     <script>

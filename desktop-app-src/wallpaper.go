@@ -1,0 +1,345 @@
+// 桌布模式（--wallpaper）：把網站首頁放在桌面圖示後面當動態桌布，時鐘、天氣、動畫即時更新。
+// 做法：請 Progman 產生 WorkerW，把 WebView 視窗設成它的子視窗（Windows 11 24H2 起改放在 Progman 底下、SHELLDLL_DefView 後面）。
+// 省效能：動畫限 30 fps；前景有全螢幕或最大化視窗蓋住桌面時暫停繪製；每 6 小時重新載入一次避免記憶體越吃越多。
+package main
+
+import (
+	"os"
+	"time"
+	"unsafe"
+
+	webview2 "github.com/jchv/go-webview2"
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+)
+
+const (
+	wallTitle    = "宅十三助手 桌布模式"
+	wallClass    = "ZhaiZhaiZai13WallTray"
+	wallRunName  = "ZhaiZhaiZai13Wallpaper"
+	wmWallQuit   = 0x8000 + 9 // WM_APP+9：主程式請桌布模式結束
+	wsChild      = 0x40000000
+	smCxScreen   = 0
+	smCyScreen   = 1
+	smXVirtual   = 76
+	smYVirtual   = 77
+	spiGetWall   = 0x0073
+	spiSetWall   = 0x0014
+	cmdWallLoad  = 201
+	cmdWallAuto  = 202
+	cmdWallClose = 203
+)
+
+var (
+	procFindWindowEx   = user32.NewProc("FindWindowExW")
+	procSendMsgTimeout = user32.NewProc("SendMessageTimeoutW")
+	procEnumWindows    = user32.NewProc("EnumWindows")
+	procSetParent      = user32.NewProc("SetParent")
+	procGetSysMetrics  = user32.NewProc("GetSystemMetrics")
+	procGetForeground  = user32.NewProc("GetForegroundWindow")
+	procGetClassName   = user32.NewProc("GetClassNameW")
+	procIsZoomed       = user32.NewProc("IsZoomed")
+	procIsWindow       = user32.NewProc("IsWindow")
+)
+
+// 桌布模式的頁面設定：隱藏浮動按鈕、動畫限 30 fps、被蓋住時暫停
+const wallScript = `
+(function () {
+  window.__zzWallpaper = true;
+  // 約 30 fps：同一個畫面週期（時間戳相同）的回呼一起跑，隔一個週期才跑下一輪
+  var raf = window.requestAnimationFrame.bind(window), frameT = -1, lastT = -1e9;
+  window.__zzPause = false;
+  window.requestAnimationFrame = function (cb) {
+    if (window.__zzPause) return setTimeout(function () { window.requestAnimationFrame(cb); }, 1000);
+    return raf(function step(t) {
+      if (t !== frameT) {
+        if (t - lastT < 30) { raf(step); return; }
+        frameT = t; lastT = t;
+      }
+      cb(t);
+    });
+  };
+  var css = document.createElement("style");
+  css.textContent = ".fab-dial,#backToTop,.back-to-top,#openWidgetBtn,.cfg-mask{display:none !important}html,body{overflow:hidden !important}";
+  // 頁面剛建立時還沒有 <html>，等 DOM 好了再加
+  var put = function () { (document.head || document.documentElement).appendChild(css); };
+  if (document.documentElement) put(); else document.addEventListener("DOMContentLoaded", put);
+})();
+`
+
+func className(h uintptr) string {
+	buf := make([]uint16, 64)
+	procGetClassName.Call(h, uintptr(unsafe.Pointer(&buf[0])), 64)
+	return windows.UTF16ToString(buf)
+}
+
+func findEx(parent, after uintptr, class string) uintptr {
+	h, _, _ := procFindWindowEx.Call(parent, after, uintptr(unsafe.Pointer(utf16(class))), 0)
+	return h
+}
+
+// 把視窗放到桌面圖示後面。回傳 false 表示找不到桌面（例如檔案總管還沒開好）。
+func attachToDesktop(hwnd uintptr) bool {
+	progman, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("Progman"))), 0)
+	if progman == 0 {
+		return false
+	}
+	var res uintptr
+	procSendMsgTimeout.Call(progman, 0x052C, 0xD, 0x1, 0, 1000, uintptr(unsafe.Pointer(&res)))
+	procSendMsgTimeout.Call(progman, 0x052C, 0, 0, 0, 1000, uintptr(unsafe.Pointer(&res)))
+
+	procSetWindowLongPtr.Call(hwnd, gwlStyle, wsChild|wsVisible)
+	ex, _, _ := procGetWindowLongPtr.Call(hwnd, gwlExStyle)
+	ex = (ex | wsExToolWindow) &^ wsExAppWindow
+
+	vx, _, _ := procGetSysMetrics.Call(smXVirtual)
+	vy, _, _ := procGetSysMetrics.Call(smYVirtual)
+	cx, _, _ := procGetSysMetrics.Call(smCxScreen)
+	cy, _, _ := procGetSysMetrics.Call(smCyScreen)
+	x, y := -int32(vx), -int32(vy) // 主螢幕在父視窗裡的位置
+
+	defView := findEx(progman, 0, "SHELLDLL_DefView")
+	if defView != 0 && findEx(progman, 0, "WorkerW") != 0 {
+		// Windows 11 24H2 起：圖示和 WorkerW 都在 Progman 底下，放在圖示後面、原本桌布前面
+		procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex|wsExLayered)
+		procSetLayeredAttr.Call(hwnd, 0, 255, lwaAlpha)
+		procSetParent.Call(hwnd, progman)
+		procSetWindowPos.Call(hwnd, defView, uintptr(x), uintptr(y), cx, cy, swpNoActivate|swpFrameChanged)
+		return true
+	}
+	// Windows 10／舊版 11：圖示所在視窗的下一個 WorkerW 就是桌布層
+	var worker uintptr
+	cb := windows.NewCallback(func(h, _ uintptr) uintptr {
+		if findEx(h, 0, "SHELLDLL_DefView") != 0 {
+			worker = findEx(0, h, "WorkerW")
+		}
+		return 1
+	})
+	procEnumWindows.Call(cb, 0)
+	parent := worker
+	if parent == 0 {
+		parent = progman
+	}
+	procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex)
+	procSetParent.Call(hwnd, parent)
+	procSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), cx, cy, swpNoZOrder|swpNoActivate|swpFrameChanged)
+	return true
+}
+
+// 前景是全螢幕或最大化在主螢幕的視窗：桌面看不到，就暫停繪製
+func desktopCovered() bool {
+	fg, _, _ := procGetForeground.Call()
+	if fg == 0 {
+		return false
+	}
+	switch className(fg) {
+	case "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "":
+		return false
+	}
+	if z, _, _ := procIsZoomed.Call(fg); z != 0 {
+		var r rect
+		procGetWindowRect.Call(fg, uintptr(unsafe.Pointer(&r)))
+		cx, _, _ := procGetSysMetrics.Call(smCxScreen)
+		return r.Left < int32(cx) && r.Right > 0 // 最大化在主螢幕
+	}
+	var r rect
+	procGetWindowRect.Call(fg, uintptr(unsafe.Pointer(&r)))
+	cx, _, _ := procGetSysMetrics.Call(smCxScreen)
+	cy, _, _ := procGetSysMetrics.Call(smCyScreen)
+	return r.Left <= 0 && r.Top <= 0 && r.Right >= int32(cx) && r.Bottom >= int32(cy) // 全螢幕
+}
+
+// 結束後讓 Windows 重畫原本的桌布
+func refreshWallpaper() {
+	buf := make([]uint16, 520)
+	procSystemParamsInfo.Call(spiGetWall, uintptr(len(buf)), uintptr(unsafe.Pointer(&buf[0])), 0)
+	procSystemParamsInfo.Call(spiSetWall, 0, uintptr(unsafe.Pointer(&buf[0])), 2)
+}
+
+func wallAutoStart() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	_, _, err = k.GetStringValue(wallRunName)
+	return err == nil
+}
+
+func setWallAutoStart(on bool) {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	if on {
+		exe, _ := os.Executable()
+		_ = k.SetStringValue(wallRunName, `"`+exe+`" --wallpaper`)
+	} else {
+		_ = k.DeleteValue(wallRunName)
+	}
+}
+
+// 主程式用：桌布模式開著嗎
+func wallRunning() bool {
+	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16(wallClass))), 0)
+	return h != 0
+}
+
+// 主程式用：切換桌布模式（開了就順便設成開機自動開，關了就取消）
+func toggleWallpaper() bool {
+	if h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16(wallClass))), 0); h != 0 {
+		procPostMessage.Call(h, wmWallQuit, 0, 0)
+		setWallAutoStart(false)
+		return false
+	}
+	restartSelf("--wallpaper")
+	setWallAutoStart(true)
+	return true
+}
+
+func runWallpaper() {
+	mtx, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13WallMutex"))
+	if err == windows.ERROR_ALREADY_EXISTS {
+		windows.CloseHandle(mtx)
+		return
+	}
+	// 開機自動啟動時檔案總管可能還沒好，最多等 30 秒
+	for i := 0; i < 30; i++ {
+		if p, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("Progman"))), 0); p != 0 {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	// 跟主程式共用資料夾：配色、首頁動畫、天氣地點、行事曆備註都一樣
+	v := webview2.NewWithOptions(webview2.WebViewOptions{
+		DataPath:      dataDir(""),
+		WindowOptions: webview2.WindowOptions{Title: wallTitle, Width: 800, Height: 600, IconId: 2},
+	})
+	if v == nil {
+		v = webview2.NewWithOptions(webview2.WebViewOptions{
+			DataPath:      dataDir("wallpaper"),
+			WindowOptions: webview2.WindowOptions{Title: wallTitle, Width: 800, Height: 600, IconId: 2},
+		})
+	}
+	if v == nil {
+		return
+	}
+	defer v.Destroy()
+	defer refreshWallpaper()
+	hwnd := uintptr(v.Window())
+	procShowWindow.Call(hwnd, swHide)
+	attachToDesktop(hwnd)
+	procShowWindow.Call(hwnd, swShowNoActive)
+
+	// 通知區圖示：重新整理、開機自動開啟、關閉桌布模式
+	t := &tray{}
+	hinst, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
+	taskbarCreated, _, _ := procRegisterWinMsg.Call(uintptr(unsafe.Pointer(utf16("TaskbarCreated"))))
+	addIcon := func() {
+		ico, _, _ := procLoadImage.Call(hinst, 2, 1, 16, 16, 0)
+		t.nid.CbSize = uint32(unsafe.Sizeof(t.nid))
+		t.nid.HWnd = t.msgWnd
+		t.nid.UID = 2
+		t.nid.UFlags = nifMessage | nifIcon | nifTip
+		t.nid.UCallbackMessage = wmTray
+		t.nid.HIcon = ico
+		copy(t.nid.SzTip[:], windows.StringToUTF16("宅十三助手 桌布模式"))
+		procShellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid)))
+	}
+	showMenu := func() {
+		m, _, _ := procCreatePopupMenu.Call()
+		add := func(flags, id uintptr, text string) {
+			procAppendMenu.Call(m, flags, id, uintptr(unsafe.Pointer(utf16(text))))
+		}
+		auto := uintptr(0)
+		if wallAutoStart() {
+			auto = mfChecked
+		}
+		add(mfString, cmdWallLoad, "重新整理桌布")
+		add(mfString|auto, cmdWallAuto, "開機時自動開啟")
+		add(mfSeparator, 0, "")
+		add(mfString, cmdWallClose, "關閉桌布模式")
+		var pt struct{ X, Y int32 }
+		procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+		procSetForeground.Call(t.msgWnd)
+		cmd, _, _ := procTrackPopupMenu.Call(m, tpmReturnCmd|tpmRightBtn, uintptr(pt.X), uintptr(pt.Y), 0, t.msgWnd, 0)
+		procPostMessage.Call(t.msgWnd, 0, 0, 0)
+		procDestroyMenu.Call(m)
+		switch cmd {
+		case cmdWallLoad:
+			v.Navigate(siteURL)
+		case cmdWallAuto:
+			setWallAutoStart(!wallAutoStart())
+		case cmdWallClose:
+			setWallAutoStart(false)
+			v.Terminate()
+		}
+	}
+	wndProc := windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
+		switch {
+		case msg == wmTray:
+			if lp&0xFFFF == wmLButtonUp || lp&0xFFFF == wmRButtonUp {
+				showMenu()
+			}
+			return 0
+		case msg == wmWallQuit:
+			v.Terminate()
+			return 0
+		case msg == taskbarCreated && taskbarCreated != 0:
+			// 檔案總管重新啟動：桌面重建了，重新貼上去並加回圖示
+			attachToDesktop(hwnd)
+			addIcon()
+			return 0
+		}
+		r, _, _ := procDefWindowProc.Call(h, msg, wp, lp)
+		return r
+	})
+	wc := wndClassEx{LpfnWndProc: wndProc, HInstance: hinst, LpszClassName: utf16(wallClass)}
+	wc.CbSize = uint32(unsafe.Sizeof(wc))
+	procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
+	t.msgWnd, _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16(wallClass))), uintptr(unsafe.Pointer(utf16(wallClass))), 0, 0, 0, 0, 0, 0, 0, hinst, 0)
+	addIcon()
+	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
+
+	// 每 2 秒看桌面有沒有被蓋住；每 6 小時重新載入
+	go func() {
+		paused := false
+		loaded := time.Now()
+		for {
+			time.Sleep(2 * time.Second)
+			c := desktopCovered()
+			if c != paused {
+				paused = c
+				v.Dispatch(func() {
+					if c {
+						v.Eval("window.__zzPause=true")
+					} else {
+						v.Eval("window.__zzPause=false")
+					}
+				})
+			}
+			if !c && time.Since(loaded) > 6*time.Hour {
+				loaded = time.Now()
+				v.Dispatch(func() { v.Navigate(siteURL) })
+			}
+			// 桌面被重建（例如換解析度）導致視窗不見：重新貼回去
+			if ok, _, _ := procIsWindow.Call(hwnd); ok != 0 {
+				if vis, _, _ := procIsWindowVisible.Call(hwnd); vis == 0 && !c {
+					v.Dispatch(func() { attachToDesktop(hwnd); procShowWindow.Call(hwnd, swShowNoActive) })
+				}
+			}
+		}
+	}()
+
+	_ = v.Bind("openExternal", func(u string) {})
+	v.Init(wallScript)
+	load(v, siteURL)
+	autoUpdate(func(name string) {
+		v.Dispatch(func() {
+			restartSelf("--wallpaper")
+			v.Terminate()
+		})
+	})
+	v.Run()
+}
