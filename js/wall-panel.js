@@ -74,7 +74,6 @@
                 document.documentElement.classList.toggle("zz-wallimg", !!u);
             });
             tint.style.background = rgba(c.tint, c.alpha);
-            if (window.__zzClockTick) window.__zzClockTick();   // 秒數開關改了馬上換
             // 工具開關：關掉的區塊不顯示
             TOOLS.forEach(([k, , sel]) => { const el = document.querySelector(sel); if (el) el.style.display = shown(c, k) ? "" : "none"; });
             // 時間和天氣都關掉時，左欄整個收起來，月曆才會置中
@@ -167,7 +166,7 @@
         '<button type="button" class="wp-btn main" id="wpOn">開啟</button><button type="button" class="wp-btn" id="wpOff">關閉</button><button type="button" class="wp-btn" id="wpReload">🔄 重新整理桌布</button></div>' +
         '<p class="wp-tip">開啟後時間、天氣、月曆會顯示在桌面圖示後面，並在開機時自動開啟。下方的設定改了，桌布幾秒內就會跟著換。</p></div>' +
         '<div class="wp-sec"><b>顯示工具</b><div class="wp-row" id="wpTools"></div>' +
-        '<div class="wp-row" style="margin-top:.5rem"><label class="wp-chk"><input type="checkbox" id="wpSec"> 時鐘顯示秒數</label></div>' +
+        '<div class="wp-row" style="margin-top:.5rem">為了您的電腦效能著想，不開放顯示秒數。</div>' +
         '</div>' +
         '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
         '<em data-k="clock" style="left:24%;top:5%;width:24%;height:14%"></em><em data-k="weather" style="left:24%;top:22%;width:24%;height:42%"></em><em data-k="cal" style="left:51%;top:5%;width:27%;height:66%"></em><em data-k="holiday" style="left:51%;top:74%;width:27%;height:14%"></em></div></div>' +
@@ -267,7 +266,6 @@
         $("wpTint").value = cfg.tint; $("wpAlpha").value = cfg.alpha; $("wpAlphaTxt").textContent = cfg.alpha + "%";
         const t = LIB.findIndex(L => L[1].some(([k]) => cfg.img === "lib:" + k));
         if (t >= 0) tab = t;
-        $("wpSec").checked = cfg.sec === 1;
         grid(); tools(); preview(); state();
         mask.hidden = false;
     }
@@ -277,7 +275,6 @@
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !mask.hidden) mask.hidden = true; });
     $("wpOn").onclick = () => turn(true);
     $("wpOff").onclick = () => turn(false);
-    $("wpSec").onchange = () => set({ sec: $("wpSec").checked ? 1 : 0 });
     $("wpReload").onclick = () => { set({ r: Date.now() }); $("wpState").textContent = "已通知桌布重新整理，幾秒後更新"; setTimeout(state, 4000); };
     $("wpPick").onclick = () => $("wpFile").click();
     $("wpFile").onchange = e => { load(e.target.files[0]); e.target.value = ""; };

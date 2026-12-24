@@ -300,7 +300,21 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) show(); });
     show();
   } else {
-    who.innerHTML = '<div class="box">瀏覽器沒辦法看到其他程式的網路用量。請用<b>電腦版宅十三助手</b>（可看各程式的連線與即時速度）或<b>手機 App</b>（可看各 App 今天用了多少）打開這一頁。</div>';
+    // 舊版電腦版沒有 zzNetProcs，但有 openWidget／zzCheckUpdate，請他更新；其他就是用瀏覽器開的
+    const oldExe = typeof window.openWidget === "function" || typeof window.zzCheckUpdate === "function";
+    if (oldExe) {
+      who.innerHTML = '<div class="box">你開著的電腦版還是舊版，沒有即時流量功能。按下面按鈕更新，更新後會自動重新開啟，再回到這一頁。</div><div class="acts"><button type="button" class="btn main" id="exeUpd">⬆ 更新電腦版</button><span class="msg" id="exeUpdMsg"></span></div>';
+      $("exeUpd").addEventListener("click", () => {
+        if (typeof window.zzCheckUpdate !== "function") { $("exeUpdMsg").textContent = "請關掉電腦版再重新開啟。"; return; }
+        $("exeUpdMsg").textContent = "檢查中…";
+        const old = window.onZZUpdate;
+        window.onZZUpdate = m => { $("exeUpdMsg").textContent = m; if (old) old(m); };
+        window.zzCheckUpdate();
+      });
+    } else {
+      who.innerHTML = '<div class="box">你現在是用<b>瀏覽器</b>開這一頁，瀏覽器看不到其他程式的網路流量。<br>電腦：打開桌面上的<b>宅十三助手</b>程式，按右下角「十三工具」→「網路檢測」，再按「顯示即時流量」。<br>手機：用 <b>App</b> 打開這一頁，看各 App 今天用了多少。</div>' +
+        (/Windows/.test(navigator.userAgent) ? '<div class="acts"><a class="btn" style="text-decoration:none" href="../../downloads/宅十三助手.exe" download>⬇ 下載電腦版</a></div>' : "");
+    }
   }
 })();
 </script>
