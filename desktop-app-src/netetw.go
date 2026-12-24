@@ -28,14 +28,15 @@ var (
 var kernelNetwork = windows.GUID{Data1: 0x7DD42A49, Data2: 0x5329, Data3: 0x4832, Data4: [8]byte{0x8D, 0xFD, 0x43, 0xD9, 0x79, 0x15, 0x3A, 0x88}}
 
 const (
-	netShmName  = `Local\ZhaiZhaiZai13Net2`
+	netShmName  = `Local\ZhaiZhaiZai13Net3`
 	netSession  = "ZhaiZhaiZai13Net"
 	netMaxPids  = 2000
 	netIdle     = 10 // 主程式幾秒沒讀就暫停追蹤
 	traceClosed = ^uint64(0)
 )
 
-type netSlot struct{ pid, rx, tx uint64 }
+// localRx、localTx 是程式之間在本機互傳的量，跟進出網路的分開記
+type netSlot struct{ pid, rx, tx, localRx, localTx uint64 }
 
 // 共用記憶體。每個欄位都用原子讀寫，slots 只會往後加。
 type netShm struct {
@@ -152,11 +153,9 @@ func (t *netTracer) onEvent(rec unsafe.Pointer) uintptr {
 	if id == 26 || id == 27 || id == 58 || id == 59 {
 		n = 16
 	}
-	// 程式之間在本機互傳（例如 Battle.net 和 Agent）沒有出網路，不算
-	if ip := unsafe.Slice((*byte)(unsafe.Add(data, 8)), 2*n); int(length) >= 8+2*n && loopback(ip[:n], ip[n:]) {
-		atomic.StoreUint64(&t.shm.etw, 1)
-		return 0
-	}
+	// 程式之間在本機互傳（例如 Battle.net 和 Agent）沒有出網路，分開記
+	ip := unsafe.Slice((*byte)(unsafe.Add(data, 8)), 2*n)
+	local := int(length) >= 8+2*n && loopback(ip[:n], ip[n:])
 	s := t.slot[pid]
 	if s == nil {
 		n := atomic.LoadUint64(&t.shm.count)
@@ -166,16 +165,23 @@ func (t *netTracer) onEvent(rec unsafe.Pointer) uintptr {
 		s = &t.shm.slots[n]
 		atomic.StoreUint64(&s.rx, 0)
 		atomic.StoreUint64(&s.tx, 0)
+		atomic.StoreUint64(&s.localRx, 0)
+		atomic.StoreUint64(&s.localTx, 0)
 		atomic.StoreUint64(&s.pid, uint64(pid))
 		t.slot[pid] = s
 		atomic.StoreUint64(&t.shm.count, n+1)
 		atomic.StoreUint64(&t.shm.etw, 1)
 	}
-	if send {
-		atomic.AddUint64(&s.tx, uint64(size))
-	} else {
-		atomic.AddUint64(&s.rx, uint64(size))
+	total := &s.rx
+	switch {
+	case send && local:
+		total = &s.localTx
+	case send:
+		total = &s.tx
+	case local:
+		total = &s.localRx
 	}
+	atomic.AddUint64(total, uint64(size))
 	return 0
 }
 
@@ -280,7 +286,7 @@ var (
 )
 
 // 主程式讀累計數。ok 代表核心事件有在收。
-func readNetShm() (map[uint32][2]uint64, bool) {
+func readNetShm() (map[uint32][4]uint64, bool) {
 	if !netViewOnce {
 		netViewOnce = true
 		netView = openNetShm()
@@ -294,10 +300,10 @@ func readNetShm() (map[uint32][2]uint64, bool) {
 		return nil, false
 	}
 	n := min(atomic.LoadUint64(&netView.count), netMaxPids)
-	out := make(map[uint32][2]uint64, n)
+	out := make(map[uint32][4]uint64, n)
 	for i := uint64(0); i < n; i++ {
 		s := &netView.slots[i]
-		out[uint32(atomic.LoadUint64(&s.pid))] = [2]uint64{atomic.LoadUint64(&s.rx), atomic.LoadUint64(&s.tx)}
+		out[uint32(atomic.LoadUint64(&s.pid))] = [4]uint64{atomic.LoadUint64(&s.rx), atomic.LoadUint64(&s.tx), atomic.LoadUint64(&s.localRx), atomic.LoadUint64(&s.localTx)}
 	}
 	return out, true
 }

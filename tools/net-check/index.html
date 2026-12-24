@@ -41,6 +41,8 @@
     @media (max-width: 420px) { .gauges { grid-template-columns: 1fr 1fr; } .gauges .g:first-child { grid-column: 1 / -1; } th, td { padding: .4rem .25rem; font-size: .8rem; } }
   /* 電腦版左下的「開啟桌面精靈」會蓋住流量表，這頁不顯示 */
     #openWidgetBtn { display: none !important; }
+    #cmpBox:not([hidden]) { display: flex; align-items: center; gap: .5rem; margin: .6rem 0 0; cursor: pointer; }
+    #cmp { width: auto; margin: 0; flex: none; }
   </style>
 </head>
 <body>
@@ -261,7 +263,10 @@
 
   if (isExe) {
     // 電腦版：每 2 秒讀一次各程式的連線
-    who.innerHTML = '<p class="small" id="exeNote"></p><div class="acts" id="elevBox" hidden><button type="button" class="btn" id="elev">📊 顯示即時流量（需要系統管理員）</button><span class="msg" id="elevMsg"></span></div><div id="procTable"></div>';
+    who.innerHTML = '<p class="small" id="exeNote"></p><div class="acts" id="elevBox" hidden><button type="button" class="btn" id="elev">📊 顯示即時流量（需要系統管理員）</button><span class="msg" id="elevMsg"></span></div><label class="small" id="cmpBox" hidden><input type="checkbox" id="cmp"> 比照資源監視器（同樣的算法和單位，方便核對）</label><div id="procTable"></div>';
+    $("cmp").checked = localStorage.getItem("zzNetCmp") === "1";
+    $("cmp").addEventListener("change", () => { localStorage.setItem("zzNetCmp", $("cmp").checked ? "1" : "0"); if (lastSnap) draw(lastSnap); });
+    let lastSnap = null;
     let timer = 0;
     // 近 60 秒每次讀到的收發量。所有數字都從這裡算，合計和各列才對得起來
     let hist = [], settled = false;
@@ -270,7 +275,7 @@
       const now = Date.now(), sec = s.elapsed > 0 && s.elapsed < 30 ? s.elapsed : 0;
       // 打開這頁本身會下載網頁，前 3 秒的讀數不留，不然自己會排第一名一整分鐘
       if (!settled && performance.now() > 3000) { settled = true; hist = []; }
-      hist.push({ t: now, sec, m: new Map((s.procs || []).map(p => [p.name, { ...p, rx: p.rx * sec, tx: p.tx * sec }])) });
+      hist.push({ t: now, sec, m: new Map((s.procs || []).map(p => [p.name, { ...p, rx: p.rx * sec, tx: p.tx * sec, allRx: (p.rx + (p.localRx || 0)) * sec, allTx: (p.tx + (p.localTx || 0)) * sec }])) });
       hist = hist.filter(x => now - x.t < 60000);
       const rate = (rows, name, key) => {
         const span = rows.reduce((a, x) => a + x.sec, 0);
@@ -285,6 +290,7 @@
         list: [...all].map(([name, p]) => {
           const r = { name, pids: p.pids, conns: p.conns, udp: p.udp, remote: p.remote, na: p.na, rx: rate(last, name, "rx"), tx: rate(last, name, "tx") };
           r.avg = rate(hist, name, "rx") + rate(hist, name, "tx");
+          r.allRx = rate(hist, name, "allRx"); r.allTx = rate(hist, name, "allTx");
           return r;
         })
       };
@@ -292,7 +298,18 @@
     async function poll() {
       let s;
       try { s = await window.zzNetProcs(); } catch (e) { $("exeNote").textContent = "讀取失敗：" + e; return; }
-      const stats = !!s.stats, etw = s.engine === "etw", h60 = remember(s);
+      lastSnap = { s, h60: remember(s) };
+      draw(lastSnap);
+    }
+    // 跟資源監視器「網路」分頁同樣的欄位順序：傳送、接收、總計，都是 1 分鐘平均的每秒位元組，含本機互傳
+    function drawCompare(h60) {
+      const n = v => Math.round(v).toLocaleString("en-US"), sec = Math.round(h60.span);
+      const list = h60.list.map(p => ({ ...p, sum: p.allRx + p.allTx })).filter(p => p.sum >= 1).sort((a, b) => b.sum - a.sum).slice(0, 30);
+      $("exeNote").textContent = "跟資源監視器「網路」分頁最上面那份程式清單對照，那裡每個程式編號（PID）各一列。" + (sec < 55 ? "剛開始收集，等滿 1 分鐘再比（現在 " + sec + " 秒）。" : "×2 代表有兩個同名程式，要加起來比。") + "網頁引擎 msedgewebview2 算在開啟的程式名下。";
+      $("procTable").innerHTML = "<table><tr><th>程式</th><th>傳送（B/秒）</th><th>接收（B/秒）</th><th>總計（B/秒）</th></tr>" + list.map(p => "<tr><td>" + esc(p.name) + (p.pids > 1 ? ' <span class="muted">×' + p.pids + "</span>" : "") + "</td><td>" + n(p.allTx) + "</td><td>" + n(p.allRx) + "</td><td>" + n(p.sum) + "</td></tr>").join("") + "</table>";
+    }
+    function draw({ s, h60 }) {
+      const stats = !!s.stats, etw = s.engine === "etw";
       let list = h60.list, idle = [];
       if (stats) list.sort((a, b) => b.avg - a.avg || b.rx + b.tx - a.rx - a.tx || b.conns - a.conns);
       else list = list.filter(p => p.conns || p.udp);
@@ -305,12 +322,14 @@
       $("exeNote").textContent = !stats
         ? "依連線數排序，每 2 秒更新。Windows 要系統管理員權限才看得到各程式的流量，按下方按鈕授權一次，關掉電腦版之前都會顯示即時速度。"
         : "這裡是現在實際用掉的量，沒有程式在大量傳輸時，會比上面的測速小很多。依 1 分鐘平均由多到少排，下載、上傳是最近幾秒的速度。" +
-          (etw ? (s.noLoop ? "只算真正進出網路的流量，程式之間在這台電腦內部互傳不算，資源監視器會算，兩邊名次可能不同。" : "")
+          (etw ? (s.noLoop ? "只算真正進出網路的流量，程式之間在這台電腦內部互傳不算，資源監視器會算，兩邊名次可能不同。" + (s.local ? "要核對就勾選下面的選項。" : "") : "")
             : s.fail ? "Windows 沒有開放核心事件（代碼 " + s.fail + "），改用備案，只算得到 TCP，「—」是讀不到。"
             : s.helper ? "正在等核心事件，先用備案，只算得到 TCP。"
             : "目前數字不完整，只算得到部分 TCP 連線，「—」是讀不到。" + ("engine" in s ? "按下方按鈕授權，就會改用完整的算法。" : ""));
       // 上次授權留下的連線統計還讀得到，但沒有小程式在跑，仍然要讓人授權
       $("elevBox").hidden = "engine" in s ? etw || !!s.helper : stats;
+      $("cmpBox").hidden = !s.local;
+      if (s.local && $("cmp").checked) { drawCompare(h60); return; }
       const max = Math.max(1, ...list.map(p => p.avg)), sec = Math.round(h60.span);
       const hot = v => v > 50000 ? "hot" : "";
       let h = "<table><tr><th>程式</th>" + (stats ? "<th>" + (sec >= 55 ? "1 分鐘平均" : "平均（" + sec + " 秒）") + "</th><th>⬇ 下載</th><th>⬆ 上傳</th>" : "") + "<th>連線</th><th>UDP</th><th>連線對象</th></tr>";
