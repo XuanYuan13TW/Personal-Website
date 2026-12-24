@@ -242,8 +242,8 @@
     }
 })();
 
-// 動畫：換頁時幾何方塊刷過、首頁工具像素爆炸入場（cyrus 2026-12-24 要求）
-// 只在切換頁面與首頁載入時跑一次，跑完就移除，平常不佔效能。桌布模式、系統要求減少動態時不跑。
+// 動畫：首頁工具像素爆炸入場（cyrus 2026-12-24 要求）
+// 只在首頁載入時跑一次，跑完就移除，平常不佔效能。桌布模式、系統要求減少動態時不跑。
 (function () {
     if (window.__zzWallpaper || window.__zzFx) return;
     window.__zzFx = true;
@@ -254,68 +254,13 @@
     var ACC = T.accent || [245, 222, 179], BG = T.bgA || [13, 27, 42];
     var acc = "rgb(" + ACC.join(",") + ")", bg = "rgb(" + BG.join(",") + ")";
     var root = document.documentElement;
-    var CELL = 110, STEP = 14, DUR = 230;
 
     var css = document.createElement("style");
     css.textContent =
-        ".zz-tr{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden}" +
-        ".zz-tr i{position:absolute;display:block;transform:scale(0) rotate(45deg);animation:zzTrIn " + DUR + "ms cubic-bezier(.6,0,.4,1) forwards}" +
-        ".zz-tr.full i{transform:none;animation:none}" +
-        ".zz-tr.out i{transform:none;animation:zzTrOut " + DUR + "ms cubic-bezier(.6,0,.4,1) forwards}" +
-        "@keyframes zzTrIn{to{transform:scale(1.02) rotate(0)}}" +
-        "@keyframes zzTrOut{to{transform:scale(0) rotate(-45deg)}}" +
         "html.zz-intro .live-clock,html.zz-intro .stopwatch,html.zz-intro .countdown,html.zz-intro .weather,html.zz-intro .mini-cal,html.zz-intro .holiday-countdown{opacity:0}";
     (document.head || root).appendChild(css);
 
-    // 方塊網格：斜向（左上到右下）依序出現或消失
-    function grid(mode) {
-        var w = innerWidth, h = innerHeight, cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL);
-        var cw = w / cols, ch = h / rows, box = document.createElement("div"), html = "";
-        box.className = "zz-tr " + mode;
-        for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++) {
-            var d = (x + y) * STEP, c = (x + y) % 3 === 0 ? acc : bg;
-            html += '<i style="left:' + (x * cw - 1) + "px;top:" + (y * ch - 1) + "px;width:" + (cw + 2) + "px;height:" + (ch + 2) + "px;background:" + c + ";animation-delay:" + d + 'ms"></i>';
-        }
-        box.innerHTML = html;
-        box.total = (cols + rows) * STEP + DUR;
-        root.appendChild(box);
-        return box;
-    }
-
-    // 新頁面：從上一頁的方塊畫面開始，方塊依序縮掉
-    var fromTr = false;
-    try { var t = +sessionStorage.getItem("zzTr"); sessionStorage.removeItem("zzTr"); fromTr = t && Date.now() - t < 4000; } catch (e) { }
-    if (fromTr) {
-        var cover = grid("full");
-        var reveal = function () {
-            cover.className = "zz-tr out";
-            setTimeout(function () { cover.remove(); }, cover.total + 50);
-        };
-        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(reveal, 30); });
-        else setTimeout(reveal, 30);
-    }
-
-    // 點站內連結：方塊刷滿畫面再換頁
-    document.addEventListener("click", function (e) {
-        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        var a = e.target.closest && e.target.closest("a[href]");
-        if (!a || a.target && a.target !== "_self" || a.hasAttribute("download")) return;
-        var u;
-        try { u = new URL(a.href, location.href); } catch (er) { return; }
-        if (u.origin !== location.origin || !/^https?:$/.test(u.protocol)) return;
-        if (u.pathname === location.pathname && u.search === location.search) return;   // 同頁錨點
-        if (/\.(exe|apk|zip|pdf|png|jpe?g|txt|json)$/i.test(u.pathname)) return;
-        e.preventDefault();
-        var g = grid("");
-        setTimeout(function () {
-            try { sessionStorage.setItem("zzTr", Date.now()); } catch (er) { }
-            location.href = u.href;
-        }, g.total);
-        setTimeout(function () { g.remove(); }, g.total + 3000);   // 換頁失敗時不要一直蓋著
-    }, false);
-    addEventListener("pageshow", function (e) {
-        if (e.persisted) document.querySelectorAll(".zz-tr").forEach(function (n) { n.remove(); });
-    });
+    var fromTr = false;   // 換頁方塊轉場：cyrus 覺得看久會累，2026-12-24 刪掉
 
     // 首頁工具像素爆炸入場
     var isHome = /\/(index\.html)?$/.test(location.pathname);

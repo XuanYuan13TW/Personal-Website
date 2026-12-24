@@ -393,10 +393,13 @@
         .hero .animated-bg { background: rgba(13, 27, 42, 0.95); } /* 首頁背景純色，不用 canvas 畫 */
         .reaper-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
         .slogan-canvas { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+        .zz-pix .reaper-canvas, .zz-pix .slogan-canvas, .zz-pix .ghost { image-rendering: pixelated; image-rendering: crisp-edges; }
+        .zz-pix .ghost { background: center / 100% 100% no-repeat; }
+        .zz-pix .city-haze { background: repeating-linear-gradient(0deg, rgba(13, 27, 42, 0.35) 0 4px, transparent 4px 8px), radial-gradient(ellipse at 50% 45%, rgba(13, 27, 42, 0.75) 0%, rgba(13, 27, 42, 0.25) 60%, rgba(13, 27, 42, 0) 100%); }
         .slogan-space { height: clamp(90px, 14vh, 150px); width: 100%; position: relative; z-index: 1; }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
-    <script src="js/theme.js?v=20261224m"></script>
+    <script src="js/theme.js?v=20261224n"></script>
     <script src="js/ask.js?v=20261221a"></script>
     <script>if (window.__zzWallpaper) document.documentElement.classList.add("zz-wall");</script>
     <style>
@@ -624,6 +627,10 @@
         const ZZ_STILL = ZZ_ANIM === "still" || ZZ_ANIM === "plain" || !!window.__zzWallpaper;
         if (ZZ_STILL) document.documentElement.classList.add("zz-still");
         if (ZZ_ANIM === "plain") document.documentElement.classList.add("zz-plain");
+        // 霆霓一瞬、時海無涯改像素風（cyrus 2026-12-24 要求）：畫布用 1/4 解析度放大、大樓對齊格子、人影縮成小圖放大
+        const ZZ_PIX = ZZ_ANIM === "tingni" || ZZ_ANIM === "shihai";
+        const ZZ_PX = 4;
+        if (ZZ_PIX) document.documentElement.classList.add("zz-pix");
         let scrolling = false, scrollTimer = 0, zzPaused = 0, pauseAt = 0;   // zzPaused：暫停的總時間，動畫接著原本的進度播
         const resumers = [];
         window.addEventListener("scroll", () => {
@@ -654,12 +661,15 @@
         const NS = "http://www.w3.org/2000/svg";
         let seed = 13;
         const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const Q = v => ZZ_PIX ? Math.round(v / 10) * 10 : v;   // 像素風：大樓尺寸對齊 10 的格子
+        if (ZZ_PIX) svg.setAttribute("shape-rendering", "crispEdges");
         function layer(color, minH, maxH, minW, maxW, winAlpha) {
             const g = document.createElementNS(NS, "g");
             let x = -20;
             while (x < 1620) {
-                const w = minW + rand() * (maxW - minW);
-                const h = minH + rand() * (maxH - minH);
+                x = Q(x);
+                const w = Q(minW + rand() * (maxW - minW));
+                const h = Q(minH + rand() * (maxH - minH));
                 const b = document.createElementNS(NS, "rect");
                 b.setAttribute("x", x); b.setAttribute("y", 500 - h);
                 b.setAttribute("width", w); b.setAttribute("height", h);
@@ -667,16 +677,16 @@
                 g.appendChild(b);
                 if (rand() < 0.35) {
                     const ant = document.createElementNS(NS, "rect");
-                    ant.setAttribute("x", x + w / 2 - 1.5); ant.setAttribute("y", 500 - h - 24);
-                    ant.setAttribute("width", 3); ant.setAttribute("height", 24); ant.setAttribute("fill", color);
+                    ant.setAttribute("x", ZZ_PIX ? x + Q(w / 2) - 5 : x + w / 2 - 1.5); ant.setAttribute("y", 500 - h - (ZZ_PIX ? 30 : 24));
+                    ant.setAttribute("width", ZZ_PIX ? 10 : 3); ant.setAttribute("height", ZZ_PIX ? 30 : 24); ant.setAttribute("fill", color);
                     g.appendChild(ant);
                 }
-                for (let wy = 500 - h + 12; wy < 490; wy += 16) {
-                    for (let wx = x + 7; wx < x + w - 8; wx += 12) {
+                for (let wy = 500 - h + (ZZ_PIX ? 10 : 12); wy < 490; wy += ZZ_PIX ? 20 : 16) {
+                    for (let wx = x + (ZZ_PIX ? 10 : 7); wx < x + w - (ZZ_PIX ? 10 : 8); wx += ZZ_PIX ? 20 : 12) {
                         if (rand() < 0.22) {
                             const win = document.createElementNS(NS, "rect");
                             win.setAttribute("x", wx); win.setAttribute("y", wy);
-                            win.setAttribute("width", 5); win.setAttribute("height", 7);
+                            win.setAttribute("width", ZZ_PIX ? 10 : 5); win.setAttribute("height", ZZ_PIX ? 10 : 7);
                             win.setAttribute("fill", rand() < 0.75 ? "rgba(245,222,179," + winAlpha + ")" : "rgba(160,200,255," + winAlpha + ")");
                             g.appendChild(win);
                         }
@@ -709,9 +719,24 @@
             el.style.animationDuration = (18 + Math.random() * 30).toFixed(1) + "s";
             el.style.animationDelay = (-Math.random() * 30).toFixed(1) + "s";
             if (Math.random() < 0.5) el.style.scale = "-1 1";
-            el.innerHTML = '<svg><use href="#' + shapes[i % 3] + '"/></svg>';
+            if (ZZ_PIX) el.dataset.shape = shapes[i % 3];
+            else el.innerHTML = '<svg><use href="#' + shapes[i % 3] + '"/></svg>';
             crowd.appendChild(el);
         }
+        // 像素風：人影先畫成 18×46 的小圖，再放大顯示
+        if (ZZ_PIX) shapes.forEach(id => {
+            const sym = document.getElementById(id);
+            const grad = document.getElementById("ghostFade").outerHTML;
+            const svgTxt = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 520"><defs>' + grad + '</defs>' + sym.innerHTML.replace(/ filter="[^"]*"/g, "") + '</svg>';
+            const img = new Image();
+            img.onload = () => {
+                const c = document.createElement("canvas"); c.width = 18; c.height = 46;
+                const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, 18, 46);
+                const url = "url(" + c.toDataURL() + ")";
+                crowd.querySelectorAll('.ghost[data-shape="' + id + '"]').forEach(g => { g.style.backgroundImage = url; });
+            };
+            img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgTxt);
+        });
 
         // 滑鼠靠近的人影會淡化消失，移開後再慢慢浮現
         const ghosts = [...crowd.querySelectorAll(".ghost")];
@@ -1231,7 +1256,7 @@
         let W = 0, H = 0, dpr = 1, S = 1, L = {}, t0 = performance.now();
 
         function layout() {
-            dpr = Math.min(2, window.devicePixelRatio || 1);
+            dpr = ZZ_PIX ? 1 / ZZ_PX : Math.min(2, window.devicePixelRatio || 1);
             W = hero.clientWidth; H = hero.clientHeight;
             for (const c of [cv, fig, bg]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
             cv.style.width = W + "px"; cv.style.height = H + "px";
@@ -1846,7 +1871,7 @@
         }
 
         function layout() {
-            dpr = Math.min(2, window.devicePixelRatio || 1);
+            dpr = ZZ_PIX ? 1 / ZZ_PX : Math.min(2, window.devicePixelRatio || 1);
             W = hero.clientWidth; H = hero.clientHeight;
             cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
             cv.style.width = W + "px"; cv.style.height = H + "px";
