@@ -2077,6 +2077,8 @@
                 r.onerror = () => msg("讀不到這個檔案", true);
                 r.onload = async () => {
                     let o; try { o = JSON.parse(String(r.result || "").replace(/^\uFEFF/, "").trim()); } catch (e) { o = null; }
+                    // 舊的月經日記備份 txt（只有 periods）也收
+                    if (o && !o.kind && Array.isArray(o.periods)) o = { kind: "設定檔", data: { zzPeriod: JSON.stringify(o) } };
                     if (!o || o.kind !== "設定檔" || !o.data || typeof o.data !== "object") { msg("這不是宅十三的設定檔，請選「匯出設定」存下來的 txt", true); return; }
                     const list = names(o);
                     const ok = window.zzAsk ? await zzAsk("匯入這個設定檔？", "會用檔案裡的資料取代這台裝置的：" + (list.join("、") || "設定") + "。檔案裡沒有的資料會保留。", "匯入")
