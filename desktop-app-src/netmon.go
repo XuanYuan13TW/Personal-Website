@@ -2,9 +2,8 @@ package main
 
 // 網路檢測：列出各程式的連線數與即時流量（cyrus 2026-12-24 要求「看誰在佔用網路」）
 // 連線清單用 GetExtendedTcpTable／GetExtendedUdpTable，一般權限就能讀。
-// 每條連線的傳輸量用 GetPerTcpConnectionEStats，但要先用 SetPerTcpConnectionEStats 開啟統計，
-// 開啟需要系統管理員權限。所以一般情況只顯示連線數；使用者按「取得流量」時，
-// 以系統管理員身分啟動 --net-enable 小程式，在背景持續替新連線開啟統計 30 分鐘。
+// 流量以 netetw.go 的核心事件為主。收不到事件時改用 GetPerTcpConnectionEStats 讀每條 TCP 連線的傳輸量，
+// 兩種都要系統管理員權限，使用者按「顯示即時流量」後才啟動 --net-enable 小程式。
 
 import (
 	"os"
@@ -29,12 +28,12 @@ var (
 )
 
 const (
-	afInet          = 2
-	afInet6         = 23
+	afInet              = 2
+	afInet6             = 23
 	tcpTableOwnerPidAll = 5
 	udpTableOwnerPid    = 1
-	tcpStateEstab   = 5
-	estatsData      = 1 // TcpConnectionEstatsData
+	tcpStateEstab       = 5
+	estatsData          = 1 // TcpConnectionEstatsData
 )
 
 // MIB_TCPROW（給 EStats 用）
@@ -56,12 +55,12 @@ type tcp6Row struct {
 // TCP_ESTATS_DATA_ROD_v0 只取前面需要的欄位，整體大小 96
 type estatsDataRod struct {
 	DataBytesOut, DataSegsOut, DataBytesIn, DataSegsIn, SegsOut, SegsIn uint64
-	SoftErrors, SoftErrorReason, SndUna, SndNxt, SndMax               uint32
-	_                                                                  uint32
-	ThruBytesAcked                                                     uint64
-	RcvNxt                                                             uint32
-	_                                                                  uint32
-	ThruBytesReceived                                                  uint64
+	SoftErrors, SoftErrorReason, SndUna, SndNxt, SndMax                 uint32
+	_                                                                   uint32
+	ThruBytesAcked                                                      uint64
+	RcvNxt                                                              uint32
+	_                                                                   uint32
+	ThruBytesReceived                                                   uint64
 }
 
 type conn struct {
@@ -80,18 +79,25 @@ type NetProc struct {
 	Remote int     `json:"remote"`
 	Rx     float64 `json:"rx"` // 每秒下載位元組
 	Tx     float64 `json:"tx"`
+	NA     bool    `json:"na"` // 有連線但讀不到流量，畫面顯示 — 而不是 0
 }
 
 type NetSnap struct {
 	Procs   []NetProc `json:"procs"`
-	Stats   bool      `json:"stats"` // 有沒有流量資料
+	Stats   bool      `json:"stats"`  // 有沒有流量資料
+	Engine  string    `json:"engine"` // etw：核心事件（含 UDP），estats：只有 TCP
+	NicRx   float64   `json:"nicRx"`  // 整張網卡每秒收發，不需要權限
+	NicTx   float64   `json:"nicTx"`
 	Elapsed float64   `json:"elapsed"`
 }
 
 var (
-	netMu    sync.Mutex
-	netLast  = map[string][2]uint64{}
-	netLastT time.Time
+	netMu     sync.Mutex
+	netLast   = map[string][2]uint64{}
+	netLastT  time.Time
+	pidLast   map[uint32][2]uint64 // 上一次的核心事件累計，nil 代表上次沒有
+	nicLast   [2]uint64
+	nicIdx    uint32
 	nameCache = map[uint32]string{}
 )
 
@@ -249,9 +255,26 @@ func procName(pid uint32) string {
 			name = filepath.Base(windows.UTF16ToString(buf[:size]))
 		}
 		windows.CloseHandle(h)
+	} else if n := snapshotNames()[pid]; n != "" {
+		name = n // 受保護的系統服務打不開，改從程序清單拿名稱
 	}
 	nameCache[pid] = name
 	return name
+}
+
+func snapshotNames() map[uint32]string {
+	m := map[uint32]string{}
+	h, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return m
+	}
+	defer windows.CloseHandle(h)
+	e := windows.ProcessEntry32{}
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = windows.Process32First(h, &e); err == nil; err = windows.Process32Next(h, &e) {
+		m[e.ProcessID] = windows.UTF16ToString(e.ExeFile[:])
+	}
+	return m
 }
 
 func netSnapshot() NetSnap {
@@ -280,19 +303,26 @@ func netSnapshot() NetSnap {
 		a.pids[pid] = true
 		return a
 	}
-	stats := false
+	perPid, etw := readNetShm()
+	fresh := dt > 0.2 && dt < 30
+	engine := ""
+	readable := map[*agg]bool{}
 	cur := map[string][2]uint64{}
 	for _, c := range conns {
 		a := get(c.pid)
 		a.p.Conns++
 		a.remotes[c.remote] = true
+		if etw {
+			continue
+		}
 		in, out, ok := readStats(c)
 		if !ok {
 			continue
 		}
-		stats = true
+		engine = "estats"
+		readable[a] = true
 		cur[c.key] = [2]uint64{in, out}
-		if prev, had := netLast[c.key]; had && dt > 0.2 && dt < 30 && in >= prev[0] && out >= prev[1] {
+		if prev, had := netLast[c.key]; had && fresh && in >= prev[0] && out >= prev[1] {
 			a.p.Rx += float64(in-prev[0]) / dt
 			a.p.Tx += float64(out-prev[1]) / dt
 		}
@@ -300,11 +330,31 @@ func netSnapshot() NetSnap {
 	for pid, n := range udp {
 		get(pid).p.Udp += n
 	}
+	if etw {
+		engine = "etw"
+		for pid, v := range perPid {
+			prev := pidLast[pid]
+			if pidLast == nil || !fresh || v[0] < prev[0] || v[1] < prev[1] || v == prev {
+				continue
+			}
+			a := get(pid)
+			a.p.Rx += float64(v[0]-prev[0]) / dt
+			a.p.Tx += float64(v[1]-prev[1]) / dt
+		}
+	}
+	pidLast = perPid
+	snap := NetSnap{Stats: engine != "", Engine: engine, Elapsed: dt}
+	rx, tx, idx := nicOctets()
+	if idx != 0 && idx == nicIdx && fresh && rx >= nicLast[0] && tx >= nicLast[1] {
+		snap.NicRx, snap.NicTx = float64(rx-nicLast[0])/dt, float64(tx-nicLast[1])/dt
+	}
+	nicLast, nicIdx = [2]uint64{rx, tx}, idx
 	netLast, netLastT = cur, now
 	list := make([]NetProc, 0, len(by))
 	for _, a := range by {
 		a.p.Pids = len(a.pids)
 		a.p.Remote = len(a.remotes)
+		a.p.NA = engine == "estats" && !readable[a]
 		list = append(list, a.p)
 	}
 	sort.Slice(list, func(i, j int) bool {
@@ -317,33 +367,15 @@ func netSnapshot() NetSnap {
 		}
 		return list[i].Udp > list[j].Udp
 	})
-	return NetSnap{Procs: list, Stats: stats, Elapsed: dt}
+	snap.Procs = list
+	return snap
 }
 
-// 以系統管理員身分啟動自己，在背景開啟連線統計
+// 以系統管理員身分啟動自己，在背景收流量事件，本程式關閉時一起結束
 func netElevate() bool {
 	exe, err := os.Executable()
 	if err != nil {
 		return false
 	}
-	return windows.ShellExecute(0, utf16("runas"), utf16(exe), utf16("--net-enable"), nil, windows.SW_HIDE) == nil
-}
-
-// --net-enable：每 2 秒替所有連線開啟統計，30 分鐘後自動結束
-func runNetEnable() {
-	end := time.Now().Add(30 * time.Minute)
-	seen := map[string]bool{}
-	for time.Now().Before(end) {
-		for _, c := range listTCP() {
-			if !seen[c.key] {
-				if enableStats(c) {
-					seen[c.key] = true
-				}
-			}
-		}
-		if len(seen) > 20000 {
-			seen = map[string]bool{}
-		}
-		time.Sleep(2 * time.Second)
-	}
+	return windows.ShellExecute(0, utf16("runas"), utf16(exe), utf16("--net-enable="+itoa(os.Getpid())), nil, windows.SW_HIDE) == nil
 }

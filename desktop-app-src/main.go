@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -758,8 +760,10 @@ func updatedToast(name string) string {
 
 func main() {
 	for _, a := range os.Args[1:] {
-		if a == "--net-enable" { // 網路檢測：系統管理員身分開啟連線統計
-			runNetEnable()
+		if v, ok := strings.CutPrefix(a, "--net-enable="); ok { // 網路檢測：系統管理員身分收流量事件
+			if pid, err := strconv.ParseUint(v, 10, 32); err == nil {
+				runNetEnable(uint32(pid))
+			}
 			return
 		}
 	}

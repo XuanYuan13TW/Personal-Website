@@ -233,7 +233,7 @@
 
   // ---------- 誰在佔用網路 ----------
   const who = $("who");
-  const fmtRate = b => b >= 1e6 ? (b * 8 / 1e6).toFixed(1) + " Mbps" : b >= 1000 ? Math.round(b * 8 / 1000) + " Kbps" : b > 0 ? "< 1 Kbps" : "0";
+  const fmtRate = b => b >= 125000 ? (b * 8 / 1e6).toFixed(1) + " Mbps" : b >= 1000 ? Math.round(b * 8 / 1000) + " Kbps" : b > 0 ? "< 1 Kbps" : "0";
   const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : b >= 1000 ? Math.round(b / 1000) + " KB" : b + " B";
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -244,21 +244,23 @@
     async function poll() {
       let s;
       try { s = await window.zzNetProcs(); } catch (e) { $("exeNote").textContent = "讀取失敗：" + e; return; }
-      const stats = !!s.stats, list = (s.procs || []).filter(p => p.conns || p.udp || p.rx || p.tx).slice(0, 30);
+      const stats = !!s.stats, list = (s.procs || []).filter(p => p.conns || p.udp || p.rx || p.tx).slice(0, 30), etw = s.engine === "etw";
       window.__netStats = stats;
       const totRx = list.reduce((a, p) => a + p.rx, 0), totTx = list.reduce((a, p) => a + p.tx, 0);
-      $("whoLive").textContent = stats ? "合計 ⬇ " + fmtRate(totRx) + "　⬆ " + fmtRate(totTx) : "";
+      // 3.3 起有整張網卡的速度，不用權限也看得到；舊版只能加總各程式
+      const nic = "nicRx" in s;
+      $("whoLive").textContent = nic ? "整台電腦 ⬇ " + fmtRate(s.nicRx) + "　⬆ " + fmtRate(s.nicTx) : stats ? "合計 ⬇ " + fmtRate(totRx) + "　⬆ " + fmtRate(totTx) : "";
       $("exeNote").textContent = stats
-        ? "依即時流量排序，平常每 2 秒、測速時每秒更新。速度是各程式的 TCP 傳輸量，測速時 msedgewebview2（電腦版的網頁引擎）那一列就是測速本身。"
-        : "依連線數排序，每 2 秒更新。Windows 要系統管理員權限才看得到各程式的流量，按下方按鈕授權一次，之後 30 分鐘內會顯示即時速度。";
+        ? "依即時流量排序，平常每 2 秒、測速時每秒更新。" + (etw ? "TCP、UDP 都算，網路硬碟（NAS）的傳輸會算在 System。" : "目前只讀得到 TCP，「—」是讀不到。") + "搬檔案到雲端硬碟時，Windows 視窗顯示的是搬到本機暫存的速度，上傳會晚一點才開始。測速時 msedgewebview2（電腦版的網頁引擎）那一列就是測速本身。"
+        : "依連線數排序，每 2 秒更新。Windows 要系統管理員權限才看得到各程式的流量，按下方按鈕授權一次，關掉電腦版之前都會顯示即時速度。";
       $("elevBox").hidden = stats;
       const max = Math.max(1, ...list.map(p => p.rx + p.tx));
       let h = "<table><tr><th>程式</th>" + (stats ? "<th>⬇ 下載</th><th>⬆ 上傳</th>" : "") + "<th>連線</th><th>UDP</th><th>連線對象</th></tr>";
       list.forEach(p => {
-        const hot = stats && p.rx + p.tx > 50000;
+        const hot = v => stats && v > 50000 ? "hot" : "";
         h += "<tr><td>" + esc(p.name) + (p.pids > 1 ? ' <span class="muted">×' + p.pids + "</span>" : "") +
           (stats && p.rx + p.tx > 0 ? '<span class="meter" style="width:' + Math.max(2, (p.rx + p.tx) / max * 100) + '%"></span>' : "") + "</td>" +
-          (stats ? '<td class="' + (hot ? "hot" : "") + '">' + fmtRate(p.rx) + "</td><td>" + fmtRate(p.tx) + "</td>" : "") +
+          (stats ? '<td class="' + hot(p.rx) + '">' + (p.na ? "—" : fmtRate(p.rx)) + "</td><td class='" + hot(p.tx) + "'>" + (p.na ? "—" : fmtRate(p.tx)) + "</td>" : "") +
           "<td>" + p.conns + "</td><td>" + p.udp + "</td><td>" + p.remote + "</td></tr>";
       });
       $("procTable").innerHTML = h + "</table>" + (list.length ? "" : '<p class="small">目前沒有程式在連網路。</p>');
@@ -270,7 +272,7 @@
       $("elevMsg").textContent = "請在跳出的視窗按「是」…";
       let ok = false;
       try { ok = await window.zzNetElevate(); } catch (e) { }
-      $("elevMsg").textContent = ok ? "已授權，幾秒後會顯示速度。新開的連線也會自動計算。" : "沒有取得權限。";
+      $("elevMsg").textContent = ok ? "已授權，幾秒後會顯示速度。" : "沒有取得權限。";
     });
   } else if (app) {
     // 手機 App：系統只提供以約 2 小時為單位的用量統計
