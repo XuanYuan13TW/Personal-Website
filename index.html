@@ -1951,6 +1951,7 @@
             <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵行車模式"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">行車模式</b></button>
             <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
             <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+            <a href="tools/fuel/index.html" class="note-fab" aria-label="加油金分析"><span aria-hidden="true">⛽</span>加油金分析</a>
             <button type="button" class="note-fab" id="cfgFab" aria-label="匯出／匯入設定檔"><span aria-hidden="true">💾</span>匯出設定</button>
             <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
         </div>
@@ -2019,7 +2020,7 @@
         (function () {
             const $ = id => document.getElementById(id), APP = window.ZZ13App;
             const SKIP = ["fx-twd"];   // 匯率快取，不用帶
-            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzTheme: "配色", zzAnim: "首頁動畫", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", bill: "分帳", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
+            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzAnim: "首頁動畫", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", bill: "分帳", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
             const p2 = n => String(n).padStart(2, "0");
             function collect() {
                 const data = {};

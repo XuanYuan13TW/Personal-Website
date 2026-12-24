@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>加油金分析 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <script src="../../js/theme.js?v=20261221a"></script>
+  <script src="../../js/ask.js?v=20261221a"></script>
+  <style>
+    main { max-width: 640px; }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .small { font-size: .78rem; color: var(--muted); line-height: 1.6; }
+    .form { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem .8rem; margin-top: 1rem; }
+    .form label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; color: var(--muted); min-width: 0; }
+    .form label b { color: #ff8a7a; font-weight: 400; }
+    .form input { font: inherit; color: #fff; background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: .45rem .55rem; width: 100%; min-width: 0; color-scheme: dark; }
+    .form input.bad { border-color: #e74c3c; }
+    .grades { grid-column: 1 / -1; display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+    .chip { font: inherit; font-size: .9rem; padding: .3rem .9rem; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: #fff; cursor: pointer; }
+    .chip.on { background: var(--accent); color: #0D1B2A; border-color: var(--accent); font-weight: 700; }
+    .btn { font: inherit; font-weight: 700; border-radius: 999px; padding: .55rem 1.2rem; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+    .btn.main { background: var(--accent); color: #0D1B2A; }
+    .acts { grid-column: 1 / -1; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+    .msg { font-size: .85rem; color: #8ecae6; }
+    .msg.bad { color: #ff8a7a; }
+    .tabs { display: flex; gap: .3rem; margin: 1.6rem 0 .8rem; border-bottom: 1px solid var(--border); }
+    .tabs button { flex: 1; white-space: nowrap; font: inherit; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: .5rem .8rem; cursor: pointer; font-weight: 700; }
+    .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+    .pane[hidden] { display: none; }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    .card { background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: .8rem; text-align: center; }
+    .card .v { font-size: 1.6rem; font-weight: 700; color: var(--accent); line-height: 1.2; }
+    .card .u { font-size: .8rem; color: var(--muted); }
+    .card .k { font-size: .82rem; margin-top: .2rem; }
+    .card .s { font-size: .72rem; color: var(--muted); margin-top: .15rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; margin-top: .6rem; }
+    th, td { padding: .45rem .3rem; border-bottom: 1px dashed var(--border); text-align: center; }
+    th { color: var(--accent); font-size: .78rem; font-weight: 700; }
+    td.l, th.l { text-align: left; }
+    td.ops { white-space: nowrap; }
+    td .yr { display: block; font-size: .7rem; color: var(--muted); }
+    td.nw, th.nw { white-space: nowrap; }
+    @media (max-width: 480px) { table { font-size: .8rem; } th, td { padding: .4rem .15rem; } }
+    td button { font: inherit; background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 0 .2rem; }
+    .scroll { overflow-x: auto; }
+    .seg { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .5rem; }
+    .empty { text-align: center; color: var(--muted); padding: 1.5rem 0; }
+    h3 { margin: 1.2rem 0 .3rem; font-size: 1rem; color: var(--accent); }
+    .prices { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+    .prices label { display: flex; flex-direction: column; gap: .2rem; font-size: .82rem; color: var(--muted); }
+    .prices input { font: inherit; color: #fff; background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: .4rem; width: 100%; min-width: 0; text-align: center; }
+    tr.editing td { background: var(--accent-bg); }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>⛽ 加油金分析</h1>
+    <p class="muted">每次加油記一筆，算出油耗和每個月花多少油錢。資料只存在這台裝置。</p>
+
+    <div class="form" id="form">
+      <label><span>日期 <b>*</b></span><input type="date" id="fDate"></label>
+      <label><span>金額（元） <b>*</b></span><input type="number" id="fAmt" inputmode="decimal" min="1" step="1" placeholder="例如 1000"></label>
+      <label style="grid-column:1/-1"><span>里程表讀數（公里） <b>*</b></span><input type="number" id="fKm" inputmode="decimal" min="0" step="0.1" placeholder="儀表板上的總里程 ODO"></label>
+      <div class="grades"><span class="muted">油品（選填）</span>
+        <button type="button" class="chip" data-g="92">92</button>
+        <button type="button" class="chip" data-g="95">95</button>
+        <button type="button" class="chip" data-g="98">98</button>
+        <button type="button" class="chip" data-g="d">柴油</button>
+      </div>
+      <div class="acts">
+        <button type="button" class="btn main" id="fSave">＋ 新增紀錄</button>
+        <button type="button" class="btn" id="fCancel" hidden>取消修改</button>
+        <span class="msg" id="fMsg" role="status"></span>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="on" data-p="list">紀錄</button>
+      <button type="button" data-p="money">油錢</button>
+      <button type="button" data-p="ref">參考表</button>
+      <button type="button" data-p="set">油價</button>
+    </div>
+
+    <!-- 紀錄 -->
+    <section class="pane" id="p-list">
+      <div class="cards">
+        <div class="card"><div class="v" id="cNow">-</div><div class="u">km/L</div><div class="k">最新平均油耗</div><div class="s" id="cNowS"></div></div>
+        <div class="card"><div class="v" id="cAll">-</div><div class="u">km/L</div><div class="k">總平均油耗</div><div class="s" id="cAllS"></div></div>
+        <div class="card"><div class="v" id="cNowM">-</div><div class="u">元/公里</div><div class="k">最新每公里油錢</div></div>
+        <div class="card"><div class="v" id="cAllM">-</div><div class="u">元/公里</div><div class="k">總平均每公里油錢</div></div>
+      </div>
+      <p class="small">最新平均油耗 =（最新里程 − 上次里程）÷ 最新這次加的公升數。總平均油耗 =（最新里程 − 第一筆里程）÷ 第一筆之後加的總公升數。每次都加滿最準。公升數用金額 ÷ 油價推算，沒選油品就用 95 的油價。</p>
+      <div class="scroll"><table>
+        <thead><tr><th class="l">日期</th><th>金額</th><th>里程</th><th>油品</th><th>這段<br>km/L</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div class="empty" id="empty" hidden>還沒有紀錄，從上面新增第一筆。</div>
+    </section>
+
+    <!-- 油錢 -->
+    <section class="pane" id="p-money" hidden>
+      <div class="seg">
+        <button type="button" class="chip on" data-m="month">各月</button>
+        <button type="button" class="chip" data-m="year">各年</button>
+        <button type="button" class="chip" data-m="all">全部</button>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th class="l" id="mHead">月份</th><th>加油次數</th><th>油錢</th><th>約公升</th></tr></thead>
+        <tbody id="mRows"></tbody>
+      </table></div>
+      <div class="empty" id="mEmpty" hidden>還沒有紀錄。</div>
+    </section>
+
+    <!-- 參考表 -->
+    <section class="pane" id="p-ref" hidden>
+      <p class="small">下面是經濟部能源署公布的測試油耗（新車在固定條件下測的值），最後一張是日常使用的概略範圍。實際油耗會因路況、駕駛習慣、載重、冷氣而不同，一般會比測試值低一些。</p>
+      <h3>🚗 汽車</h3>
+      <div class="scroll"><table>
+        <thead><tr><th class="l">車款</th><th>類型</th><th>能源署測試值<br>km/L</th></tr></thead>
+        <tbody id="refCar"></tbody>
+      </table></div>
+      <h3>🛵 機車</h3>
+      <div class="scroll"><table>
+        <thead><tr><th class="l">車款</th><th>排氣量</th><th>能源署測試值<br>km/L</th></tr></thead>
+        <tbody id="refMoto"></tbody>
+      </table></div>
+      <h3>📊 實際油耗概略範圍</h3>
+      <div class="scroll"><table>
+        <thead><tr><th class="l">車種</th><th>一般實際油耗 km/L</th></tr></thead>
+        <tbody id="refReal"></tbody>
+      </table></div>
+      <p class="small">資料來源：經濟部能源署車輛油耗資料（經 TVBS、U-CAR 整理，2026 年），概略範圍是一般市區加郊區混合騎乘、駕駛的粗估，僅供比較。</p>
+    </section>
+
+    <!-- 油價 -->
+    <section class="pane" id="p-set" hidden>
+      <p class="small">用來把加油金額換算成公升。預設是中油 2026/12/21 起的牌價，油價變了可以自己改。改了只影響之後新增的紀錄，舊紀錄保留當時的油價。</p>
+      <div class="prices">
+        <label>92 無鉛<input type="number" id="pr92" step="0.1" min="1"></label>
+        <label>95 無鉛<input type="number" id="pr95" step="0.1" min="1"></label>
+        <label>98 無鉛<input type="number" id="pr98" step="0.1" min="1"></label>
+        <label>超級柴油<input type="number" id="prd" step="0.1" min="1"></label>
+      </div>
+      <p><button type="button" class="btn" id="prReset">恢復預設油價</button> <span class="msg" id="prMsg"></span></p>
+      <h3>資料</h3>
+      <p class="small">換裝置時，到主站右下「十三工具」的「💾 匯出設定」，加油紀錄會一起帶走。</p>
+      <p><button type="button" class="btn" id="clearAll" style="border-color:#e74c3c;color:#ff8a7a">🗑 刪除全部加油紀錄</button></p>
+    </section>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const KEY = "zzFuel";
+  const DEF = { "92": 31.2, "95": 32.7, "98": 34.7, d: 29.9 };   // 中油 2026/12/21 牌價
+  const GNAME = { "92": "92", "95": "95", "98": "98", d: "柴油" };
+  const p2 = n => String(n).padStart(2, "0");
+  const today = () => { const d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+  const r1 = n => Math.round(n * 10) / 10, r2 = n => Math.round(n * 100) / 100;
+  const money = n => "$" + Math.round(n).toLocaleString("en-US");
+
+  // zzFuel = { price: {92,95,98,d}, rec: [{id, d: 日期, amt: 金額, km: 里程, g: 油品或"", pr: 當時每公升油價}] }
+  let S;
+  try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; }
+  function fix(s) {
+    s = s && typeof s === "object" ? s : {};
+    const pr = {};
+    for (const k in DEF) pr[k] = +((s.price || {})[k]) > 0 ? +s.price[k] : DEF[k];
+    const rec = (Array.isArray(s.rec) ? s.rec : []).filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.d) && +r.amt > 0 && +r.km >= 0)
+      .map(r => ({ id: r.id || Math.random().toString(36).slice(2), d: r.d, amt: +r.amt, km: +r.km, g: GNAME[r.g] ? r.g : "", pr: +r.pr > 0 ? +r.pr : pr[GNAME[r.g] ? r.g : "95"] }));
+    return { price: pr, rec };
+  }
+  S = fix(S);
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  // 依里程排序（同里程再看日期），里程才是算油耗的依據
+  const sorted = () => S.rec.slice().sort((a, b) => a.km - b.km || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  const liters = r => r.amt / r.pr;
+
+  // ===== 輸入 =====
+  let grade = "", editId = null;
+  document.querySelectorAll(".grades .chip").forEach(b => b.addEventListener("click", () => {
+    grade = grade === b.dataset.g ? "" : b.dataset.g; drawGrade();
+  }));
+  function drawGrade() { document.querySelectorAll(".grades .chip").forEach(b => b.classList.toggle("on", b.dataset.g === grade)); }
+  function resetForm() {
+    editId = null; $("fDate").value = today(); $("fAmt").value = ""; $("fKm").value = ""; grade = ""; drawGrade();
+    $("fSave").textContent = "＋ 新增紀錄"; $("fCancel").hidden = true;
+    ["fDate", "fAmt", "fKm"].forEach(id => $(id).classList.remove("bad"));
+    draw();
+  }
+  function msg(t, bad) { $("fMsg").textContent = t; $("fMsg").classList.toggle("bad", !!bad); clearTimeout(msg.t); if (!bad) msg.t = setTimeout(() => $("fMsg").textContent = "", 2500); }
+  ["fDate", "fAmt", "fKm"].forEach(id => $(id).addEventListener("input", () => $(id).classList.remove("bad")));
+  $("fSave").addEventListener("click", async () => {
+    const d = $("fDate").value, amt = parseFloat($("fAmt").value), km = parseFloat($("fKm").value);
+    const miss = [];
+    if (!d) miss.push("fDate"); if (!(amt > 0)) miss.push("fAmt"); if (!(km >= 0) || $("fKm").value === "") miss.push("fKm");
+    miss.forEach(id => $(id).classList.add("bad"));
+    if (miss.length) { msg("日期、金額、里程都要填，金額要大於 0", true); return; }
+    if (d > today()) { $("fDate").classList.add("bad"); msg("日期不能是未來", true); return; }
+    // 里程要跟日期順序一致：比前一次少、比後一次多都不合理
+    const others = S.rec.filter(r => r.id !== editId);
+    const dup = others.find(r => r.km === km);
+    const bad = others.find(r => (r.d < d && r.km > km) || (r.d > d && r.km < km));
+    if (dup || bad) {
+      const r = dup || bad;
+      const ok = await zzAsk("里程看起來不對，還要存嗎？", "跟 " + r.d.replace(/-/g, "/") + " 那筆的里程 " + r.km + " 公里" + (dup ? "一樣" : "前後順序對不上") + "，油耗會算錯。", "照樣儲存");
+      if (!ok) { $("fKm").classList.add("bad"); return; }
+    }
+    const g = grade, pr = S.price[g || "95"];
+    if (editId) {
+      const r = S.rec.find(x => x.id === editId);
+      if (r) { const keepPr = r.g === g ? r.pr : pr; Object.assign(r, { d, amt, km, g, pr: keepPr }); }
+      save(); resetForm(); msg("✅ 已更新");
+    } else {
+      S.rec.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d, amt, km, g, pr });
+      save(); resetForm(); msg("✅ 已新增");
+    }
+  });
+  $("fCancel").addEventListener("click", () => { resetForm(); msg(""); });
+
+  // ===== 紀錄與油耗 =====
+  function draw() {
+    const rs = sorted();
+    // 每筆「這段」油耗：跟前一筆的里程差 ÷ 這筆公升數
+    const seg = {};
+    for (let i = 1; i < rs.length; i++) {
+      const dk = rs[i].km - rs[i - 1].km;
+      if (dk > 0) seg[rs[i].id] = { kmL: dk / liters(rs[i]), perKm: rs[i].amt / dk, dk };
+    }
+    const n = rs.length, last = rs[n - 1];
+    const sNow = n >= 2 ? seg[last.id] : null;
+    $("cNow").textContent = sNow ? r1(sNow.kmL) : "-";
+    $("cNowM").textContent = sNow ? r2(sNow.perKm) : "-";
+    $("cNowS").textContent = sNow ? "這段跑了 " + r1(sNow.dk) + " 公里" : n === 1 ? "再記一筆就能算" : "";
+    let allKm = 0, allL = 0, allAmt = 0;
+    if (n >= 2) { allKm = last.km - rs[0].km; for (let i = 1; i < n; i++) { allL += liters(rs[i]); allAmt += rs[i].amt; } }
+    const okAll = allKm > 0 && allL > 0;
+    $("cAll").textContent = okAll ? r1(allKm / allL) : "-";
+    $("cAllM").textContent = okAll ? r2(allAmt / allKm) : "-";
+    $("cAllS").textContent = okAll ? "共 " + n + " 筆、" + r1(allKm) + " 公里" : "";
+    // 表格：新的在上面
+    const tb = $("rows"); tb.textContent = "";
+    $("empty").hidden = n > 0;
+    for (let i = n - 1; i >= 0; i--) {
+      const r = rs[i], tr = document.createElement("tr");
+      if (r.id === editId) tr.className = "editing";
+      const s = seg[r.id];
+      [(+r.d.slice(5, 7)) + "/" + (+r.d.slice(8)), money(r.amt), r.km.toLocaleString("en-US"), r.g ? GNAME[r.g] : "-", s ? r1(s.kmL) : (i === 0 ? "起點" : "-")]
+        .forEach((v, j) => {
+          const td = document.createElement("td"); td.textContent = v;
+          if (j === 0) { td.className = "l nw"; const y = document.createElement("span"); y.className = "yr"; y.textContent = r.d.slice(0, 4); td.appendChild(y); }
+          tr.appendChild(td);
+        });
+      const td = document.createElement("td"); td.className = "ops";
+      const ed = document.createElement("button"); ed.type = "button"; ed.textContent = "✏️"; ed.setAttribute("aria-label", "修改");
+      ed.addEventListener("click", () => {
+        editId = r.id; $("fDate").value = r.d; $("fAmt").value = r.amt; $("fKm").value = r.km; grade = r.g; drawGrade();
+        $("fSave").textContent = "💾 儲存修改"; $("fCancel").hidden = false; draw();
+        $("form").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      const del = document.createElement("button"); del.type = "button"; del.textContent = "🗑"; del.setAttribute("aria-label", "刪除");
+      del.addEventListener("click", async () => {
+        if (!await zzAsk("刪除這筆加油紀錄？", r.d.replace(/-/g, "/") + "　" + money(r.amt) + "　里程 " + r.km, "刪除")) return;
+        S.rec = S.rec.filter(x => x.id !== r.id); save();
+        if (editId === r.id) resetForm(); else draw();
+      });
+      td.append(ed, del); tr.appendChild(td); tb.appendChild(tr);
+    }
+    drawMoney();
+  }
+
+  // ===== 油錢：各月、各年、全部 =====
+  let mode = "month";
+  document.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => {
+    mode = b.dataset.m; document.querySelectorAll("[data-m]").forEach(x => x.classList.toggle("on", x === b)); drawMoney();
+  }));
+  function drawMoney() {
+    const tb = $("mRows"); tb.textContent = "";
+    $("mEmpty").hidden = S.rec.length > 0;
+    $("mHead").textContent = { month: "月份", year: "年份", all: "範圍" }[mode];
+    const g = {};
+    for (const r of S.rec) {
+      const k = mode === "month" ? r.d.slice(0, 7) : mode === "year" ? r.d.slice(0, 4) : "all";
+      (g[k] = g[k] || { n: 0, amt: 0, l: 0 }); g[k].n++; g[k].amt += r.amt; g[k].l += liters(r);
+    }
+    Object.keys(g).sort().reverse().forEach(k => {
+      const v = g[k], tr = document.createElement("tr");
+      const name = mode === "month" ? k.slice(0, 4) + " 年 " + (+k.slice(5)) + " 月" : mode === "year" ? k + " 年" : "全部紀錄";
+      [name, v.n + " 次", money(v.amt), r1(v.l) + " L"].forEach((x, j) => { const td = document.createElement("td"); td.textContent = x; if (j === 0) td.className = "l"; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+  }
+
+  // ===== 分頁 =====
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.p);
+    if (b.dataset.p === "set") drawPrice();
+  }));
+
+  // ===== 油價 =====
+  function drawPrice() { for (const k in DEF) $("pr" + k).value = S.price[k]; }
+  for (const k in DEF) $("pr" + k).addEventListener("change", () => {
+    const v = parseFloat($("pr" + k).value);
+    if (v > 0 && v < 200) { S.price[k] = r2(v); save(); $("prMsg").textContent = "✅ 已更新"; }
+    else $("pr" + k).value = S.price[k];
+  });
+  $("prReset").addEventListener("click", () => { S.price = Object.assign({}, DEF); save(); drawPrice(); $("prMsg").textContent = "✅ 已恢復預設"; });
+  $("clearAll").addEventListener("click", async () => {
+    if (!S.rec.length) return;
+    if (!await zzAsk("刪除全部加油紀錄？", "共 " + S.rec.length + " 筆，無法復原。", "全部刪除")) return;
+    S.rec = []; save(); resetForm();
+  });
+
+  // ===== 參考表 =====
+  const CAR = [
+    ["Honda Fit e:HEV", "油電", 26.9], ["Lexus LBX", "油電", 26.4], ["Toyota Camry Hybrid", "油電", 25.3],
+    ["Toyota Corolla Altis Hybrid", "油電", 25.3], ["Lexus UX 300h", "油電", 24.6], ["Suzuki Swift", "汽油", 24.5],
+    ["Toyota RAV4（2WD 油電）", "油電", 24.0], ["Honda Civic e:HEV", "油電", 23.7], ["Toyota Corolla Cross Hybrid", "油電", 23.5],
+    ["Honda HR-V e:HEV", "油電", 23.5], ["Toyota Crown 2.5 Hybrid", "油電", 22.4], ["Suzuki Ignis", "汽油", 22.1],
+    ["Peugeot 2008 Hybrid", "油電", 21.5], ["Toyota RAV4（4WD 油電）", "油電", 20.3], ["Toyota Yaris Cross 1.5", "汽油", 17.5],
+    ["Honda HR-V 1.5", "汽油", 17.0], ["Hyundai Venue 1.6", "汽油", 16.3], ["Nissan Kicks 1.5", "汽油", 16.0], ["MG ZS 1.5", "汽油", 15.3]
+  ];
+  const MOTO = [
+    ["Honda Super Cub 110", "110", "77.5～95.9"], ["Honda Super Cub C125", "125", "74.8～78.7"], ["Honda Monkey 125", "125", 76.0],
+    ["PGO iSAVR 威力 125", "125", 65.6], ["三陽 迪爵電驅版 125", "125", 65.6], ["光陽 Nice LED 115", "115", 61.6],
+    ["光陽 新豪邁 125", "125", 61.5], ["三陽 Fiddle LT 115", "115", 61.1], ["三陽 迪爵 125", "125", 60.9],
+    ["光陽 Yogurt Slim 125", "125", 60.4], ["三陽 Fiddle 125", "125", 60.2], ["三陽 活力 125", "125", 59.1],
+    ["Yamaha 勁豪 125", "125", 58.1], ["Yamaha Limi 125", "125", 58.1], ["Yamaha Vinoora 125", "125", 57.7], ["Yamaha Jog", "125", 57.6]
+  ];
+  const REAL = [
+    ["125cc 一般速克達", "35～45"], ["125～155cc 運動型速克達", "30～40"], ["檔車、打檔車 125cc", "45～55"],
+    ["小型汽油轎車 1.5L", "13～16"], ["中型汽油房車 1.8～2.0L", "10～13"], ["汽油休旅車 2.0L 以上", "8～11"],
+    ["油電混合房車", "18～22"], ["油電混合休旅車", "16～20"]
+  ];
+  function fill(id, rows) {
+    const tb = $(id);
+    rows.forEach(r => { const tr = document.createElement("tr"); r.forEach((v, j) => { const td = document.createElement("td"); td.textContent = v; td.className = j === 0 ? "l" : "nw"; tr.appendChild(td); }); tb.appendChild(tr); });
+  }
+  fill("refCar", CAR); fill("refMoto", MOTO); fill("refReal", REAL);
+
+  resetForm();
+})();
+</script>
+</body>
+</html>
