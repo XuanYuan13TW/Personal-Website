@@ -1,28 +1,70 @@
-/* 全站 UI 風格：微像素＋幾何＋微科技感（cyrus 2026-12-24 要求，少用圓角矩形）
-   圓角由 js/theme.js 開頭的程式統一壓成 2px 以下，這裡負責角框、像素點陣、按鈕切角等裝飾。
-   顏色沿用原本的 #F5DEB3 與深藍，配色切換會自動跟著換。 */
+/* 全站 UI：賽博像素終端＋重幾何（cyrus 2026-12-24 選定）
+   圓角由 js/theme.js 統一壓到 2px 以下，這裡負責字體、角塊、標籤、背景幾何、按鈕切角。
+   顏色只用原本的 #F5DEB3、深藍、白、黑，配色切換會自動換。另有固定的青、洋紅兩個霓虹點綴色。
+   全部是靜態 CSS，只有一個游標閃爍（steps，不重排），桌布與無動畫模式關掉。 */
 
-/* 背景：極淡的像素格線 */
+:root {
+    --px-font: "ZZ Pixel", "Consolas", "Microsoft JhengHei", monospace;
+    --neo-c: rgba(0, 240, 255, 0.55);
+    --neo-m: rgba(255, 0, 110, 0.5);
+}
+
+/* ===== 背景：像素格線＋大型幾何線框 ===== */
 body {
     background-image:
-        linear-gradient(rgba(245, 222, 179, 0.028) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(245, 222, 179, 0.028) 1px, transparent 1px);
+        linear-gradient(rgba(245, 222, 179, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245, 222, 179, 0.035) 1px, transparent 1px);
     background-size: 24px 24px;
 }
 .animated-bg {
     background-image:
-        linear-gradient(rgba(245, 222, 179, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(245, 222, 179, 0.03) 1px, transparent 1px),
-        radial-gradient(rgba(245, 222, 179, 0.09) 1px, transparent 1.5px);
+        linear-gradient(rgba(245, 222, 179, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245, 222, 179, 0.04) 1px, transparent 1px),
+        radial-gradient(rgba(245, 222, 179, 0.1) 1px, transparent 1.5px);
     background-size: 24px 24px, 24px 24px, 8px 8px;
 }
-
-/* 卡片：四角 L 形角框，像 HUD 介面 */
-.hero-content, .live-clock, .stopwatch, .countdown, .weather, .mini-cal, .holiday-countdown,
-.video-card, .cfg-box, .wp-box, .fb-form, body > main, .tool-wrap > main {
-    --geo-c: rgba(245, 222, 179, 0.85);
+/* 大六角形、三角形、斜線的線框，用 mask 上色才會跟著配色換 */
+html::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: #F5DEB3;
+    opacity: 0.1;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice' fill='none' stroke='black' stroke-width='2'%3E%3Cpolygon points='180,120 300,50 420,120 420,260 300,330 180,260'/%3E%3Cpolygon points='210,138 300,86 390,138 390,242 300,294 210,242' stroke-dasharray='6 8'/%3E%3Cpolygon points='1320,640 1520,980 1120,980'/%3E%3Cpolygon points='1360,720 1470,910 1250,910' stroke-dasharray='4 10'/%3E%3Cpath d='M0 700 L380 1000 M0 760 L300 1000 M0 820 L220 1000'/%3E%3Cpath d='M1600 0 L1180 420 M1600 80 L1260 420' /%3E%3Crect x='1300' y='120' width='120' height='120' transform='rotate(45 1360 180)'/%3E%3Ccircle cx='760' cy='940' r='6' fill='black'/%3E%3Ccircle cx='800' cy='940' r='6' fill='black'/%3E%3Ccircle cx='840' cy='940' r='6' fill='black'/%3E%3Cpath d='M60 500 h60 v-60 M1540 480 h-60 v60'/%3E%3C/svg%3E") center / cover no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice' fill='none' stroke='black' stroke-width='2'%3E%3Cpolygon points='180,120 300,50 420,120 420,260 300,330 180,260'/%3E%3Cpolygon points='210,138 300,86 390,138 390,242 300,294 210,242' stroke-dasharray='6 8'/%3E%3Cpolygon points='1320,640 1520,980 1120,980'/%3E%3Cpolygon points='1360,720 1470,910 1250,910' stroke-dasharray='4 10'/%3E%3Cpath d='M0 700 L380 1000 M0 760 L300 1000 M0 820 L220 1000'/%3E%3Cpath d='M1600 0 L1180 420 M1600 80 L1260 420' /%3E%3Crect x='1300' y='120' width='120' height='120' transform='rotate(45 1360 180)'/%3E%3Ccircle cx='760' cy='940' r='6' fill='black'/%3E%3Ccircle cx='800' cy='940' r='6' fill='black'/%3E%3Ccircle cx='840' cy='940' r='6' fill='black'/%3E%3Cpath d='M60 500 h60 v-60 M1540 480 h-60 v60'/%3E%3C/svg%3E") center / cover no-repeat;
 }
-.live-clock, .stopwatch, .countdown, .weather, .mini-cal, .holiday-countdown, .video-card, .fb-form, .cfg-box, .wp-box { position: relative; }
+/* CRT 掃描線（極淡） */
+html::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.07) 0 1px, transparent 1px 3px);
+}
+html.zz-wall::after { display: none; }
+
+/* ===== 字體：標題、標籤、數字改像素字 ===== */
+.logo-container h1, .nav-links a, h1, h2, h3, .sw-title, .hc-label, .wx-hours-title, .cal-title, .cal-head,
+#clockTime, .sw-time, .wx-temp, .hc-days, .top-nav a, .tool-card-title, .tool-card-tag, .fab-main, .note-fab,
+.sw-btn, .cal-btns button, .cd-set-btn, button.primary, .btn, .tab {
+    font-family: var(--px-font);
+    font-weight: 400 !important;
+}
+#clockTime, .sw-time { letter-spacing: 0.06em; text-shadow: 2px 0 var(--neo-m), -2px 0 var(--neo-c); }
+h1, h2, .logo-container h1 { letter-spacing: 0.08em; }
+h1, h2 { text-shadow: 1px 0 var(--neo-m), -1px 0 var(--neo-c); }
+#clockTime, .sw-time, .wx-temp, .hc-days b, .cal-days { font-variant-numeric: tabular-nums; }
+
+/* ===== 卡片：霓虹描邊、左上右下實心三角角塊、另兩角 L 角框、頂端終端標籤 ===== */
+.hero-content, .live-clock, .stopwatch, .countdown, .weather, .mini-cal, .holiday-countdown,
+.video-card, .cfg-box, .wp-box, .fb-form, body > main, .tool-card {
+    position: relative;
+    border-color: rgba(245, 222, 179, 0.4) !important;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 14px rgba(245, 222, 179, 0.07) !important;
+}
 .hero-content::after, .live-clock::after, .stopwatch::after, .countdown::after, .weather::after,
 .mini-cal::after, .holiday-countdown::after, .video-card::after, .cfg-box::after, .wp-box::after, .fb-form::after,
 .tool-card::after, body > main::after {
@@ -32,50 +74,90 @@ body {
     pointer-events: none;
     z-index: 2;
     background:
-        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) left top / 12px 2px no-repeat,
-        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) left top / 2px 12px no-repeat,
-        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) right top / 12px 2px no-repeat,
-        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) right top / 2px 12px no-repeat,
-        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) left bottom / 12px 2px no-repeat,
-        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) left bottom / 2px 12px no-repeat,
-        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) right bottom / 12px 2px no-repeat,
-        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) right bottom / 2px 12px no-repeat;
+        linear-gradient(135deg, #F5DEB3 0 13px, transparent 13px) left top / 26px 26px no-repeat,
+        linear-gradient(-45deg, #F5DEB3 0 13px, transparent 13px) right bottom / 26px 26px no-repeat,
+        linear-gradient(#F5DEB3, #F5DEB3) right top / 16px 3px no-repeat,
+        linear-gradient(#F5DEB3, #F5DEB3) right top / 3px 16px no-repeat,
+        linear-gradient(#F5DEB3, #F5DEB3) left bottom / 16px 3px no-repeat,
+        linear-gradient(#F5DEB3, #F5DEB3) left bottom / 3px 16px no-repeat,
+        repeating-linear-gradient(90deg, #F5DEB3 0 3px, transparent 3px 6px) 34px bottom / 60px 3px no-repeat;
 }
-.hero-content, body > main { position: relative; }
-.tool-card { --geo-c: rgba(245, 222, 179, 0.6); }
+/* 卡片頂端的終端標籤 */
+.live-clock::before, .stopwatch::before, .countdown::before, .weather::before, .mini-cal::before, .holiday-countdown::before {
+    position: absolute;
+    top: -0.7em;
+    right: 22px;
+    z-index: 3;
+    padding: 0 0.5em;
+    background: #0D1B2A;
+    color: #F5DEB3;
+    font: 12px/1.4 var(--px-font);
+    letter-spacing: 0.15em;
+    pointer-events: none;
+}
+.live-clock::before { content: "[SYS.CLOCK]"; }
+.stopwatch::before { content: "[STOPWATCH]"; }
+.countdown::before { content: "[TIMER]"; }
+.weather::before { content: "[WX.FEED]"; }
+.mini-cal::before { content: "[CALENDAR]"; }
+.holiday-countdown::before { content: "[NEXT.HOLIDAY]"; }
+.mini-cal::before { top: 3px; right: 26px; }
 
-/* 卡片標題前面加一顆像素方塊 */
-.sw-title::before, .hc-label::before, .wx-hours-title::before {
-    content: "";
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-right: 0.45em;
-    vertical-align: 0.12em;
-    background: #F5DEB3;
-    box-shadow: 3px 3px 0 rgba(245, 222, 179, 0.35);
-}
+/* 卡片標題前加終端提示符號 */
+.sw-title::before, .hc-label::before, .wx-hours-title::before { content: "> "; color: #F5DEB3; }
 .hero-content > h2::before, body > main > h1::before {
     content: "";
     display: inline-block;
-    width: 0.42em;
-    height: 0.42em;
-    margin-right: 0.4em;
-    vertical-align: 0.12em;
+    width: 0.5em;
+    height: 0.5em;
+    margin-right: 0.45em;
+    vertical-align: 0.1em;
     background: #F5DEB3;
-    box-shadow: 0.2em 0.2em 0 rgba(245, 222, 179, 0.35);
+    transform: rotate(45deg);
+    box-shadow: 0.25em -0.25em 0 rgba(245, 222, 179, 0.35);
+}
+/* 頁面大標題下的斜紋條 */
+body > main > h1::after, .page-title::after, .section-title::after {
+    content: "";
+    display: block;
+    width: 120px;
+    height: 6px;
+    margin: 0.5rem auto 0;
+    background: repeating-linear-gradient(-45deg, #F5DEB3 0 3px, transparent 3px 7px);
 }
 
-/* 按鈕：像素階梯切角 */
-.sw-btn, .cal-today, .cal-btns button, .fb-send, .wp-btn, .cfg-btns button, .cd-set-btn, .clock-alarm,
-.top-nav a, .tool-card-tag, .wp-tabs button, .wp-chk, .fb-types span {
-    clip-path: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
-        100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
-        4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+/* ===== 按鈕：切角（左上、右下 45°） ===== */
+.sw-btn, .cal-btns button, .fb-send, .wp-btn, .cfg-btns button, .cd-set-btn, .clock-alarm,
+.top-nav a, .tool-card-tag, .wp-tabs button, .fb-types span, .note-fab, .fab-main, .fab-reload,
+.zz-theme > button, .desktop-download, .video-filter button, .tabs button, .tab {
+    border-radius: 0 !important;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
+.fab-main, .fab-reload { clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+.sw-btn:hover, .cal-btns button:hover, .cd-set-btn:hover, .top-nav a:hover { background: rgba(245, 222, 179, 0.16); }
+.zz-theme-pop, .nav-sub { border-radius: 0 !important; }
 
-/* 導覽列：目前頁面用像素虛線底線，下方加一條細掃描線 */
-.navbar { box-shadow: 0 1px 0 rgba(245, 222, 179, 0.18), 0 2px 0 rgba(0, 0, 0, 0.5); }
+/* ===== 導覽列：底部霓虹線、目前頁面 > 首頁_ ===== */
+.navbar {
+    box-shadow: 0 1px 0 rgba(245, 222, 179, 0.45), 0 2px 0 rgba(0, 0, 0, 0.6), 0 3px 12px rgba(245, 222, 179, 0.08);
+}
+.navbar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -4px;
+    width: 180px;
+    height: 4px;
+    background: repeating-linear-gradient(90deg, #F5DEB3 0 6px, transparent 6px 10px);
+    pointer-events: none;
+}
+.nav-links a.active::before { content: "> "; }
+.nav-links a.active::after {
+    content: "_";
+    animation: zzBlink 1s steps(1) infinite;
+}
+html.zz-still .nav-links a.active::after, html.zz-wall .nav-links a.active::after { animation: none; }
+@keyframes zzBlink { 50% { opacity: 0; } }
 .nav-links a.active {
     background-image: repeating-linear-gradient(90deg, #F5DEB3 0 4px, transparent 4px 7px);
     background-size: 100% 2px;
@@ -83,11 +165,24 @@ body {
     background-repeat: no-repeat;
 }
 
-/* 數字對齊，像儀表 */
-#clockTime, .sw-time, .wx-temp, .hc-days b, .cal-days { font-variant-numeric: tabular-nums; }
+/* ===== 頁尾 ===== */
+footer { border-top: 1px solid rgba(245, 222, 179, 0.3); }
 
-/* 捲軸改成方形細條 */
-* { scrollbar-width: thin; scrollbar-color: rgba(245, 222, 179, 0.35) transparent; }
+/* ===== 輸入框 ===== */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):focus, select:focus, textarea:focus {
+    outline: 1px solid #F5DEB3;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 3px rgba(245, 222, 179, 0.15);
+}
+
+/* ===== 捲軸 ===== */
+* { scrollbar-width: thin; scrollbar-color: rgba(245, 222, 179, 0.4) transparent; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(245, 222, 179, 0.35); }
+::-webkit-scrollbar-thumb { background: rgba(245, 222, 179, 0.4); }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ===== 反白 ===== */
+::selection { background: #F5DEB3; color: #0D1B2A; }
+
+@media (prefers-reduced-motion: reduce) { .nav-links a.active::after { animation: none; } }
+html.zz-wallimg::before { display: none; }
