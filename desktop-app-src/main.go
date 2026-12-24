@@ -254,6 +254,8 @@ func runMain() {
 	defer v.Destroy()
 	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
 	_ = v.Bind("openWidget", func() { startWidgetProcess() })
+	_ = v.Bind("zzWallState", func() bool { return wallRunning() })
+	_ = v.Bind("zzWallToggle", func() bool { return toggleWallpaper() })
 	_ = v.Bind("zzCheckUpdate", func() {
 		manualUpdate(func(msg string) {
 			v.Dispatch(func() { v.Eval("window.onZZUpdate&&window.onZZUpdate(" + fmt.Sprintf("%q", msg) + ")") })
@@ -757,6 +759,10 @@ func main() {
 	for _, a := range os.Args[1:] {
 		if a == "--widget" || a == "/widget" {
 			runWidget()
+			return
+		}
+		if a == "--wallpaper" {
+			runWallpaper()
 			return
 		}
 	}

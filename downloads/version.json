@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 9,
-    "name": "測試版 2.7",
+    "version": 10,
+    "name": "測試版 2.8",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "d31381eebf942c2d808a4b49ed74affbbd46ef17c99617da2ad3fffdf23da257",
-    "notes": "更新提示改成「測試版有新內容」"
+    "sha256": "56c80005a4bd846eeed4c372a0ab681dce3318b5e726ae1e709c9a2294bcd23b",
+    "notes": "新增桌布模式：首頁當動態桌布"
   },
   "android": {
     "versionCode": 57,
