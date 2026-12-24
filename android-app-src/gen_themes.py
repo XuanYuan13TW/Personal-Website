@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
 
 THEMES = {
-    "whitegold": dict(light=True, bgA=(226, 218, 200), bgB=(252, 249, 242), accent=(160, 120, 34), text=(40, 34, 28), shade=(255, 255, 255)),
+    "whitegold": dict(light=True, bgA=(226, 218, 200), bgB=(252, 249, 242), accent=(140, 102, 22), text=(40, 34, 28), shade=(255, 255, 255)),
     "blackgold": dict(light=False, bgA=(0, 0, 0), bgB=(28, 26, 22), accent=(218, 180, 70), text=(255, 255, 255), shade=(0, 0, 0)),
     "pinkblack": dict(light=False, bgA=(6, 3, 5), bgB=(34, 18, 27), accent=(255, 150, 196), text=(255, 255, 255), shade=(0, 0, 0)),
     "greenwhite": dict(light=True, bgA=(204, 228, 210), bgB=(246, 252, 247), accent=(28, 124, 72), text=(30, 46, 30), shade=(255, 255, 255)),

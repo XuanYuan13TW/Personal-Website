@@ -6,8 +6,8 @@
   <title>隨手筆記 — 宅宅仔十三</title>
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
-  <script src="../../js/theme.js?v=20261224r"></script>
-  <script src="../../js/ask.js?v=20261225a"></script>
+  <script src="../../js/theme.js?v=20261225a"></script>
+  <script src="../../js/ask.js?v=20261225b"></script>
   <style>
     main { max-width: 900px; }
     .head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
@@ -141,9 +141,10 @@
       }
       c.putImageData(d, 0, 0);
     }
-    function drawInk(x, src, W, H, cb) {
+    function drawInk(x, src, W, H, cb, still) {
       const im = new Image();
       im.onload = () => {
+        if (still && !still()) return;   // 圖還沒載完就翻到別頁，不能畫上去
         if (!INK_SWAP) { x.drawImage(im, 0, 0, W, H); return cb && cb(); }
         const t = document.createElement("canvas"); t.width = W; t.height = H; const tx = t.getContext("2d");
         tx.drawImage(im, 0, 0, W, H); swapInk(tx, [255, 255, 255], INK_SWAP); x.drawImage(t, 0, 0); cb && cb();
@@ -157,12 +158,16 @@
     const newNote = () => { const now = Date.now(); return { id: uid(), title: md(now) + " 筆記", created: now, updated: now, pages: [{ text: "", ink: "" }] }; };
 
     // 資料：{ notes: [...] }，舊版只有一本（{cur, pages}）就轉成一則筆記
-    let store = { notes: [] };
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.notes)) store = s;
-      else if (s && Array.isArray(s.pages)) { const n = newNote(); n.pages = s.pages; n.title = "我的筆記"; store.notes = [n]; }
-    } catch (e) { }
+    const fixPages = a => { const p = (Array.isArray(a) ? a : []).filter(x => x && typeof x === "object").map(x => ({ text: String(x.text || ""), ink: typeof x.ink === "string" ? x.ink : "" })); return p.length ? p : [{ text: "", ink: "" }]; };
+    function read() {
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY));
+        if (s && Array.isArray(s.notes)) return { notes: s.notes.filter(n => n && n.id).map(n => ({ id: String(n.id), title: String(n.title || "筆記"), created: +n.created || Date.now(), updated: +n.updated || Date.now(), pages: fixPages(n.pages) })) };
+        if (s && Array.isArray(s.pages)) { const n = newNote(); n.pages = fixPages(s.pages); n.title = "我的筆記"; return { notes: [n] }; }
+      } catch (e) { }
+      return { notes: [] };
+    }
+    const store = read();
     let note = null, cur = 0, mode = "type", history = [];
     const penDraw = c => (c === "#FFFFFF" && INK_SWAP) ? "rgb(" + INK_SWAP + ")" : c;
     let color = penDraw(PEN_COLORS[0]);
@@ -179,7 +184,7 @@
       clearTimeout(saveT); saveT = 0;
       const run = () => {
         saveT = 0;
-        try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { toast("存檔空間不夠，刪掉幾則筆記再試"); }
+        zzStore(KEY, store);
         syncApp();
       };
       if (now) run(); else saveT = setTimeout(run, 500);
@@ -187,6 +192,21 @@
     // 關頁、切走、跳到別頁前，還在等的內容馬上存，最後幾個字才不會不見
     const flush = () => { if (saveT) save(true); };
     window.addEventListener("pagehide", flush);
+    // 另一個視窗存了筆記：換成最新的清單，才不會用舊的蓋掉新的。這裡正在寫的那則留著，比較新的才算數
+    function pull() {
+      const s = read(), i = note ? s.notes.findIndex(n => n.id === note.id) : -1;
+      let reload = false;
+      if (note && i >= 0) {
+        if (saveT || drawing || note.updated > s.notes[i].updated) s.notes[i] = note;
+        else { reload = JSON.stringify(note.pages) !== JSON.stringify(s.notes[i].pages) || note.title !== s.notes[i].title; note = Object.assign(note, s.notes[i]); s.notes[i] = note; }
+      } else if (note && saveT) s.notes.push(note);   // 在別的視窗被刪掉，但這裡還在寫，留著
+      store.notes = s.notes;
+      if (note && i < 0 && !saveT) { note = null; return go("#list"); }
+      if (!note) return drawList();
+      if (reload) { cur = Math.min(cur, note.pages.length - 1); $("title").value = note.title; loadPage(); }
+    }
+    window.addEventListener("storage", e => { if (e.key === KEY) pull(); });
+    window.addEventListener("pageshow", e => { if (e.persisted) pull(); });   // 按上一頁回來，畫面是舊的
     document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
     const touch = () => { if (note) note.updated = Date.now(); };
 
@@ -217,6 +237,7 @@
         drawInk(x, p.ink, W, H, done);
       });
       thumbCache.set(key, job);
+      if (thumbCache.size > 150) thumbCache.delete(thumbCache.keys().next().value);   // 邊寫邊存會一直產生新縮圖，舊的丟掉
       return job;
     }
 
@@ -271,8 +292,8 @@
     }
     async function removeNote(n) {
       if (!await zzAsk("確定刪除嗎？", "「" + n.title + "」刪掉就救不回來")) return;
-      store.notes = store.notes.filter(x => x !== n);
-      if (note === n) note = null;
+      store.notes = store.notes.filter(x => x.id !== n.id);
+      if (note && note.id === n.id) note = null;
       save(true); toast("已刪除"); go("#list");
     }
     $("q").oninput = drawList;
@@ -283,7 +304,7 @@
       const p = note.pages[cur];
       ta.value = p.text || "";
       ctx.clearRect(0, 0, CW, CH); history = [];
-      if (p.ink) drawInk(ctx, p.ink, CW, CH);
+      if (p.ink) drawInk(ctx, p.ink, CW, CH, null, () => note && note.pages[cur] === p);
       $("pg").textContent = (cur + 1) + " / " + note.pages.length;
       $("prev").disabled = cur === 0; $("next").disabled = cur === note.pages.length - 1;
       checkFull();
@@ -346,8 +367,9 @@
     $("next").onclick = () => { if (cur < note.pages.length - 1) { cur++; loadPage(); syncApp(); } };
     $("add").onclick = () => { note.pages.splice(cur + 1, 0, { text: "", ink: "" }); cur++; touch(); loadPage(); save(true); setMode("type"); toast("已新增第 " + (cur + 1) + " 頁"); };
     $("del").onclick = async () => {
-      const p = note.pages[cur];
+      const was = note, p = note.pages[cur];
       if ((p.text || p.ink) && !await zzAsk("確定刪除嗎？", "第 " + (cur + 1) + " 頁刪掉就救不回來")) return;
+      if (note !== was || note.pages[cur] !== p) return;   // 確認視窗開著時按了返回，已經不在這一頁
       if (note.pages.length === 1) note.pages[0] = { text: "", ink: "" };
       else { note.pages.splice(cur, 1); cur = Math.min(cur, note.pages.length - 1); }
       touch(); loadPage(); save(true); toast("已刪除這頁");

@@ -125,7 +125,7 @@ public class NotesWidget extends AppWidgetProvider {
             FileInputStream in = new FileInputStream(f);
             try { int off = 0, r; while (off < b.length && (r = in.read(b, off, b.length - off)) > 0) off += r; } finally { in.close(); }
             JSONObject o = new JSONObject(new String(b, "UTF-8"));
-            JSONArray a = o.optJSONArray("notes");
+            JSONArray a = o.optJSONArray("notes") == null ? null : Alarms.objects(o.optJSONArray("notes"));
             if (a != null) return a;
             // 2.5 版的格式：只有一本，pages 直接放在最外層
             JSONArray pages = o.optJSONArray("pages");

@@ -462,8 +462,8 @@
         @media (max-width: 700px) { .slogan-space { height: 40px; } }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
-    <script src="js/theme.js?v=20261224r"></script>
-    <script src="js/ask.js?v=20261225a"></script>
+    <script src="js/theme.js?v=20261225a"></script>
+    <script src="js/ask.js?v=20261225b"></script>
     <script>if (window.__zzWallpaper) document.documentElement.classList.add("zz-wall");</script>
     <style>
         /* 電腦版桌布模式：不顯示導覽列目錄和頁尾，只留首頁內容 */
@@ -971,7 +971,7 @@
         function saveNote(key, title, body) {
             title = (title || "").trim(); body = (body || "").trim();
             if (title) notes[key] = { t: title, b: body }; else delete notes[key];
-            try { localStorage.setItem("zzCalNotes", JSON.stringify(notes)); } catch (e) { }
+            zzStore("zzCalNotes", notes);
             syncNotes();
             const b = daysEl.querySelector('[data-key="' + key + '"]');
             if (b) {
@@ -1856,7 +1856,7 @@
                 show();
                 const tellApp = () => { try { window.ZZ13App && window.ZZ13App.setWeatherPlace(selC.value, selT.value); } catch (e) { } };   // 手機版天氣小工具跟著換地點
                 tellApp();
-                const save = () => { localStorage.setItem("wxCounty", selC.value); localStorage.setItem("wxTown", selT.value); tellApp(); };
+                const save = () => { zzStore("wxCounty", selC.value); zzStore("wxTown", selT.value); tellApp(); };
                 selC.addEventListener("change", () => { fillTowns(); save(); show(); });
                 selT.addEventListener("change", () => { save(); show(); });
             })

@@ -25,3 +25,25 @@
         });
     };
 })();
+
+// 存資料，存不進去就提示（空間滿了，或瀏覽器擋住）。用法：zzStore("鍵", 物件或文字)，回傳有沒有存成功
+(function () {
+    var last = 0;
+    window.zzStore = function (key, value) {
+        try {
+            localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+            return true;
+        } catch (e) {
+            if (Date.now() - last > 6000) {   // 打字時每個字都會存，不要一直跳
+                last = Date.now();
+                var d = document.createElement("div");
+                d.className = "zz-say"; d.setAttribute("role", "alert");
+                d.textContent = e && /quota/i.test(e.name) ? "儲存空間滿了，剛剛的內容沒有存到。到「隨手筆記」刪掉幾頁手寫筆記，再存一次。" : "瀏覽器擋住存檔，關掉頁面後內容會不見。請檢查無痕模式或 Cookie 設定。";
+                d.style.cssText = "position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:99999;width:max-content;max-width:86vw;box-sizing:border-box;padding:.8rem 1.1rem;background:#8e1f1f;color:#fff;font-size:.95rem;line-height:1.5;text-align:center";
+                document.body.appendChild(d);
+                setTimeout(function () { d.remove(); }, 6000);
+            }
+            return false;
+        }
+    };
+})();

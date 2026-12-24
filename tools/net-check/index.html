@@ -6,7 +6,7 @@
   <title>網路檢測 — 宅宅仔十三</title>
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
-  <script src="../../js/theme.js?v=20261224r"></script>
+  <script src="../../js/theme.js?v=20261225a"></script>
   <style>
     main { max-width: 680px; }
     .muted { color: var(--muted); font-size: .85rem; }
@@ -265,7 +265,7 @@
     // 電腦版：每 2 秒讀一次各程式的連線
     who.innerHTML = '<p class="small" id="exeNote"></p><div class="acts" id="elevBox" hidden><button type="button" class="btn" id="elev">📊 顯示即時流量（需要系統管理員）</button><span class="msg" id="elevMsg"></span></div><label class="small" id="cmpBox" hidden><input type="checkbox" id="cmp"> 比照資源監視器（同樣的算法和單位，方便核對）</label><div id="procTable"></div><p class="small" id="nicCheck"></p>';
     $("cmp").checked = localStorage.getItem("zzNetCmp") === "1";
-    $("cmp").addEventListener("change", () => { localStorage.setItem("zzNetCmp", $("cmp").checked ? "1" : "0"); if (lastSnap) draw(lastSnap); });
+    $("cmp").addEventListener("change", () => { try { localStorage.setItem("zzNetCmp", $("cmp").checked ? "1" : "0"); } catch (e) { } if (lastSnap) draw(lastSnap); });
     let lastSnap = null;
     let timer = 0;
     // 近 60 秒每次讀到的收發量。所有數字都從這裡算，合計和各列才對得起來

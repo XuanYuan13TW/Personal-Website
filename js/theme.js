@@ -89,7 +89,7 @@
 (function () {
     var THEMES = {
         bluegold: { name: "藍金" },
-        whitegold: { name: "白金", light: true, bgA: [226, 218, 200], bgB: [252, 249, 242], accent: [160, 120, 34], text: [40, 34, 28], shade: [255, 255, 255], canvas: "invert(1) hue-rotate(180deg) sepia(.35) brightness(1.05) opacity(.35)" },
+        whitegold: { name: "白金", light: true, bgA: [226, 218, 200], bgB: [252, 249, 242], accent: [140, 102, 22], text: [40, 34, 28], shade: [255, 255, 255], canvas: "invert(1) hue-rotate(180deg) sepia(.35) brightness(1.05) opacity(.35)" },
         blackgold: { name: "黑金", bgA: [0, 0, 0], bgB: [28, 26, 22], accent: [218, 180, 70], text: [255, 255, 255], shade: [0, 0, 0], canvas: "grayscale(1) brightness(.75)" },
         pinkblack: { name: "粉黑", bgA: [6, 3, 5], bgB: [34, 18, 27], accent: [255, 150, 196], text: [255, 255, 255], shade: [0, 0, 0], canvas: "grayscale(1) sepia(1) hue-rotate(280deg) saturate(1.6) brightness(.7)" },
         greenwhite: { name: "綠白", light: true, bgA: [204, 228, 210], bgB: [246, 252, 247], accent: [28, 124, 72], text: [30, 46, 30], shade: [255, 255, 255], canvas: "invert(1) hue-rotate(180deg) sepia(.4) hue-rotate(60deg) brightness(1.05) opacity(.35)" },
@@ -101,6 +101,12 @@
     if (!THEMES[id]) id = "bluegold";
     var T = THEMES[id];
     window.ZZTheme = { themes: THEMES, current: id, set: function (k) { try { localStorage.setItem(KEY, k); } catch (e) { } location.reload(); } };
+    // 換了配色再按上一頁：瀏覽器拿出的是舊畫面，配色不同就重新載入
+    window.addEventListener("pageshow", function (e) {
+        if (!e.persisted) return;
+        var now; try { now = localStorage.getItem(KEY) || "bluegold"; } catch (er) { return; }
+        if (THEMES[now] && now !== id) location.reload();
+    });
     // App 裡：手機桌面小工具跟著換色
     try { if (window.ZZ13App && window.ZZ13App.setTheme) window.ZZ13App.setTheme(id); } catch (e) { }
     if (id === "bluegold") { addPicker(); return; }
@@ -124,8 +130,47 @@
         if (h.length === 3) h = h.replace(/(.)/g, "$1$1");
         return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
     }
+    // 文字顏色另外算：換色後跟底色太接近的字要加深（淺色配色）或調亮（深色配色），看得清楚為準
+    var lum = function (c) {
+        var f = c.map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+        return .2126 * f[0] + .7152 * f[1] + .0722 * f[2];
+    };
+    var contrast = function (a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    var REF = mix(T.bgA, T.bgB, T.light ? .3 : .6);   // 卡片大概的底色
+    function parse(v) {
+        var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v);
+        if (m) return hex2rgb(v).concat(1);
+        if (/^white$/i.test(v)) return [255, 255, 255, 1];
+        m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)\s*(?:[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(v);
+        return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : m[5] ? m[4] / 100 : +m[4]] : null;
+    }
+    var seen = {};
+    function textColor(v) {
+        if (v in seen) return seen[v];
+        var c = parse(v);
+        // 只管原本寫在深色底上的淺色字。幾乎透明的是裝飾，深色字是寫在金色按鈕上的，都不動
+        if (!c || c[3] < .3 || lum(c.slice(0, 3)) < .18) return seen[v] = null;
+        var o = mapRGB(c[0], c[1], c[2]), a = c[3], k = 0;
+        if (!o) { if (!T.light) return seen[v] = null; o = c.slice(0, 3); }   // 淺綠、淺紅這類字在淺色底看不清楚
+        while (contrast(mix(REF, o, a), REF) < 4.2 && k++ < 30) {
+            if (a < 1) a = Math.min(1, a + .05); else o = mix(o, T.text, .1);
+        }
+        return seen[v] = "rgba(" + o.join(", ") + ", " + Math.round(a * 100) / 100 + ")";
+    }
+    // 自己有深色底的按鈕（例如紅底白字）字維持白色
+    function darkOwnBg(s) {
+        var m = /(?:^|[;{\s])background(?:-color|-image)?:[^;]*?(#[0-9a-f]{3,6}\b|rgba?\([^)]*\))/i.exec(s), c = m && parse(m[1]);
+        return !!c && c[3] > .6 && !mapRGB(c[0], c[1], c[2]) && lum(c.slice(0, 3)) < .25;
+    }
     function mapText(s) {
         if (!s || s.indexOf("rgb") < 0 && s.indexOf("#") < 0 && !/\b(white|black)\b/i.test(s)) return s;
+        var own = T.light && darkOwnBg(s), keep = [];
+        s = s.replace(/(^|[;{\s])(color|--muted):\s*(#[0-9a-fA-F]{3,6}\b|rgba?\([^)]*\)|white\b)/g, function (m, p, k, v) {
+            var n = own ? v : textColor(v);
+            if (!n) return m;
+            keep.push(n);
+            return p + k + ": \u0001" + (keep.length - 1) + "\u0001";
+        });
         s = s.replace(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)\s*(?:[,/]\s*([\d.]+%?))?\s*\)/g, function (m, r, g, b, a) {
             var o = mapRGB(+r, +g, +b);
             if (!o) return m;
@@ -139,7 +184,7 @@
             var o = w.toLowerCase() === "white" ? T.text : T.shade;
             return p + "rgb(" + o.join(", ") + ")";
         });
-        return s;
+        return s.replace(/\u0001(\d+)\u0001/g, function (m, i) { return keep[i]; });
     }
 
     var doneSheets = new WeakSet(), doneEls = new WeakMap();
@@ -182,6 +227,7 @@
     // 先把底色換掉，避免閃一下原本的藍色
     var pre = document.createElement("style");
     pre.textContent = "html,body{background-color:rgb(" + mix(T.bgA, T.bgB, .4).join(",") + ") !important;color:rgb(" + T.text.join(",") + ")}" +
+        ".sidebar a.active{background:rgb(" + mix(T.accent, T.light ? T.text : [0, 0, 0], .2).join(",") + ") !important;color:" + (contrast(T.accent, [255, 255, 255]) > 3 ? "#fff" : "#000") + " !important}" +
         (T.canvas ? ".hero canvas,#reaperCanvas,.animated-bg,.city-skyline,.city-street,.crowd,.city-haze{filter:" + T.canvas + "}" : "");
     (document.head || document.documentElement).appendChild(pre);
     doneSheets.add(pre.sheet);

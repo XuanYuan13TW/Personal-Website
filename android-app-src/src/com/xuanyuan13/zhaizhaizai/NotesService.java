@@ -65,6 +65,7 @@ public class NotesService extends RemoteViewsService {
 
         RemoteViews page(int pos) {
             Px v = new Px(c, R.layout.widget_notes_page);
+            if (note == null || pos >= NotesWidget.pageCount(note)) return v.done();   // 剛刪掉筆記，桌面還在要舊的那頁
             try {
                 byte[] b = Base64.decode(note.optJSONArray("pages").optString(pos), Base64.DEFAULT);
                 BitmapFactory.Options o = new BitmapFactory.Options();
