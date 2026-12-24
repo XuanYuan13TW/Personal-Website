@@ -6,8 +6,8 @@
   <title>加油金分析 — 宅宅仔十三</title>
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
-  <script src="../../js/theme.js?v=20261224r"></script>
-  <script src="../../js/ask.js?v=20261225a"></script>
+  <script src="../../js/theme.js?v=20261225a"></script>
+  <script src="../../js/ask.js?v=20261225b"></script>
   <style>
     main { max-width: 640px; }
     .muted { color: var(--muted); font-size: .85rem; }
@@ -230,8 +230,8 @@
   S = fix(S);
   const car = () => S.cars.find(c => c.id === S.cur) || S.cars[0];
   const R = () => car().rec;
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-  if (localStorage.getItem(KEY) !== null) save();   // 舊格式轉好後馬上存，車輛 id 才固定
+  const save = () => zzStore(KEY, S);
+  try { if (localStorage.getItem(KEY) !== null) save(); } catch (e) { }   // 舊格式轉好後馬上存，車輛 id 才固定
   // 依里程排序（同里程再看日期），里程才是算油耗的依據
   const sorted = () => R().slice().sort((a, b) => a.km - b.km || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   const liters = r => r.amt / r.pr;
@@ -270,12 +270,13 @@
     if (editId) {
       const r = R().find(x => x.id === editId);
       if (r) { const keepPr = r.g === g ? r.pr : pr; Object.assign(r, { d, amt, km, g, pr: keepPr }); }
-      pickKey.month = d.slice(0, 7); pickKey.year = d.slice(0, 4); save(); resetForm(); msg("✅ 已更新");
+      pickKey.month = d.slice(0, 7); pickKey.year = d.slice(0, 4); done("✅ 已更新");
     } else {
       R().push({ id: newId(), d, amt, km, g, pr });
-      pickKey.month = d.slice(0, 7); pickKey.year = d.slice(0, 4); save(); resetForm(); msg("✅ 已新增");
+      pickKey.month = d.slice(0, 7); pickKey.year = d.slice(0, 4); done("✅ 已新增");
     }
   });
+  function done(t) { const ok = save(); resetForm(); msg(ok ? t : "沒有存到，關掉頁面後這筆會不見", !ok); }
   $("fCancel").addEventListener("click", () => { resetForm(); msg(""); });
 
   // ===== 紀錄與油耗 =====
@@ -497,6 +498,13 @@
   drawCars();
 
   resetForm();
+  // 另一個視窗記了新的一筆，這裡跟著換，才不會用舊的蓋掉新的。正在填的表單不動
+  window.addEventListener("storage", e => {
+    if (e.key !== KEY) return;
+    try { S = fix(JSON.parse(e.newValue || "null")); } catch (er) { return; }
+    if (editId && !R().some(r => r.id === editId)) resetForm();
+    drawCars(); draw(); if (!$("p-set").hidden) drawPrice();
+  });
 })();
 </script>
 </body>

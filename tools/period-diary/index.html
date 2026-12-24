@@ -7,8 +7,8 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
-  <script src="../../js/theme.js?v=20261224r"></script>
-  <script src="../../js/ask.js?v=20261225a"></script>
+  <script src="../../js/theme.js?v=20261225a"></script>
+  <script src="../../js/ask.js?v=20261225b"></script>
   <style>
     :root { --pink: #f28b9b; --pink-bg: rgba(242,139,155,0.18); }
     body { padding-bottom: 90px; }
@@ -230,7 +230,7 @@
   }
   function save(noSync) {
     D.periods.sort((a, b) => a.s < b.s ? -1 : 1);
-    try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { }
+    zzStore(STORE, D);
     if (!noSync) syncRemind();   // 每日日記不影響預測，打字時不用每個字都重排通知
   }
 

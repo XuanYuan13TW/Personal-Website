@@ -23,8 +23,15 @@ final class Alarms {
 
     static SharedPreferences p(Context c) { return c.getSharedPreferences("alarms", Context.MODE_PRIVATE); }
 
+    /** 只留正常的項目。匯入壞掉的設定檔時，一筆壞資料不能讓鬧鐘和小工具一直當掉。 */
+    static JSONArray objects(JSONArray a) {
+        JSONArray o = new JSONArray();
+        for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i) != null) o.put(a.optJSONObject(i));
+        return o;
+    }
+
     static JSONArray list(Context c) {
-        try { return new JSONArray(p(c).getString("list", "[]")); } catch (Exception e) { return new JSONArray(); }
+        try { return objects(new JSONArray(p(c).getString("list", "[]"))); } catch (Exception e) { return new JSONArray(); }
     }
 
     /** 音量 10～200%。超過 100% 用 LoudnessEnhancer 再放大。 */
@@ -32,7 +39,7 @@ final class Alarms {
 
     /** 自己上傳的鈴聲：[{id:"c_….mp3", name}]，檔案在 filesDir/sounds/。 */
     static JSONArray sounds(Context c) {
-        try { return new JSONArray(p(c).getString("sounds", "[]")); } catch (Exception e) { return new JSONArray(); }
+        try { return objects(new JSONArray(p(c).getString("sounds", "[]"))); } catch (Exception e) { return new JSONArray(); }
     }
 
     static java.io.File soundFile(Context c, String id) {
@@ -86,7 +93,7 @@ final class Alarms {
             JSONObject o = new JSONObject(json);
             JSONArray a = o.optJSONArray("alarms");
             SharedPreferences.Editor e = p(c).edit();
-            if (a != null) e.putString("list", a.toString());
+            if (a != null) e.putString("list", objects(a).toString());
             if (o.has("cdSound")) e.putString("cd_sound", o.optString("cdSound", "notify"));
             if (o.has("cdVol")) e.putInt("cd_vol", Math.max(10, Math.min(200, o.optInt("cdVol", 100))));
             if (o.has("cdMute")) e.putBoolean("cd_mute", o.optBoolean("cdMute", false));

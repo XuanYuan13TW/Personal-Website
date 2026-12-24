@@ -28,8 +28,8 @@
     .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
     @media (max-width: 520px) { .quick-grid { grid-template-columns: 1fr; } }
   </style>
-    <script src="../../js/theme.js?v=20261224r"></script>
-  <script src="../../js/ask.js?v=20261225a"></script>
+    <script src="../../js/theme.js?v=20261225a"></script>
+  <script src="../../js/ask.js?v=20261225b"></script>
 </head>
 <body>
   <nav class="top-nav">
@@ -90,10 +90,21 @@
   </main>
   <script>
     const KEY = "bill-splitter-v1";
+    // 讀存檔，欄位缺漏或壞掉的項目濾掉，頁面才不會當掉
+    function read(text) {
+      let s = null; try { s = JSON.parse(text); } catch (e) {}
+      s = s && typeof s === "object" ? s : {};
+      const people = (Array.isArray(s.people) ? s.people : []).filter(p => typeof p === "string" && p);
+      const expenses = (Array.isArray(s.expenses) ? s.expenses : []).filter(e => e && typeof e === "object")
+        .map(e => ({ desc: String(e.desc || ""), amount: +e.amount || 0, payer: String(e.payer || ""), split: (Array.isArray(e.split) ? e.split : []).filter(p => people.includes(p)) }));
+      return { people, expenses };
+    }
     let state = { people: [], expenses: [] };
-    try { state = JSON.parse(localStorage.getItem(KEY)) || state; } catch (e) {}
+    try { state = read(localStorage.getItem(KEY)); } catch (e) {}
     const $ = id => document.getElementById(id);
-    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+    const save = () => zzStore(KEY, state);
+    // 另一個視窗改了，這裡跟著換，才不會用舊的蓋掉新的
+    window.addEventListener("storage", e => { if (e.key === KEY) { state = read(e.newValue); renderPeople(); renderExpenses(); calc(); } });
     const money = v => (Math.round(v) < 0 ? "-$" : "$") + Math.abs(Math.round(v)).toLocaleString("zh-TW");
     let summaryText = "";
     function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1400); }
@@ -103,7 +114,7 @@
       if (!n) return;
       if (state.people.includes(n)) { toast("已經有 " + n + " 了"); return; }
       state.people.push(n);
-      state.expenses.forEach(e => e.split.push(n));
+      state.expenses.forEach(e => { e.split.push(n); if (!e.payer) e.payer = n; });
       $("newPerson").value = "";
       renderAll();
     }

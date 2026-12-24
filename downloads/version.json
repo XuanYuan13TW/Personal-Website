@@ -7,10 +7,10 @@
     "notes": "修正桌布在檔案總管重開後消失、第二螢幕視窗位置、換資料夾後開機自動失效"
   },
   "android": {
-    "versionCode": 61,
-    "versionName": "測試版 6.8",
+    "versionCode": 62,
+    "versionName": "測試版 6.9",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "182090b4de3a1a391f2b335cdb44d0c13326461d07ca33a98b750b8c787556fe",
-    "notes": "修正重開機後碼錶和倒數歸零、同時間鬧鐘，工具頁的下載按鈕能存檔了"
+    "sha256": "cd47ec1586a8fd0c31d611e346d522bd58dd22f1dbb34d215d02e5a861ed9c57",
+    "notes": "筆記小工具和鬧鐘遇到壞資料不再當掉，白金配色的字加深"
   }
 }

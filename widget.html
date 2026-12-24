@@ -92,7 +92,7 @@
   .wx-week .p { color: #8ecae6; font-size: 11px; text-align: right; }
   .wx-foot { margin-top: 4px; color: var(--muted); font-size: 10px; }
 </style>
-    <script src="js/theme.js?v=20261224r"></script>
+    <script src="js/theme.js?v=20261225a"></script>
 </head>
 <body>
   <div class="bar" id="bar">
@@ -371,7 +371,7 @@
           let c = localStorage.getItem("wxCounty"), t = localStorage.getItem("wxTown");
           if (!c || !j.counties[c]) { c = "臺北市"; t = "中正區"; }
           selC.value = c; fillTowns(t);
-          const save = () => { localStorage.setItem("wxCounty", selC.value); localStorage.setItem("wxTown", selT.value); };
+          const save = () => { try { localStorage.setItem("wxCounty", selC.value); localStorage.setItem("wxTown", selT.value); } catch (e) { } };
           selC.onchange = () => { fillTowns(); save(); show(); };
           selT.onchange = () => { save(); show(); };
         }
