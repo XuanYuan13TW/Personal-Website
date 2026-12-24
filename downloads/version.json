@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 18,
-    "name": "測試版 3.6",
+    "version": 19,
+    "name": "測試版 3.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "43c0f52de267a6fb2dc1367f4e3a85a9d03d9d14ea6f05950d724975ed115899",
-    "notes": "網路檢測不再計入本機程式互傳，網頁引擎的流量改算在開啟的程式名下"
+    "sha256": "55e6f672047e91ee17ecf28759f79e009e33abb958012b7f9625c9e2b9e2bd9e",
+    "notes": "網路檢測新增「比照資源監視器」，用同樣的算法和單位核對"
   },
   "android": {
     "versionCode": 60,

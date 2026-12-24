@@ -80,14 +80,16 @@ func (c conn) loopback() bool {
 }
 
 type NetProc struct {
-	Name   string  `json:"name"`
-	Pids   int     `json:"pids"`
-	Conns  int     `json:"conns"`
-	Udp    int     `json:"udp"`
-	Remote int     `json:"remote"`
-	Rx     float64 `json:"rx"` // 每秒下載位元組
-	Tx     float64 `json:"tx"`
-	NA     bool    `json:"na"` // 有連線但讀不到流量，畫面顯示 — 而不是 0
+	Name    string  `json:"name"`
+	Pids    int     `json:"pids"`
+	Conns   int     `json:"conns"`
+	Udp     int     `json:"udp"`
+	Remote  int     `json:"remote"`
+	Rx      float64 `json:"rx"` // 每秒下載位元組
+	Tx      float64 `json:"tx"`
+	LocalRx float64 `json:"localRx"` // 本機程式互傳，不在 Rx、Tx 裡
+	LocalTx float64 `json:"localTx"`
+	NA      bool    `json:"na"` // 有連線但讀不到流量，畫面顯示 — 而不是 0
 }
 
 type NetSnap struct {
@@ -95,6 +97,7 @@ type NetSnap struct {
 	Stats   bool      `json:"stats"`  // 有沒有流量資料
 	Engine  string    `json:"engine"` // etw：核心事件（含 UDP），estats：只有 TCP
 	NoLoop  bool      `json:"noLoop"` // 已扣掉本機程式互傳
+	Local   bool      `json:"local"`  // 有另外提供本機互傳的量
 	Helper  bool      `json:"helper"` // 系統管理員小程式有在跑
 	Fail    uint64    `json:"fail"`   // 核心事件啟動失敗代碼，見 netetw.go
 	NicRx   float64   `json:"nicRx"`  // 整張網卡每秒收發，不需要權限
@@ -106,7 +109,7 @@ var (
 	netMu     sync.Mutex
 	netLast   = map[string][2]uint64{}
 	netLastT  time.Time
-	pidLast   map[uint32][2]uint64 // 上一次的核心事件累計，nil 代表上次沒有
+	pidLast   map[uint32][4]uint64 // 上一次的核心事件累計，nil 代表上次沒有
 	nicLast   [2]uint64
 	nicIdx    uint32
 	nameCache = map[uint32]string{}
@@ -373,16 +376,18 @@ func netSnapshot() NetSnap {
 		engine = "etw"
 		for pid, v := range perPid {
 			prev := pidLast[pid]
-			if pidLast == nil || !fresh || v[0] < prev[0] || v[1] < prev[1] || v == prev {
+			if pidLast == nil || !fresh || v[0] < prev[0] || v[1] < prev[1] || v[2] < prev[2] || v[3] < prev[3] || v == prev {
 				continue
 			}
 			a := get(pid)
 			a.p.Rx += float64(v[0]-prev[0]) / dt
 			a.p.Tx += float64(v[1]-prev[1]) / dt
+			a.p.LocalRx += float64(v[2]-prev[2]) / dt
+			a.p.LocalTx += float64(v[3]-prev[3]) / dt
 		}
 	}
 	pidLast = perPid
-	snap := NetSnap{NoLoop: true, Stats: engine != "", Engine: engine, Elapsed: dt}
+	snap := NetSnap{NoLoop: true, Local: etw, Stats: engine != "", Engine: engine, Elapsed: dt}
 	snap.Helper, snap.Fail = netHelperState()
 	rx, tx, idx := nicOctets()
 	if idx != 0 && idx == nicIdx && fresh && rx >= nicLast[0] && tx >= nicLast[1] {
