@@ -403,6 +403,7 @@
         /* 電腦版桌布模式：不顯示導覽列目錄和頁尾，只留首頁內容 */
         .zz-wall .navbar, .zz-wall footer, .zz-wall .side-toc, .zz-wall #sideToc { display: none !important; }
         .zz-still .crowd, .zz-still .ghost { animation: none !important; }
+        .zz-plain .city-scene { display: none !important; } /* 純色背景：不顯示城市、人群、月亮死神 */
     </style>
 </head>
 <body class="fade-in">
@@ -610,11 +611,12 @@
     <script>
         // 動畫畫布捲出畫面就暫停，回到畫面再繼續，捲動時手機比較順
         // 手指捲動時也先暫停動畫，停下來 0.2 秒後再繼續，讓捲動優先
-        // 首頁動畫：still 無動畫（預設，cyrus 要求）、tingni 霆霓一瞬、shihai 時海無涯，存 localStorage zzAnim
-        const ZZ_ANIM = (function () { try { const v = localStorage.getItem("zzAnim"); return v === "shihai" || v === "tingni" ? v : "still"; } catch (e) { return "still"; } })();
-        // 無動畫或電腦版桌布模式：畫布只畫一張靜態畫面，人群幽靈不動
-        const ZZ_STILL = ZZ_ANIM === "still" || !!window.__zzWallpaper;
+        // 首頁動畫：plain 純色背景（預設，cyrus 要求）、still 無動畫、tingni 霆霓一瞬、shihai 時海無涯，存 localStorage zzAnim
+        const ZZ_ANIM = (function () { try { const v = localStorage.getItem("zzAnim"); return v === "shihai" || v === "tingni" || v === "still" ? v : "plain"; } catch (e) { return "plain"; } })();
+        // 純色、無動畫或電腦版桌布模式：畫布只畫一張靜態畫面，人群幽靈不動
+        const ZZ_STILL = ZZ_ANIM === "still" || ZZ_ANIM === "plain" || !!window.__zzWallpaper;
         if (ZZ_STILL) document.documentElement.classList.add("zz-still");
+        if (ZZ_ANIM === "plain") document.documentElement.classList.add("zz-plain");
         let scrolling = false, scrollTimer = 0, zzPaused = 0, pauseAt = 0;   // zzPaused：暫停的總時間，動畫接著原本的進度播
         const resumers = [];
         window.addEventListener("scroll", () => {
@@ -2120,7 +2122,7 @@
     <script>
         // 首頁動畫選單：放在配色按鈕旁邊，選了存 localStorage zzAnim 後重新整理
         (function () {
-            const LIST = [["still", "⏸", "無動畫"], ["tingni", "⚡", "霆霓一瞬"], ["shihai", "🌊", "時海無涯"]];
+            const LIST = [["plain", "⬛", "純色背景"], ["still", "⏸", "無動畫"], ["tingni", "⚡", "霆霓一瞬"], ["shihai", "🌊", "時海無涯"]];
             function add() {
                 const box = document.querySelector(".logo-container");
                 if (!box || document.querySelector(".zz-anim")) return;
