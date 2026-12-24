@@ -49,15 +49,15 @@ html::after {
 html.zz-wall::after { display: none; }
 
 /* ===== 字體：標題、標籤、數字改像素字 ===== */
-.logo-container h1, .nav-links a, h1, h2, h3, .sw-title, .hc-label, .wx-hours-title, .cal-title, .cal-head,
+.logo-container h1, .nav-links a, .nav-parent, h1, h2, h3, .sw-title, .hc-label, .wx-hours-title, .cal-title, .cal-head,
 #clockTime, .sw-time, .wx-temp, .hc-days, .top-nav a, .tool-card-title, .tool-card-tag, .fab-main, .note-fab,
 .sw-btn, .cal-btns button, .cd-set-btn, button.primary, .btn, .tab {
     font-family: var(--px-font);
     font-weight: 400 !important;
 }
-#clockTime, .sw-time { letter-spacing: 0.06em; text-shadow: 2px 0 var(--neo-m), -2px 0 var(--neo-c); }
+#clockTime, .sw-time { letter-spacing: 0.06em; text-shadow: none; }
 h1, h2, .logo-container h1 { letter-spacing: 0.08em; }
-h1, h2 { text-shadow: 1px 0 var(--neo-m), -1px 0 var(--neo-c); }
+
 #clockTime, .sw-time, .wx-temp, .hc-days b, .cal-days { font-variant-numeric: tabular-nums; }
 
 /* ===== 卡片：霓虹描邊、左上右下實心三角角塊、另兩角 L 角框、頂端終端標籤 ===== */
