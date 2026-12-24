@@ -300,22 +300,28 @@
     $("cAllS").textContent = okAll ? "共 " + n + " 筆、" + r1(allKm) + " 公里" : "";
     // 表格：新的在上面
     const tb = $("rows"); tb.textContent = "";
-    $("empty").hidden = n > 0;
+    $("empty").hidden = true;
     // 依月份／年份篩選：只列選到的那個月或那一年
     const gk = r => view === "month" ? r.d.slice(0, 7) : view === "year" ? r.d.slice(0, 4) : "";
     const pick = $("grpPick");
     if (view !== "all") {
-      const keys = [...new Set(rs.map(gk))].sort().reverse();
-      if (!keys.includes(pickKey[view])) pickKey[view] = keys[0] || "";
+      // 選單一定有這個月（今年），沒紀錄也能選
+      const keys = [...new Set(rs.map(gk).concat(view === "month" ? today().slice(0, 7) : today().slice(0, 4)))].sort().reverse();
+      const withRec = rs.map(gk).sort();
+      if (!keys.includes(pickKey[view])) pickKey[view] = withRec.length ? withRec[withRec.length - 1] : keys[0];   // 預設最近有紀錄的月份
       pick.textContent = "";
       keys.forEach(k => pick.add(new Option(view === "month" ? k.slice(0, 4) + " 年 " + (+k.slice(5)) + " 月" : k + " 年", k, false, k === pickKey[view])));
     }
-    pick.hidden = view === "all" || !n;
+    pick.hidden = view === "all";
     const order = [];
     for (let i = n - 1; i >= 0; i--) if (view === "all" || gk(rs[i]) === pickKey[view]) order.push(i);
     const sumEl = $("grpSum");
-    sumEl.hidden = view === "all" || !n;
+    sumEl.hidden = view === "all";
     if (!sumEl.hidden) { const sum = order.reduce((a, i) => a + rs[i].amt, 0); sumEl.textContent = (view === "month" ? "這個月" : "這一年") + "加油 " + order.length + " 次，共 " + money(sum); }
+    if (!order.length) {
+      $("empty").textContent = !n ? "還沒有紀錄，從上面新增第一筆。" : (view === "month" ? "這個月" : "這一年") + "沒有加油紀錄。";
+      $("empty").hidden = false;
+    }
     for (const i of order) {
       const r = rs[i];
       const tr = document.createElement("tr");
