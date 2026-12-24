@@ -31,6 +31,7 @@ public class CountdownWidget extends AppWidgetProvider {
         super.onReceive(c, intent);
         String a = intent.getAction();
         if (a == null || !a.startsWith(P)) return;
+        W.syncBoot(c);
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();
         boolean running = p.getBoolean("cd_run", false);
@@ -60,6 +61,7 @@ public class CountdownWidget extends AppWidgetProvider {
             ring(c);
         }
         e.apply();
+        W.noteClock(c);
         render(c);
     }
 
@@ -114,6 +116,12 @@ public class CountdownWidget extends AppWidgetProvider {
         boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
         if (exact) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi);
         else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi);
+    }
+
+    /** 更新 App 或開機後，系統排好的時間到提醒會不見，還在倒數就重排。 */
+    static void reschedule(Context c) {
+        SharedPreferences p = W.prefs(c);
+        if (p.getBoolean("cd_run", false)) schedule(c, p.getLong("cd_end", 0));
     }
 
     static void cancel(Context c) {
@@ -177,6 +185,7 @@ public class CountdownWidget extends AppWidgetProvider {
     }
 
     static void render(Context c) {
+        W.syncBoot(c);
         try { TimerComboWidget.renderAll(c); } catch (Throwable ignored) { }
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();

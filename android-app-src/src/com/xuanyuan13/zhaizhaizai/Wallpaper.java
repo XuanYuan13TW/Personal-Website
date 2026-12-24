@@ -44,6 +44,69 @@ final class Wallpaper {
         }
     }
 
+    // ===== 網頁產生的檔案（js/app-bridge.js）：分段收進暫存檔，收完再放到相簿或下載資料夾 =====
+    private static final class Part { java.io.File f; OutputStream o; String name, mime; }
+    private static final java.util.Map<String, Part> PARTS = new java.util.HashMap<>();
+    private static int seq;
+
+    static synchronized String fileBegin(Activity a, String name, String mime) {
+        if (Build.VERSION.SDK_INT < 29 || name == null) return "";
+        try {
+            for (Part old : PARTS.values()) { try { old.o.close(); } catch (Exception ignored) { } old.f.delete(); }   // 上一個沒傳完的
+            PARTS.clear();
+            Part p = new Part();
+            p.f = new java.io.File(a.getCacheDir(), "save.part");
+            p.o = new java.io.BufferedOutputStream(new java.io.FileOutputStream(p.f));
+            p.name = name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_");
+            p.mime = mime == null ? "" : mime.split(";")[0].trim();
+            String id = String.valueOf(++seq);
+            PARTS.put(id, p);
+            return id;
+        } catch (Exception e) { return ""; }
+    }
+
+    static synchronized boolean fileChunk(String id, String b64) {
+        Part p = PARTS.get(id);
+        if (p == null || b64 == null) return false;
+        try { p.o.write(Base64.decode(b64, Base64.DEFAULT)); return true; } catch (Exception e) { return false; }
+    }
+
+    /** 回傳給使用者看的位置，失敗回傳空字串。 */
+    static synchronized String fileEnd(Activity a, String id) {
+        Part p = PARTS.remove(id);
+        if (p == null) return "";
+        ContentResolver cr = a.getContentResolver();
+        Uri u = null;
+        try {
+            p.o.close();
+            String ext = p.name.contains(".") ? p.name.substring(p.name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.US) : "";
+            // 以副檔名為準，類型和副檔名對不上時系統會在檔名後面多接一個副檔名
+            String m = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (m != null) p.mime = m;
+            else if (!p.mime.startsWith("image/")) p.mime = "application/octet-stream";
+            boolean img = p.mime.startsWith("image/");
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, p.name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, p.mime);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, (img ? "Pictures" : "Download") + "/宅十三助手");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            u = cr.insert(img ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI : MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return "";
+            try (java.io.InputStream in = new java.io.FileInputStream(p.f); OutputStream o = cr.openOutputStream(u)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+            }
+            v.clear();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            cr.update(u, v, null, null);
+            return (img ? "相簿/宅十三助手/" : "下載/宅十三助手/") + p.name;
+        } catch (Exception e) {
+            if (u != null) try { cr.delete(u, null, null); } catch (Exception ignored) { }
+            return "";
+        } finally { p.f.delete(); }
+    }
+
     /** 存文字檔到「下載/宅十三助手」，Android 10 以上不用權限。回傳存好的路徑，失敗回傳空字串。 */
     static String saveText(Activity a, String text, String name) {
         if (Build.VERSION.SDK_INT < 29 || text == null || name == null) return "";

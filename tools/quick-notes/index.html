@@ -7,7 +7,7 @@
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
   <script src="../../js/theme.js?v=20261224r"></script>
-  <script src="../../js/ask.js?v=20261221a"></script>
+  <script src="../../js/ask.js?v=20261225a"></script>
   <style>
     main { max-width: 900px; }
     .head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
@@ -176,13 +176,18 @@
 
     let saveT = 0;
     function save(now) {
-      clearTimeout(saveT);
+      clearTimeout(saveT); saveT = 0;
       const run = () => {
+        saveT = 0;
         try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { toast("存檔空間不夠，刪掉幾則筆記再試"); }
         syncApp();
       };
       if (now) run(); else saveT = setTimeout(run, 500);
     }
+    // 關頁、切走、跳到別頁前，還在等的內容馬上存，最後幾個字才不會不見
+    const flush = () => { if (saveT) save(true); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
     const touch = () => { if (note) note.updated = Date.now(); };
 
     // 頁面縮圖（儲存區卡片和桌面小工具共用）
@@ -287,24 +292,26 @@
     ta.addEventListener("input", () => { note.pages[cur].text = ta.value; touch(); checkFull(); save(); });
     $("title").addEventListener("input", () => { note.title = $("title").value.trim() || md(note.created) + " 筆記"; touch(); save(); });
 
-    let drawing = false, last = null;
+    let drawing = false, last = null, pen = null;   // pen：正在畫的那一根手指或筆，其他手指和手掌不算
     const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * CW / r.width, (e.clientY - r.top) * CH / r.height]; };
     const lineW = () => +$("size").value * (mode === "erase" ? 4 : 1) * CW / 360;
     cv.addEventListener("pointerdown", e => {
       if (mode === "type") return;
-      e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      if (drawing) return;
+      pen = e.pointerId; cv.setPointerCapture(pen);
       history.push(ctx.getImageData(0, 0, CW, CH)); if (history.length > 30) history.shift();
       drawing = true; last = pos(e);
       ctx.globalCompositeOperation = mode === "erase" ? "destination-out" : "source-over";
       ctx.fillStyle = color; ctx.beginPath(); ctx.arc(last[0], last[1], lineW() / 2, 0, Math.PI * 2); ctx.fill();
     });
     cv.addEventListener("pointermove", e => {
-      if (!drawing) return;
+      if (!drawing || e.pointerId !== pen) return;
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
       ctx.strokeStyle = color; ctx.lineWidth = lineW(); ctx.lineCap = ctx.lineJoin = "round";
       for (const ev of evs) { const p = pos(ev); ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); last = p; }
     });
-    const end = () => { if (!drawing) return; drawing = false; ctx.globalCompositeOperation = "source-over"; storeInk(); };
+    const end = e => { if (!drawing || e.pointerId !== pen) return; drawing = false; ctx.globalCompositeOperation = "source-over"; storeInk(); };
     cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
     function inkEmpty() { const d = ctx.getImageData(0, 0, CW, CH).data; for (let i = 3; i < d.length; i += 16) if (d[i]) return false; return true; }
     function storeInk() {

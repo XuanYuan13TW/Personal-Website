@@ -69,6 +69,37 @@ final class W {
         }
     }
 
+    // ===== 碼錶、倒數用「開機以來的時間」算，重新開機會歸零，所以另外記一份時鐘時間，開機後接回去 =====
+    private static int bootCount(Context c) {
+        try { return android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0); }
+        catch (Throwable e) { return 0; }
+    }
+
+    /** 開始計時或改了手機時間後呼叫：記下對應的時鐘時間和這次開機的編號。 */
+    static void noteClock(Context c) {
+        SharedPreferences p = prefs(c);
+        long off = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime();
+        p.edit().putInt("t_boot", bootCount(c)).putLong("sw_wall", p.getLong("sw_base", 0) + off).putLong("cd_wall", p.getLong("cd_end", 0) + off).apply();
+    }
+
+    /** 發現重新開機過：把碼錶、倒數換算到新的時間基準。關機期間倒數已經結束就跳通知。 */
+    static void syncBoot(Context c) {
+        SharedPreferences p = prefs(c);
+        int boot = bootCount(c);
+        boolean sw = p.getBoolean("sw_run", false), cd = p.getBoolean("cd_run", false);
+        if (boot == 0 || !p.contains("t_boot") || p.getInt("t_boot", 0) == boot || (!sw && !cd)) return;
+        long now = android.os.SystemClock.elapsedRealtime(), off = System.currentTimeMillis() - now;
+        SharedPreferences.Editor e = p.edit().putInt("t_boot", boot);
+        if (sw) e.putLong("sw_base", Math.min(now, p.getLong("sw_wall", 0) - off));
+        long end = p.getLong("cd_wall", 0) - off;
+        boolean over = cd && end <= now;
+        if (over) e.putBoolean("cd_run", false).putLong("cd_remain", 0).putBoolean("cd_done", true);
+        else if (cd) e.putLong("cd_end", end);
+        e.commit();
+        if (over) CountdownWidget.notifyDone(c, false);
+        else if (cd) CountdownWidget.schedule(c, end);
+    }
+
     static String mmss(long ms) {
         long s = Math.max(0, (ms + 999) / 1000);
         long h = s / 3600, m = (s % 3600) / 60, sec = s % 60;

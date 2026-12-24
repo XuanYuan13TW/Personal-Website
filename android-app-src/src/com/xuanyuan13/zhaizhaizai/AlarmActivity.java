@@ -90,6 +90,10 @@ public class AlarmActivity extends Activity {
         else registerReceiver(closer, f);
     }
 
+    /** 響鈴中又有另一個鬧鐘響：重畫成新的那個。 */
+    @Override
+    protected void onNewIntent(Intent i) { super.onNewIntent(i); recreate(); }
+
     Button btn(String t, int fg, int fill, int stroke, float dp) {
         Button b = new Button(this);
         b.setText(t);

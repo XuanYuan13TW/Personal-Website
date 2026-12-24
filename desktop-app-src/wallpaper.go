@@ -21,6 +21,9 @@ const (
 	wsChild      = 0x40000000
 	smCxScreen   = 0
 	smCyScreen   = 1
+	smShutting   = 0x2000 // 正在登出或關機
+	wmQueryEnd   = 0x0011
+	wmEndSession = 0x0016
 	smXVirtual   = 76
 	smYVirtual   = 77
 	spiGetWall   = 0x0073
@@ -94,6 +97,9 @@ func findEx(parent, after uintptr, class string) uintptr {
 	return h
 }
 
+// 系統回呼的名額有限而且不會釋放，只建一次重複用（只有主執行緒會用到）
+var enumCallback, enumWorker uintptr
+
 // 把視窗放到桌面圖示後面。回傳 false 表示找不到桌面（例如檔案總管還沒開好）。
 func attachToDesktop(hwnd uintptr) bool {
 	progman, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("Progman"))), 0)
@@ -124,15 +130,17 @@ func attachToDesktop(hwnd uintptr) bool {
 		return true
 	}
 	// Windows 10／舊版 11：圖示所在視窗的下一個 WorkerW 就是桌布層
-	var worker uintptr
-	cb := windows.NewCallback(func(h, _ uintptr) uintptr {
-		if findEx(h, 0, "SHELLDLL_DefView") != 0 {
-			worker = findEx(0, h, "WorkerW")
-		}
-		return 1
-	})
-	procEnumWindows.Call(cb, 0)
-	parent := worker
+	if enumCallback == 0 {
+		enumCallback = windows.NewCallback(func(h, _ uintptr) uintptr {
+			if findEx(h, 0, "SHELLDLL_DefView") != 0 {
+				enumWorker = findEx(0, h, "WorkerW")
+			}
+			return 1
+		})
+	}
+	enumWorker = 0
+	procEnumWindows.Call(enumCallback, 0)
+	parent := enumWorker
 	if parent == 0 {
 		parent = progman
 	}
@@ -156,7 +164,10 @@ func desktopCovered() bool {
 		var r rect
 		procGetWindowRect.Call(fg, uintptr(unsafe.Pointer(&r)))
 		cx, _, _ := procGetSysMetrics.Call(smCxScreen)
-		return r.Left < int32(cx) && r.Right > 0 // 最大化在主螢幕
+		cy, _, _ := procGetSysMetrics.Call(smCyScreen)
+		// 最大化的視窗四周會多出 8 像素，會壓到隔壁螢幕，所以看中心點落在哪個螢幕
+		mx, my := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
+		return mx >= 0 && mx < int32(cx) && my >= 0 && my < int32(cy) // 最大化在主螢幕
 	}
 	var r rect
 	procGetWindowRect.Call(fg, uintptr(unsafe.Pointer(&r)))
@@ -260,6 +271,10 @@ func runWallpaper() {
 	attachToDesktop(hwnd)
 	procShowWindow.Call(hwnd, swShowNoActive)
 
+	// closing：使用者關閉、更新或關機。不是這些原因卻結束，就是檔案總管重開把桌布視窗一起清掉了，要自己重開
+	closing := false
+	started := time.Now()
+
 	// 通知區圖示：重新整理、開機自動開啟、關閉桌布模式
 	t := &tray{}
 	hinst, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
@@ -301,6 +316,7 @@ func runWallpaper() {
 			setWallAutoStart(!wallAutoStart())
 		case cmdWallClose:
 			setWallAutoStart(false)
+			closing = true
 			v.Terminate()
 		}
 	}
@@ -312,11 +328,20 @@ func runWallpaper() {
 			}
 			return 0
 		case msg == wmWallQuit:
+			closing = true
 			v.Terminate()
+			return 0
+		case msg == wmQueryEnd:
+			closing = true
+			return 1
+		case msg == wmEndSession:
+			closing = wp != 0 // 使用者取消關機時恢復
 			return 0
 		case msg == taskbarCreated && taskbarCreated != 0:
 			// 檔案總管重新啟動：桌面重建了，重新貼上去並加回圖示
-			attachToDesktop(hwnd)
+			if ok, _, _ := procIsWindow.Call(hwnd); ok != 0 {
+				attachToDesktop(hwnd)
+			}
 			addIcon()
 			return 0
 		}
@@ -356,6 +381,9 @@ func runWallpaper() {
 				if vis, _, _ := procIsWindowVisible.Call(hwnd); vis == 0 && !c {
 					v.Dispatch(func() { attachToDesktop(hwnd); procShowWindow.Call(hwnd, swShowNoActive) })
 				}
+			} else {
+				v.Dispatch(func() { v.Terminate() }) // 視窗已經被清掉，結束後由下面重開
+				return
 			}
 		}
 	}()
@@ -365,9 +393,16 @@ func runWallpaper() {
 	load(v, siteURL)
 	autoUpdate(func() {
 		v.Dispatch(func() {
+			closing = true
 			restartSelf("--wallpaper", "--after-update")
 			v.Terminate()
 		})
 	})
 	v.Run()
+	if !closing && time.Since(started) > time.Minute {
+		time.Sleep(3 * time.Second) // 給檔案總管時間重建桌面，登出時也會在這段時間被系統結束
+		if s, _, _ := procGetSysMetrics.Call(smShutting); s == 0 {
+			restartSelf("--wallpaper", "--after-update")
+		}
+	}
 }

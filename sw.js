@@ -1,8 +1,10 @@
 // 離線快取：有網路時一律拿最新的（順便存一份），沒網路或太慢時用存著的那份。
 // 安裝時先把基礎功能（首頁、工具包、隨手筆記、鬧鐘、桌面精靈）和它們用到的檔案存起來，
 // 其他頁面打開過一次之後也能離線看。下載檔（APK、EXE）太大，不存。
-const CACHE = "zz13-offline-v3";   // sw.js 有改就會自動換新版
+const CACHE = "zz13-offline-v4";   // sw.js 有改就會自動換新版
 const CORE = ["./", "index.html", "toolkit.html", "widget.html", "tools/quick-notes/", "tools/quick-notes/index.html", "tools/alarm/", "tools/alarm/index.html", "tools/qr-code/", "tools/qr-code/index.html"];
+// theme.js 執行後才載入的檔案，頁面原始碼裡找不到，要另外列
+const EXTRA = ["css/geo.css", "fonts/zzpixel/zzpixel.css", "fonts/zzpixel/zp00.woff2"];
 const SKIP = /\/downloads\/(?!version\.json)/;
 
 function offlinePage() {
@@ -42,6 +44,8 @@ self.addEventListener("install", e => {
                 await Promise.all(list.map(a => fetch(a).then(x => x.ok && c.put(a, x)).catch(() => { })));
             } catch (err) { }
         }
+        await Promise.all(EXTRA.map(p => new URL(p, self.registration.scope).href)
+            .map(a => fetch(a, { cache: "no-cache" }).then(x => x.ok && c.put(a, x)).catch(() => { })));
         await self.skipWaiting();
     })());
 });
@@ -59,6 +63,8 @@ async function fromCache(req) {
     if (hit || req.mode !== "navigate") return hit;
     // 「資料夾/」和「資料夾/index.html」是同一頁，互相找
     const u = new URL(req.url); u.search = ""; u.hash = "";
+    // 少了結尾斜線的資料夾網址：轉到有斜線的那一頁，頁面裡的相對路徑才會對
+    if (/\/[^/.]+$/.test(u.pathname)) return (await c.match(u.href + "/")) ? Response.redirect(u.href + "/") : null;
     const alt = u.pathname.endsWith("/") ? u.href + "index.html" : u.pathname.endsWith("/index.html") ? u.href.slice(0, -10) : null;
     return alt ? await c.match(alt, { ignoreSearch: true }) : null;
 }
@@ -72,7 +78,13 @@ self.addEventListener("fetch", e => {
         // 網頁和沒帶 ?v= 的檔案每次都跟伺服器確認有沒有新版，不吃瀏覽器的 10 分鐘快取
         const fresh = req.mode === "navigate" || !url.search ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req);
         const net = fresh.then(async r => {
-            if (r.ok && r.type === "basic") { const c = await caches.open(CACHE); await c.put(req, r.clone()); }
+            // 伺服器轉址過的回應不能直接拿來當網頁（瀏覽器會擋下來），改叫瀏覽器自己轉過去
+            if (r.redirected && req.mode === "navigate") return Response.redirect(r.url);
+            if (r.ok && r.type === "basic") {
+                const c = await caches.open(CACHE), copy = r.clone();
+                if (url.search) await c.delete(req, { ignoreSearch: true });   // 同一個檔只留最新一份，不讓 ?t=、?v= 越存越多
+                await c.put(req, copy);
+            }
             return r;
         });
         // 網路太慢（4 秒沒回應）就先用存著的，網路回來的那份照樣更新進快取

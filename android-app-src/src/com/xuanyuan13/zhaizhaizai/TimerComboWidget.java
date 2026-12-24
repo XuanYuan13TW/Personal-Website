@@ -27,6 +27,7 @@ public class TimerComboWidget extends AppWidgetProvider {
     }
 
     static void renderAll(Context c) {
+        W.syncBoot(c);
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
         for (int id : W.ids(c, TimerComboWidget.class)) {
             RemoteViews tall = build(c, R.layout.widget_timer_combo, id);

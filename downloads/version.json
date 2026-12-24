@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 19,
-    "name": "測試版 3.7",
+    "version": 20,
+    "name": "測試版 3.8",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "55e6f672047e91ee17ecf28759f79e009e33abb958012b7f9625c9e2b9e2bd9e",
-    "notes": "網路檢測新增「比照資源監視器」，用同樣的算法和單位核對"
+    "sha256": "c0824d6883dbaf12eab77ab0d49b12e38e7f71a9e9091db4c181e3f471fe558d",
+    "notes": "修正桌布在檔案總管重開後消失、第二螢幕視窗位置、換資料夾後開機自動失效"
   },
   "android": {
-    "versionCode": 60,
-    "versionName": "測試版 6.7",
+    "versionCode": 61,
+    "versionName": "測試版 6.8",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "a3ae8d269b0e051cf4fae2aaa977d6e0309b2802631e08894961d17a70711e2b",
-    "notes": "桌面小工具重做：像素字、階梯切角外框、點陣時間"
+    "sha256": "182090b4de3a1a391f2b335cdb44d0c13326461d07ca33a98b750b8c787556fe",
+    "notes": "修正重開機後碼錶和倒數歸零、同時間鬧鐘，工具頁的下載按鈕能存檔了"
   }
 }

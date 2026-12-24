@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -64,6 +65,7 @@ var (
 	procGetCursorPos     = user32.NewProc("GetCursorPos")
 	procPostMessage      = user32.NewProc("PostMessageW")
 	procRegisterWinMsg   = user32.NewProc("RegisterWindowMessageW")
+	procMonitorFromRect  = user32.NewProc("MonitorFromRect")
 	shell32              = windows.NewLazySystemDLL("shell32.dll")
 	procShellNotifyIcon  = shell32.NewProc("Shell_NotifyIconW")
 )
@@ -181,6 +183,10 @@ func messageBox(text, title string, flags uint32) int32 {
 }
 
 func openInBrowser(u string) {
+	// 網址來自網頁，只開網站，不讓它拿來執行檔案或其他程式
+	if l := strings.ToLower(u); !strings.HasPrefix(l, "https://") && !strings.HasPrefix(l, "http://") {
+		return
+	}
 	_ = windows.ShellExecute(0, utf16("open"), utf16(u), nil, nil, windows.SW_SHOWNORMAL)
 }
 
@@ -295,6 +301,13 @@ func workArea() rect {
 	return r
 }
 
+// 標題列中間那段有沒有落在任何一個螢幕上（外接螢幕也算），拿掉螢幕後就會回到預設位置
+func onScreen(x, y, w int32) bool {
+	r := rect{x + w/4, y, x + w*3/4, y + 30}
+	m, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&r)), 0)
+	return m != 0
+}
+
 func placeBottomRight(hwnd uintptr, h int) {
 	wa := workArea()
 	w, hh := scale(hwnd, widgetW), scale(hwnd, h)
@@ -325,6 +338,32 @@ func autoStartEnabled() bool {
 	defer k.Close()
 	_, _, err = k.GetStringValue(runName)
 	return err == nil
+}
+
+// 使用者把程式搬到別的資料夾後，開機自動啟動還指著舊位置。舊位置已經沒有檔案時改成現在的位置
+func fixAutoStart() {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	for name, arg := range map[string]string{runName: "--widget", wallRunName: "--wallpaper"} {
+		old, _, err := k.GetStringValue(name)
+		if err != nil {
+			continue
+		}
+		p := old
+		if q := strings.SplitN(old, `"`, 3); len(q) == 3 {
+			p = q[1]
+		}
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			_ = k.SetStringValue(name, `"`+exe+`" `+arg)
+		}
+	}
 }
 
 func setAutoStart(on bool) {
@@ -547,10 +586,13 @@ func runWidget() {
 		rr, _, e1 := k.GetIntegerValue("Right")
 		bb, _, e2 := k.GetIntegerValue("Bottom")
 		k.Close()
-		wa := workArea()
-		if e1 == nil && e2 == nil && int32(rr) > wa.Left+80 && int32(rr) <= wa.Right && int32(bb) > wa.Top+80 && int32(bb) <= wa.Bottom {
-			w, h := scale(hwnd, widgetW), scale(hwnd, widgetH)
-			procSetWindowPos.Call(hwnd, 0, uintptr(int32(rr)-w), uintptr(int32(bb)-h), uintptr(w), uintptr(h), swpNoZOrder|swpNoActivate)
+		w, h := scale(hwnd, widgetW), scale(hwnd, widgetH)
+		if e1 == nil && e2 == nil && onScreen(int32(rr)-w, int32(bb)-h, w) {
+			// 移到縮放比例不同的螢幕後大小會變，所以放兩次
+			for i := 0; i < 2; i++ {
+				w, h = scale(hwnd, widgetW), scale(hwnd, widgetH)
+				procSetWindowPos.Call(hwnd, 0, uintptr(int32(rr)-w), uintptr(int32(bb)-h), uintptr(w), uintptr(h), swpNoZOrder|swpNoActivate)
+			}
 		}
 	}
 	applyLook(hwnd, st)
@@ -682,8 +724,14 @@ func runWidget() {
 
 	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })
 	_ = v.Bind("widgetClose", func() { v.Dispatch(func() { v.Terminate() }) })
-	// 自動更新完成：桌面精靈重新啟動成新版
+	// 碼錶或倒數在用時，網頁會告訴程式先不要重開
+	var busy atomic.Bool
+	_ = v.Bind("widgetBusy", func(on bool) { busy.Store(on) })
+	// 自動更新完成：桌面精靈重新啟動成新版，碼錶或倒數在用就等用完（最多等一天）
 	autoUpdate(func() {
+		for i := 0; busy.Load() && i < 24*60*12; i++ {
+			time.Sleep(5 * time.Second)
+		}
 		v.Dispatch(func() {
 			t.balloon("宅十三助手已自動更新", "測試版有新內容，桌面精靈會重新開啟。")
 			restartSelf("--widget", "--after-update")
@@ -767,6 +815,7 @@ func main() {
 		}
 	}
 	cleanupOldExe()
+	fixAutoStart()
 	for _, a := range os.Args[1:] {
 		if a == "--widget" || a == "/widget" {
 			runWidget()

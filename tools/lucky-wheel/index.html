@@ -71,7 +71,7 @@
     const KEY = "lucky-wheel-v1";
     const COLORS = ["#e74c3c", "#3498db", "#2ecc71", "#f1c40f", "#9b59b6", "#e67e22", "#1abc9c", "#e84393", "#34495e", "#16a085", "#d35400", "#2980b9"];
     const cv = $("wheel"), ctx = cv.getContext("2d");
-    let names = [], active = [], angle = 0, spinning = false;
+    let names = [], active = [], angle = 0, spinning = false, run = 0;
     function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1500); }
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.names) { names = s.names; $("count").value = names.length; } } catch (e) {}
     if (!names.length) names = Array(6).fill("");
@@ -88,7 +88,9 @@
         row.append(sp, inp); box.append(row);
       });
     }
-    function resetActive() { active = names.map((n, i) => label(n, i)); draw(); }
+    // 轉到一半改名單：這次不算，停下來用新的名單重來
+    function stopSpin() { run++; spinning = false; $("spin").disabled = false; }
+    function resetActive() { stopSpin(); active = names.map((n, i) => label(n, i)); draw(); }
     function draw() {
       const W = cv.width, R = W / 2 - 8, cx = W / 2, cy = W / 2, n = active.length;
       ctx.clearRect(0, 0, W, W);
@@ -126,6 +128,7 @@
       if (spinning) return;
       if (active.length < 2) { toast(active.length ? "只剩一個項目：" + active[0] : "沒有項目了，請重新產生欄位"); return; }
       spinning = true; $("spin").disabled = true; $("winner").innerHTML = "";
+      const id = ++run;
       const n = active.length, seg = Math.PI * 2 / n;
       const pick = Math.floor(Math.random() * n);
       // 讓 pick 那一格的中間（加一點隨機偏移）停在正上方指針
@@ -137,6 +140,7 @@
       const dur = 4600 + Math.random() * 1200, t0 = performance.now();
       let lastIdx = -1;
       (function frame(now) {
+        if (id !== run) return;
         const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 4);
         angle = start + delta * e; draw();
         const idx = Math.floor((((-angle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / seg);
@@ -149,8 +153,10 @@
       const w = $("winner"); w.innerHTML = '<div class="lab">抽中了</div>';
       const v = document.createElement("div"); v.className = "val"; v.textContent = win; w.append(v);
       const li = document.createElement("li"); li.textContent = win; $("logList").prepend(li); $("log").hidden = false;
-      if ($("removeWin").checked) { setTimeout(() => { active.splice(pick, 1); angle = 0; draw(); }, 900); }
-      spinning = false; $("spin").disabled = false;
+      const id = run, free = () => { spinning = false; $("spin").disabled = false; };
+      if (!$("removeWin").checked) return free();
+      // 等中獎的那格拿掉才能再轉，不然會抽到已經移除的項目
+      setTimeout(() => { if (id !== run) return; active.splice(pick, 1); angle = 0; draw(); free(); }, 900);
     }
     $("apply").onclick = () => {
       const n = Math.min(60, Math.max(2, Math.round(+$("count").value || 2)));
@@ -160,7 +166,7 @@
       $("names").querySelector("input")?.focus();
     };
     $("count").addEventListener("keydown", e => { if (e.key === "Enter") $("apply").click(); });
-    $("shuffle").onclick = () => { for (let i = active.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [active[i], active[j]] = [active[j], active[i]]; } draw(); };
+    $("shuffle").onclick = () => { stopSpin(); for (let i = active.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [active[i], active[j]] = [active[j], active[i]]; } draw(); };
     $("reset").onclick = () => { names = names.map(() => ""); save(); buildInputs(); resetActive(); $("logList").innerHTML = ""; $("log").hidden = true; $("winner").innerHTML = ""; };
     $("spin").onclick = spin;
     buildInputs(); resetActive();

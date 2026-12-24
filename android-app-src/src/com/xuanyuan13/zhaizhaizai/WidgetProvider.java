@@ -7,7 +7,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.icu.util.ChineseCalendar;
 import android.net.Uri;
 import android.os.Build;
 import android.util.ArrayMap;
@@ -83,17 +82,10 @@ public class WidgetProvider extends AppWidgetProvider {
         return PendingIntent.getActivity(ctx, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /** 今天的農曆。跟國曆一樣用台灣時間，手機在國外時兩個日期才會一致。 */
     static String lunar() {
-        try {
-            ChineseCalendar cc = new ChineseCalendar();
-            cc.setTimeInMillis(System.currentTimeMillis());
-            int m = cc.get(ChineseCalendar.MONTH) + 1;
-            int d = cc.get(ChineseCalendar.DAY_OF_MONTH);
-            boolean leap = cc.get(ChineseCalendar.IS_LEAP_MONTH) == 1;
-            return "農曆 " + (leap ? "閏" : "") + m + "月" + (d < 10 ? "0" : "") + d;
-        } catch (Throwable t) {
-            return "";
-        }
+        String l = W.lunar(Calendar.getInstance(Holidays.TW));
+        return l.isEmpty() ? "" : "農曆 " + l;
     }
 
     // Android 12 起依小工具大小自動挑版面：縮到一列高時用矮版面

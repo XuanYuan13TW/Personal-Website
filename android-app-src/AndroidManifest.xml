@@ -208,6 +208,7 @@
         <receiver android:name=".Updater" android:exported="false" />
         <activity
             android:name=".DayActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
@@ -215,6 +216,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".DriveActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""

@@ -243,9 +243,10 @@ public class WeatherWidget extends AppWidgetProvider {
             for (int i = 0; week != null && i < week.length() && shown < 7; i++) {
                 JSONArray w = week.optJSONArray(i);
                 if (w == null) continue;
-                boolean past = w.optString(0).compareTo(today) < 0;
-                boolean nextYear = today.startsWith("12") && w.optString(0).startsWith("01");
-                if (past && !nextYear) continue;
+                // 比日期時要跨年：1 月看到的 12/31 是昨天，12 月看到的 01/01 是明年
+                int wm = Integer.parseInt(w.optString(0).substring(0, 2)), tm = Integer.parseInt(today.substring(0, 2));
+                boolean past = Math.abs(wm - tm) > 6 ? wm > tm : w.optString(0).compareTo(today) < 0;
+                if (past) continue;
                 String label;
                 if (w.optString(0).equals(today)) label = "今天";
                 else {
