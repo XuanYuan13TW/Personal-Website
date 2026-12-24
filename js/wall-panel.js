@@ -1,0 +1,240 @@
+// 電腦版桌布模式：首頁左下「桌布模式（僅限電腦版）」按鈕與設定面板，以及桌布畫面套用圖片與疊色
+// 設定存 localStorage zzWallCfg {img, tint, alpha, v}，自訂圖片存 IndexedDB zz13 / wall / custom
+// img："" 不用圖片、"lib:檔名" 內建桌布、"custom" 自訂圖片
+(function () {
+    const KEY = "zzWallCfg";
+    const LIB = [
+        ["科技", [["tech-circuit", "電路光軌"], ["tech-grid", "霓虹網格"], ["tech-hex", "蜂巢矩陣"], ["tech-data", "數據流"], ["tech-network", "節點星網"], ["tech-hud", "環形介面"]]],
+        ["動漫", [["anime-sunset", "黃昏城市"], ["anime-starry", "流星夜空"], ["anime-sakura", "櫻花"], ["anime-rainnight", "雨夜霓虹"], ["anime-moonsea", "月光海面"]]],
+        ["遊戲", [["game-pixel-mountains", "像素山景"], ["game-synthwave", "復古合成波"], ["game-castle", "像素古堡"], ["game-space", "星際行星"], ["game-lowpoly", "低多邊形"]]],
+        ["其他", [["calm-aurora", "極光"], ["calm-waves", "層層海浪"], ["calm-blobs", "柔光色塊"], ["calm-minimal", "極簡圓環"]]]
+    ];
+    const DIR = "images/wallpapers/";
+    const read = () => { try { return Object.assign({ img: "", tint: "#000000", alpha: 0, v: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { img: "", tint: "#000000", alpha: 0, v: 0 }; } };
+    const write = c => { c.v = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { } };
+
+    // ---------- IndexedDB：自訂圖片太大，不放 localStorage ----------
+    function idb() {
+        return new Promise((ok, bad) => {
+            if (!window.indexedDB) return bad(new Error("no idb"));
+            const r = indexedDB.open("zz13", 1);
+            r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("wall")) r.result.createObjectStore("wall"); };
+            r.onsuccess = () => ok(r.result);
+            r.onerror = () => bad(r.error);
+        });
+    }
+    const getCustom = () => idb().then(db => new Promise(ok => {
+        const q = db.transaction("wall").objectStore("wall").get("custom");
+        q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null);
+    })).catch(() => null);
+    const putCustom = blob => idb().then(db => new Promise((ok, bad) => {
+        const t = db.transaction("wall", "readwrite"); t.objectStore("wall").put(blob, "custom");
+        t.oncomplete = () => ok(); t.onerror = () => bad(t.error);
+    }));
+
+    let lastUrl = "";
+    function imgUrl(c) {
+        if (c.img.indexOf("lib:") === 0) return Promise.resolve(DIR + c.img.slice(4) + ".jpg");
+        if (c.img === "custom") return getCustom().then(b => {
+            if (lastUrl) URL.revokeObjectURL(lastUrl);
+            lastUrl = b ? URL.createObjectURL(b) : "";
+            return lastUrl;
+        });
+        return Promise.resolve("");
+    }
+    const rgba = (hex, a) => {
+        const n = parseInt((hex || "#000000").slice(1), 16) || 0;
+        return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + (Math.max(0, Math.min(100, +a || 0)) / 100) + ")";
+    };
+
+    // ---------- 桌布畫面：圖片在最下面，疊色在圖片和工具中間 ----------
+    if (window.__zzWallpaper) {
+        let bg, tint, seen = -1;
+        const apply = () => {
+            const c = read();
+            if (c.v === seen) return;
+            seen = c.v;
+            const hero = document.querySelector(".hero");
+            if (!hero) return;
+            if (!bg) {
+                bg = document.createElement("div"); tint = document.createElement("div");
+                bg.style.cssText = "position:fixed;inset:0;z-index:0;background:center/cover no-repeat;pointer-events:none";
+                tint.style.cssText = "position:fixed;inset:0;z-index:0;pointer-events:none";
+                const after = hero.querySelector(".city-scene") || hero.firstChild;
+                hero.insertBefore(tint, after ? after.nextSibling : null);
+                hero.insertBefore(bg, tint);
+            }
+            imgUrl(c).then(u => {
+                bg.style.backgroundImage = u ? 'url("' + u + '")' : "none";
+                document.documentElement.classList.toggle("zz-wallimg", !!u);
+            });
+            tint.style.background = rgba(c.tint, c.alpha);
+        };
+        const start = () => { apply(); setInterval(apply, 3000); };
+        window.addEventListener("storage", e => { if (e.key === KEY) apply(); });
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+        const css = document.createElement("style");
+        css.textContent = ".zz-wallimg .city-scene{display:none!important}";
+        document.head.appendChild(css);
+        return;
+    }
+
+    // ---------- 主程式：只在電腦版顯示按鈕 ----------
+    if (!window.zzWallToggle) return;
+
+    const css = document.createElement("style");
+    css.textContent = [
+        "#wallBtn{position:fixed;left:20px;bottom:80px;z-index:9999;padding:10px 16px;border-radius:999px;border:1px solid rgba(245,222,179,.55);background:rgba(6,14,26,.88);color:#F5DEB3;font:700 14px Arial,'Microsoft JhengHei',sans-serif;letter-spacing:.06em;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.45)}",
+        "#wallBtn:hover{background:#F5DEB3;color:#0D1B2A}",
+        ".wp-mask{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}",
+        ".wp-mask[hidden]{display:none}",
+        ".wp-box{text-align:left;width:min(760px,100%);max-height:92vh;overflow-y:auto;background:#0a1628;color:#fff;border:1px solid rgba(245,222,179,.4);border-radius:16px;padding:1.1rem 1.3rem 1.3rem;box-shadow:0 14px 40px rgba(0,0,0,.6);font-family:Arial,'Microsoft JhengHei',sans-serif}",
+        ".wp-head{display:flex;align-items:center;justify-content:space-between;gap:1rem}",
+        ".wp-head h3{margin:0;color:#F5DEB3;font-size:1.15rem}",
+        ".wp-x{background:none;border:0;color:#fff;font-size:1.3rem;cursor:pointer}",
+        ".wp-sec{margin-top:1rem}",
+        ".wp-sec>b{display:block;font-size:.9rem;color:rgba(255,255,255,.75);margin-bottom:.45rem}",
+        ".wp-state{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}",
+        ".wp-state span{font-size:.92rem}",
+        ".wp-btn{font:inherit;font-weight:700;border-radius:999px;padding:.45rem 1.1rem;cursor:pointer;border:1px solid #F5DEB3;background:transparent;color:#F5DEB3}",
+        ".wp-btn.main{background:#F5DEB3;color:#0D1B2A}",
+        ".wp-btn:disabled{opacity:.4;cursor:default}",
+        ".wp-prev{position:relative;aspect-ratio:16/9;width:100%;max-width:420px;border-radius:10px;overflow:hidden;border:1px solid rgba(245,222,179,.3);background:#0d1b2a center/cover no-repeat}",
+        ".wp-prev i{position:absolute;inset:0}",
+        ".wp-prev em{position:absolute;border-radius:5px;background:rgba(5,10,20,.75);border:1px solid rgba(245,222,179,.3)}",
+        ".wp-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.5rem}",
+        ".wp-tabs button{font:inherit;font-size:.85rem;border-radius:999px;padding:.3rem .9rem;cursor:pointer;border:1px solid rgba(245,222,179,.4);background:transparent;color:#F5DEB3}",
+        ".wp-tabs button.on{background:#F5DEB3;color:#0D1B2A}",
+        ".wp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.5rem}",
+        ".wp-grid button{position:relative;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;cursor:pointer;background:#000;aspect-ratio:16/9}",
+        ".wp-grid button img{width:100%;height:100%;object-fit:cover;display:block}",
+        ".wp-grid button span{position:absolute;left:0;right:0;bottom:0;font-size:.72rem;color:#fff;background:rgba(0,0,0,.55);padding:2px 4px;text-align:left}",
+        ".wp-grid button.on{border-color:#F5DEB3}",
+        ".wp-grid .wp-none{display:flex;align-items:center;justify-content:center;color:#F5DEB3;font-size:.85rem;background:#0d1b2a}",
+        ".wp-row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;font-size:.9rem}",
+        ".wp-row input[type=color]{width:44px;height:30px;border:1px solid rgba(245,222,179,.4);border-radius:6px;background:none;padding:0;cursor:pointer}",
+        ".wp-row input[type=range]{flex:1;min-width:160px;accent-color:#F5DEB3}",
+        ".wp-tip{font-size:.78rem;color:rgba(255,255,255,.55);margin:.4rem 0 0;line-height:1.6}"
+    ].join("");
+    document.head.appendChild(css);
+
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.id = "wallBtn"; btn.textContent = "🖼️ 桌布模式（僅限電腦版）";
+    btn.title = "把時間、天氣、月曆放到桌面當桌布";
+
+    const mask = document.createElement("div");
+    mask.className = "wp-mask"; mask.hidden = true;
+    mask.innerHTML =
+        '<div class="wp-box" role="dialog" aria-modal="true" aria-labelledby="wpTitle">' +
+        '<div class="wp-head"><h3 id="wpTitle">🖼️ 桌布模式</h3><button type="button" class="wp-x" aria-label="關閉">✕</button></div>' +
+        '<div class="wp-sec"><b>開關</b><div class="wp-state"><span id="wpState">讀取中…</span>' +
+        '<button type="button" class="wp-btn main" id="wpOn">開啟</button><button type="button" class="wp-btn" id="wpOff">關閉</button></div>' +
+        '<p class="wp-tip">開啟後時間、天氣、月曆會顯示在桌面圖示後面，並在開機時自動開啟。下方的設定改了，桌布幾秒內就會跟著換。</p></div>' +
+        '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
+        '<em style="left:24%;top:5%;width:24%;height:14%"></em><em style="left:24%;top:22%;width:24%;height:42%"></em><em style="left:51%;top:5%;width:27%;height:66%"></em></div></div>' +
+        '<div class="wp-sec"><b>桌布圖片</b><div class="wp-tabs" id="wpTabs"></div><div class="wp-grid" id="wpGrid"></div>' +
+        '<div class="wp-state" style="margin-top:.6rem"><button type="button" class="wp-btn" id="wpPick">📁 自訂桌布（選一張圖片）</button><input type="file" id="wpFile" accept="image/*" hidden></div>' +
+        '<p class="wp-tip" id="wpMsg" style="color:#ff8a7a"></p>' +
+        '<p class="wp-tip">內建桌布都是程式繪製的原創圖，沒有版權問題。自訂圖片只存在這台電腦，不會上傳。</p></div>' +
+        '<div class="wp-sec"><b>疊色（蓋在桌布和工具中間）</b><div class="wp-row"><span>顏色</span><input type="color" id="wpTint" value="#000000">' +
+        '<span>透明度</span><input type="range" id="wpAlpha" min="0" max="100" step="1" value="0"><output id="wpAlphaTxt">0%</output></div>' +
+        '<p class="wp-tip">0% 是完全看不到疊色，100% 會整個蓋住桌布。桌布太亮看不清字時，選黑色調到 30～50%。</p></div>' +
+        '</div>';
+
+    const $ = id => mask.querySelector("#" + id);
+    let cfg = read(), tab = 0;
+
+    function preview() {
+        imgUrl(cfg).then(u => { $("wpPrev").style.backgroundImage = u ? 'url("' + u + '")' : "none"; });
+        $("wpPrevTint").style.background = rgba(cfg.tint, cfg.alpha);
+    }
+    function grid() {
+        const tabs = $("wpTabs"), g = $("wpGrid");
+        tabs.innerHTML = ""; g.innerHTML = "";
+        LIB.forEach((L, i) => {
+            const b = document.createElement("button");
+            b.type = "button"; b.textContent = L[0]; if (i === tab) b.className = "on";
+            b.onclick = () => { tab = i; grid(); };
+            tabs.appendChild(b);
+        });
+        const none = document.createElement("button");
+        none.type = "button"; none.className = "wp-none" + (cfg.img ? "" : " on"); none.textContent = "不用圖片";
+        none.onclick = () => set({ img: "" });
+        g.appendChild(none);
+        if (cfg.img === "custom") {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "on"; b.innerHTML = '<img alt=""><span>自訂圖片</span>';
+            imgUrl(cfg).then(u => { if (u) b.firstChild.src = u; });
+            g.appendChild(b);
+        }
+        LIB[tab][1].forEach(([k, name]) => {
+            const b = document.createElement("button");
+            b.type = "button"; if (cfg.img === "lib:" + k) b.className = "on";
+            b.innerHTML = '<img loading="lazy" alt="" src="' + DIR + "thumbs/" + k + '.jpg"><span>' + name + "</span>";
+            b.title = name;
+            b.onclick = () => set({ img: "lib:" + k });
+            g.appendChild(b);
+        });
+    }
+    function set(p) { $("wpMsg").textContent = ""; cfg = Object.assign(read(), p); write(cfg); grid(); preview(); }
+
+    function state() {
+        return Promise.resolve(window.zzWallState()).then(on => {
+            $("wpState").textContent = on ? "目前：已開啟" : "目前：已關閉";
+            $("wpOn").disabled = !!on; $("wpOff").disabled = !on;
+            return on;
+        }).catch(() => { $("wpState").textContent = "讀不到狀態"; });
+    }
+    function turn(want) {
+        $("wpOn").disabled = $("wpOff").disabled = true;
+        Promise.resolve(window.zzWallState()).then(on => {
+            if (!!on !== want) return window.zzWallToggle();
+        }).then(() => setTimeout(state, 1500), () => setTimeout(state, 1500));
+    }
+
+    // 自訂圖片：縮到最寬 2560 再存，避免太大
+    function load(file) {
+        if (!file || !/^image\//.test(file.type)) return;
+        const u = URL.createObjectURL(file), im = new Image();
+        im.onload = () => {
+            const k = Math.min(1, 2560 / im.naturalWidth), cv = document.createElement("canvas");
+            cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+            cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+            URL.revokeObjectURL(u);
+            cv.toBlob(b => {
+                if (!b) return;
+                putCustom(b).then(() => set({ img: "custom" })).catch(() => alertMsg("圖片存不進去，請換一張小一點的圖"));
+            }, "image/jpeg", 0.9);
+        };
+        im.onerror = () => { URL.revokeObjectURL(u); alertMsg("這個檔案讀不出圖片"); };
+        im.src = u;
+    }
+    const alertMsg = m => { $("wpMsg").textContent = m; };
+
+    function open() {
+        cfg = read();
+        $("wpTint").value = cfg.tint; $("wpAlpha").value = cfg.alpha; $("wpAlphaTxt").textContent = cfg.alpha + "%";
+        const t = LIB.findIndex(L => L[1].some(([k]) => cfg.img === "lib:" + k));
+        if (t >= 0) tab = t;
+        grid(); preview(); state();
+        mask.hidden = false;
+    }
+    btn.onclick = open;
+    mask.querySelector(".wp-x").onclick = () => { mask.hidden = true; };
+    mask.addEventListener("click", e => { if (e.target === mask) mask.hidden = true; });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !mask.hidden) mask.hidden = true; });
+    $("wpOn").onclick = () => turn(true);
+    $("wpOff").onclick = () => turn(false);
+    $("wpPick").onclick = () => $("wpFile").click();
+    $("wpFile").onchange = e => { load(e.target.files[0]); e.target.value = ""; };
+    let tq = 0;
+    const tintChange = () => {
+        cfg.tint = $("wpTint").value; cfg.alpha = +$("wpAlpha").value;
+        $("wpAlphaTxt").textContent = cfg.alpha + "%"; preview();
+        clearTimeout(tq); tq = setTimeout(() => set({ tint: cfg.tint, alpha: cfg.alpha }), 250);
+    };
+    $("wpTint").oninput = tintChange; $("wpAlpha").oninput = tintChange;
+
+    function add() { document.body.appendChild(btn); document.body.appendChild(mask); }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add); else add();
+})();
