@@ -33,7 +33,7 @@
     .bg-pick { display: flex; align-items: center; gap: .5rem; }
     .bg-pick input[type=color] { width: 46px; height: 36px; padding: 2px; }
   </style>
-    <script src="../../js/theme.js?v=20261225a"></script>
+    <script src="../../js/theme.js?v=20261225c"></script>
 </head>
 <body>
   <nav class="top-nav">
@@ -63,7 +63,7 @@
         </select>
         <div id="whBox">
           <label>寬 × 高（px）</label>
-          <div class="wh"><input id="w" type="number" min="1" max="10000" value="1920"><span>×</span><input id="h" type="number" min="1" max="10000" value="1080"></div>
+          <div class="wh"><input id="w" aria-label="寬" type="number" min="1" max="10000" value="1920"><span>×</span><input id="h" aria-label="高" type="number" min="1" max="10000" value="1080"></div>
           <div class="presets" id="presets"></div>
           <label class="small" style="font-weight:400;display:flex;gap:.4rem;align-items:center;margin-top:10px"><input type="checkbox" id="noUpscale" checked style="width:auto"> 小圖不放大</label>
         </div>

@@ -462,7 +462,7 @@
         @media (max-width: 700px) { .slogan-space { height: 40px; } }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
-    <script src="js/theme.js?v=20261225a"></script>
+    <script src="js/theme.js?v=20261225c"></script>
     <script src="js/ask.js?v=20261225b"></script>
     <script>if (window.__zzWallpaper) document.documentElement.classList.add("zz-wall");</script>
     <style>
@@ -680,7 +680,8 @@
         </footer>
     </div>
     <script src="js/tw-holidays.js"></script>
-    <script src="js/site.js?v=20261219j"></script>
+    <script src="js/lunar.js?v=20261225a"></script>
+    <script src="js/site.js?v=20261225a"></script>
     <script>
         // 動畫畫布捲出畫面就暫停，回到畫面再繼續，捲動時手機比較順
         // 手指捲動時也先暫停動畫，停下來 0.2 秒後再繼續，讓捲動優先
@@ -914,36 +915,24 @@
         const tip = document.getElementById("calTip");
         const note = document.getElementById("calNote");
         const cal = document.querySelector(".mini-cal");
-        // 農曆用瀏覽器內建的中國曆換算，顯示成「11月10」，閏月顯示「閏6月01」
-        const lunarFmt = (() => { try { return new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "numeric", day: "numeric" }); } catch (e) { return null; } })();
+        // 農曆用 js/lunar.js 的表換算，顯示成「11月10」，閏月顯示「閏6月01」
         function lunarText(y, m, d) {
-            if (!lunarFmt) return "";
-            const parts = lunarFmt.formatToParts(new Date(y, m - 1, d));
-            const mon = (parts.find(x => x.type === "month") || {}).value, day = (parts.find(x => x.type === "day") || {}).value;
-            return mon && day ? mon + "月" + String(day).padStart(2, "0") : "";
+            const l = window.zzLunar && zzLunar(y, m, d);
+            return l ? (l.leap ? "閏" : "") + l.m + "月" + String(l.d).padStart(2, "0") : "";
         }
         // 節日：農曆節日看農曆月日，公曆節日看國曆月日。[格子裡的短名, 完整名稱]
-        const lunarNum = (() => { try { return new Intl.DateTimeFormat("en-u-ca-chinese", { month: "numeric", day: "numeric" }); } catch (e) { return null; } })();
-        function lunarMD(y, m, d) {
-            if (!lunarNum) return null;
-            const pt = lunarNum.formatToParts(new Date(y, m - 1, d));
-            const mon = (pt.find(x => x.type === "month") || {}).value || "", day = +(pt.find(x => x.type === "day") || {}).value;
-            return { m: parseInt(mon, 10), d: day, leap: /bis/.test(mon) };
-        }
         const LUNAR_FEST = { "1-1": ["春節", "春節"], "1-15": ["元宵", "元宵節"], "5-5": ["端午", "端午節"], "7-7": ["七夕", "七夕情人節"], "7-15": ["中元", "中元節"], "8-15": ["中秋", "中秋節"], "9-9": ["重陽", "重陽節"], "12-8": ["臘八", "臘八節"], "12-16": ["尾牙", "尾牙"] };
         const SOLAR_FEST = { "1-1": ["元旦", "元旦"], "2-14": ["情人", "西洋情人節"], "2-28": ["228", "和平紀念日"], "3-8": ["婦女節", "婦女節"], "3-12": ["植樹", "植樹節"], "3-29": ["青年", "青年節"], "4-4": ["兒童節", "兒童節"], "5-1": ["勞動節", "勞動節"], "8-8": ["父親節", "父親節"], "9-28": ["教師節", "教師節"], "10-10": ["國慶", "國慶日"], "10-25": ["光復節", "臺灣光復節"], "10-31": ["萬聖", "萬聖節"], "12-25": ["聖誕節", "聖誕節、行憲紀念日"] };
-        // 清明、冬至是節氣，跟著太陽走，日期用公式算（21 世紀適用）
-        const termDay = (y, c) => Math.floor((y % 100) * 0.2422 + c) - Math.floor((y % 100) / 4);
         function festivals(y, m, d) {
             const out = [];
-            const L = lunarMD(y, m, d);
+            const L = window.zzLunar && zzLunar(y, m, d);
             if (L && !L.leap) {
                 const f = LUNAR_FEST[L.m + "-" + L.d];
                 if (f) out.push({ lunar: true, s: f[0], f: f[1] });
-                if (L.m === 12) { const n = lunarMD(y, m, d + 1); if (n && n.m === 1 && n.d === 1) out.push({ lunar: true, s: "除夕", f: "除夕" }); }
+                if (L.m === 12) { const n = zzLunar(y, m, d + 1); if (n && n.m === 1 && n.d === 1) out.push({ lunar: true, s: "除夕", f: "除夕" }); }
             }
-            if (m === 4 && d === termDay(y, 4.81)) out.push({ lunar: true, s: "清明", f: "清明節（節氣）" });
-            if (m === 12 && d === termDay(y, 21.94)) out.push({ lunar: true, s: "冬至", f: "冬至（節氣）" });
+            if (L && m === 4 && d === zzTerm(y, "清明")) out.push({ lunar: true, s: "清明", f: "清明節（節氣）" });
+            if (L && m === 12 && d === zzTerm(y, "冬至")) out.push({ lunar: true, s: "冬至", f: "冬至（節氣）" });
             const sf = SOLAR_FEST[m + "-" + d];
             if (sf) out.push({ lunar: false, s: sf[0], f: sf[1] });
             if (m === 5 && new Date(y, 4, d).getDay() === 0 && d > 7 && d <= 14) out.push({ lunar: false, s: "母親節", f: "母親節" });

@@ -7,7 +7,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.icu.util.ChineseCalendar;
 import android.net.Uri;
 
 import java.util.Calendar;
@@ -54,19 +53,8 @@ final class W {
 
     /** 農曆「11月17」，閏月「閏6月01」。 */
     static String lunar(Calendar day) {
-        try {
-            ChineseCalendar cc = new ChineseCalendar();
-            Calendar local = Calendar.getInstance();
-            local.clear();
-            local.set(day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH), 12, 0);
-            cc.setTimeInMillis(local.getTimeInMillis());
-            int m = cc.get(ChineseCalendar.MONTH) + 1;
-            int d = cc.get(ChineseCalendar.DAY_OF_MONTH);
-            boolean leap = cc.get(ChineseCalendar.IS_LEAP_MONTH) == 1;
-            return (leap ? "閏" : "") + m + "月" + (d < 10 ? "0" : "") + d;
-        } catch (Throwable t) {
-            return "";
-        }
+        int[] l = Lunar.of(day);
+        return l == null ? "" : (l[2] == 1 ? "閏" : "") + l[0] + "月" + (l[1] < 10 ? "0" : "") + l[1];
     }
 
     // ===== 碼錶、倒數用「開機以來的時間」算，重新開機會歸零，所以另外記一份時鐘時間，開機後接回去 =====

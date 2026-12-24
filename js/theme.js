@@ -6,7 +6,7 @@
     if (me) {
         var l = document.createElement("link");
         l.rel = "stylesheet";
-        l.href = new URL("../css/geo.css?v=20261224i", me).href;
+        l.href = new URL("../css/geo.css?v=20261225a", me).href;
         (document.head || document.documentElement).appendChild(l);
         // 像素字體（Fusion Pixel 繁中，依字元切段，只下載用到的段）
         var f = document.createElement("link");
@@ -410,5 +410,34 @@
     var sw = new URL("../sw.js", me);
     window.addEventListener("load", function () {
         navigator.serviceWorker.register(sw.href, { scope: new URL("../", me).pathname }).catch(function () { });
+    });
+})();
+
+// 只用鍵盤或螢幕閱讀器也能操作：標籤配對旁邊的輸入框，點得到的圖片和展開箭頭能用 Tab 選、Enter 開、Esc 關
+(function () {
+    var SEL = ".toggle-button, img.zoomable, td.img-box img";
+    function name(e) { return e.getAttribute("aria-label") || e.title || e.placeholder || (e.labels && e.labels.length); }
+    function go() {
+        document.querySelectorAll("label:not([for])").forEach(function (l) {
+            var c = l.nextElementSibling;
+            if (l.control || !c) return;
+            if (!c.matches("input, select, textarea")) { var q = c.querySelectorAll("input, select, textarea"); c = q.length === 1 ? q[0] : null; }
+            if (c && c.id && !name(c)) l.htmlFor = c.id;
+        });
+        document.querySelectorAll("input[type=range], input[type=number]").forEach(function (e) {   // 數字框旁邊的滑桿沿用同一個名稱
+            var l = !name(e) && e.closest(".field"); l = l && l.querySelector("label");
+            if (l) e.setAttribute("aria-label", l.textContent.trim() + (e.type === "range" ? "滑桿" : ""));
+        });
+        document.querySelectorAll(SEL).forEach(function (e) {
+            e.tabIndex = 0;
+            e.setAttribute("role", "button");
+            if (e.classList.contains("toggle-button")) e.setAttribute("aria-label", "展開或收合章節");
+        });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+    document.addEventListener("keydown", function (e) {
+        var t = e.target;
+        if (e.key === "Escape") document.querySelectorAll("img.zoomed").forEach(function (i) { i.classList.remove("zoomed"); });
+        else if ((e.key === "Enter" || e.key === " ") && t.matches && t.matches(SEL)) { e.preventDefault(); t.click(); }
     });
 })();

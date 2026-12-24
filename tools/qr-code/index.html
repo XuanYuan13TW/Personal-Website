@@ -127,7 +127,7 @@
         .footer-site-map a:hover { text-decoration: underline; border-bottom-color: var(--accent); }
         .footer-map-sep { color: var(--muted); opacity: 0.75; user-select: none; }
     </style>
-    <script src="../../js/theme.js?v=20261225a"></script>
+    <script src="../../js/theme.js?v=20261225c"></script>
 </head>
 <body>
 <div class="wrap">
@@ -198,14 +198,14 @@
             </div>
             <div class="panel">
                 <div class="panel-title">QR碼設定</div>
-                <div class="s-group"><div class="s-label">尺寸 <span class="s-val" id="v-size">300</span>px</div><input type="range" id="s-size" min="100" max="1000" value="300" step="10" oninput="onSizeChange()"></div>
-                <div class="s-group"><div class="s-label">邊框寬度 <span class="s-val" id="v-margin">10</span></div><input type="range" id="s-margin" min="0" max="50" value="10" oninput="onMarginChange()"></div>
-                <div class="s-group"><div class="s-row"><div style="flex:1"><div class="s-label">QR碼顏色</div><input type="color" id="s-fg" value="#000000" onchange="updateQR()"></div><div style="flex:1"><div class="s-label">背景顏色</div><input type="color" id="s-bg" value="#ffffff" onchange="updateQR()"></div></div><label class="cb-label"><input type="checkbox" id="s-transparent" onchange="updateQR()"> 背景透明</label></div>
-                <div class="s-group"><div class="s-label">容錯率</div><select class="s-select" id="s-ec" onchange="updateQR()" style="width:100%"><option value="L">L - 低 (7%)</option><option value="M" selected>M - 中 (15%)</option><option value="Q">Q - 四分之一 (25%)</option><option value="H">H - 高 (30%)</option></select></div>
-                <div class="s-group"><div class="s-label">點樣式</div><select class="s-select" id="s-dot" onchange="updateQR()" style="width:100%"><option value="square">方形（預設）</option><option value="rounded">圓角方形</option><option value="dots">圓點</option><option value="classy">經典</option><option value="classy-rounded">經典圓角</option><option value="extra-rounded">超圓角</option></select></div>
+                <div class="s-group"><div class="s-label">尺寸 <span class="s-val" id="v-size">300</span>px</div><input aria-label="尺寸" type="range" id="s-size" min="100" max="1000" value="300" step="10" oninput="onSizeChange()"></div>
+                <div class="s-group"><div class="s-label">邊框寬度 <span class="s-val" id="v-margin">10</span></div><input aria-label="邊框寬度" type="range" id="s-margin" min="0" max="50" value="10" oninput="onMarginChange()"></div>
+                <div class="s-group"><div class="s-row"><div style="flex:1"><div class="s-label">QR碼顏色</div><input aria-label="QR碼顏色" type="color" id="s-fg" value="#000000" onchange="updateQR()"></div><div style="flex:1"><div class="s-label">背景顏色</div><input aria-label="背景顏色" type="color" id="s-bg" value="#ffffff" onchange="updateQR()"></div></div><label class="cb-label"><input type="checkbox" id="s-transparent" onchange="updateQR()"> 背景透明</label></div>
+                <div class="s-group"><div class="s-label">容錯率</div><select aria-label="容錯率" class="s-select" id="s-ec" onchange="updateQR()" style="width:100%"><option value="L">L - 低 (7%)</option><option value="M" selected>M - 中 (15%)</option><option value="Q">Q - 四分之一 (25%)</option><option value="H">H - 高 (30%)</option></select></div>
+                <div class="s-group"><div class="s-label">點樣式</div><select aria-label="點樣式" class="s-select" id="s-dot" onchange="updateQR()" style="width:100%"><option value="square">方形（預設）</option><option value="rounded">圓角方形</option><option value="dots">圓點</option><option value="classy">經典</option><option value="classy-rounded">經典圓角</option><option value="extra-rounded">超圓角</option></select></div>
                 <div class="s-group"><div class="s-label">角落外框樣式</div><div class="s-row"><select class="s-select" id="s-csq" onchange="updateQR()" style="flex:1"><option value="">和內部一致</option><option value="square">正方形</option><option value="extra-rounded">圓角</option><option value="dot">圓環</option></select><input type="color" id="s-csq-color" value="#000000" onchange="updateQR()" title="角落外框顏色"></div></div>
                 <div class="s-group"><div class="s-label">角落內框樣式</div><div class="s-row"><select class="s-select" id="s-cdot" onchange="updateQR()" style="flex:1"><option value="">和內部一致</option><option value="square">正方形</option><option value="dot">圓點</option></select><input type="color" id="s-cdot-color" value="#000000" onchange="updateQR()" title="角落內框顏色"></div></div>
-                <div class="s-group"><div class="s-label">Logo 圖片</div><div class="logo-upload-area"><input type="file" id="s-logo" accept="image/*" onchange="onLogoChange(event)"><button class="sm-btn danger" onclick="removeLogo()">移除</button></div><div style="margin-top:8px"><div class="s-label">Logo 大小 <span class="s-val" id="v-logo-size">0.4</span></div><input type="range" id="s-logo-size" min="0.1" max="0.5" step="0.02" value="0.4" oninput="onLogoSizeChange()"></div><div><div class="s-label">Logo 邊距 <span class="s-val" id="v-logo-margin">5</span></div><input type="range" id="s-logo-margin" min="0" max="20" value="5" oninput="onLogoMarginChange()"></div></div>
+                <div class="s-group"><div class="s-label">Logo 圖片</div><div class="logo-upload-area"><input type="file" id="s-logo" accept="image/*" onchange="onLogoChange(event)"><button class="sm-btn danger" onclick="removeLogo()">移除</button></div><div style="margin-top:8px"><div class="s-label">Logo 大小 <span class="s-val" id="v-logo-size">0.4</span></div><input aria-label="Logo 大小" type="range" id="s-logo-size" min="0.1" max="0.5" step="0.02" value="0.4" oninput="onLogoSizeChange()"></div><div><div class="s-label">Logo 邊距 <span class="s-val" id="v-logo-margin">5</span></div><input aria-label="Logo 邊距" type="range" id="s-logo-margin" min="0" max="20" value="5" oninput="onLogoMarginChange()"></div></div>
             </div>
         </div>
     </div>

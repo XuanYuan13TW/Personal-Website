@@ -57,9 +57,9 @@
         <div class="current">
           <div class="swatch-big" id="big" style="background:#F5DEB3"></div>
           <div class="codes">
-            <div class="code" data-k="hex"><span id="hex">#F5DEB3</span><small>HEX</small></div>
-            <div class="code" data-k="rgb"><span id="rgb">rgb(245, 222, 179)</span><small>RGB</small></div>
-            <div class="code" data-k="hsl"><span id="hsl">hsl(39, 77%, 83%)</span><small>HSL</small></div>
+            <div class="code" data-k="hex" role="button" tabindex="0" title="點一下複製 HEX"><span id="hex">#F5DEB3</span><small>HEX</small></div>
+            <div class="code" data-k="rgb" role="button" tabindex="0" title="點一下複製 RGB"><span id="rgb">rgb(245, 222, 179)</span><small>RGB</small></div>
+            <div class="code" data-k="hsl" role="button" tabindex="0" title="點一下複製 HSL"><span id="hsl">hsl(39, 77%, 83%)</span><small>HSL</small></div>
           </div>
         </div>
         <div class="manual"><input type="color" id="manual" value="#f5deb3" aria-label="手動選色"><input id="hexIn" placeholder="輸入 HEX，例如 #3498db"></div>
@@ -111,7 +111,10 @@
         const hb = $("history"); hb.innerHTML = ""; history.forEach(x => chip(x, hb));
       }
     }
-    document.querySelectorAll(".code").forEach(c => c.onclick = () => copy(c.firstElementChild.textContent));
+    document.querySelectorAll(".code").forEach(c => {
+        c.onclick = () => copy(c.firstElementChild.textContent);
+        c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); c.click(); } };
+    });
     $("manual").oninput = () => setColor(...fromHex($("manual").value), false);
     $("hexIn").onchange = () => { const v = $("hexIn").value.trim(); if (/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) setColor(...fromHex(v), true); else toast("HEX 格式不對"); };
 

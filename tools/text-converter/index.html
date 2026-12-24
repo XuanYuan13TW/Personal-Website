@@ -259,7 +259,7 @@
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js"></script>
-    <script src="../../js/theme.js?v=20261225a"></script>
+    <script src="../../js/theme.js?v=20261225c"></script>
 </head>
 <body>
   <div class="top-nav">
@@ -358,9 +358,12 @@
       setTimeout(() => { $tooltip.style.opacity = 0; }, 2000);
     };
 
+    // 照看到的字數算：表情符號一個算一個字（.length 會算成 2 到 11 個）
+    const segmenter = window.Intl && Intl.Segmenter ? new Intl.Segmenter("zh-Hant") : null;
+    function charCount(t) { if (!segmenter) return Array.from(t).length; let n = 0; for (const s of segmenter.segment(t)) n++; return n; }
     function countText(text) {
-      const total = text.length;
-      const noSpace = text.replace(/\s/g, '').length;
+      const total = charCount(text);
+      const noSpace = charCount(text.replace(/\s/g, ''));
       const pure = text.replace(/[\p{P}\p{Z}\p{S}\p{C}]/gu, '').length;
       return { total, noSpace, pure };
     }
