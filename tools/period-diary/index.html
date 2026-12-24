@@ -151,6 +151,7 @@
       <div class="group"><h3>心情</h3><div class="chips" id="moodChips"></div></div>
       <div class="group"><h3>備註</h3><textarea id="dayNote" placeholder="想記什麼都可以寫"></textarea></div>
       <div class="saved" id="daySaved"></div>
+      <p class="small" id="dayFuture" hidden>這天還沒到，到了當天才能記錄。</p>
     </section>
 
     <!-- 分析 -->
@@ -227,10 +228,10 @@
     d.periods.sort((a, b) => a.s < b.s ? -1 : 1);
     return d;
   }
-  function save() {
+  function save(noSync) {
     D.periods.sort((a, b) => a.s < b.s ? -1 : 1);
     try { localStorage.setItem(STORE, JSON.stringify(D)); } catch (e) { }
-    syncRemind();
+    if (!noSync) syncRemind();   // 每日日記不影響預測，打字時不用每個字都重排通知
   }
 
   // 還沒結束的經期，超過 14 天沒按結束就當作已結束（用設定的天數）
@@ -299,6 +300,7 @@
   // ===== 第一次使用 =====
   function showSetup() {
     $("setup").hidden = false; $("tabs").hidden = true;
+    $("suExtra").textContent = ""; $("suWarn").textContent = ""; $("suLast").value = "";
     document.querySelectorAll("section.page").forEach(s => s.classList.remove("on"));
     $("suLast").max = today();
   }
@@ -419,14 +421,14 @@
   }
   function put(k, r) {
     if (r.flow || r.sym.length || r.mood.length || r.note) D.days[k] = r; else delete D.days[k];
-    save(); $("daySaved").textContent = "已儲存";
+    save(true); $("daySaved").textContent = "已儲存";
     clearTimeout(put.t); put.t = setTimeout(() => $("daySaved").textContent = "", 1500);
   }
   function chips(el, list, isOn, toggle) {
     el.textContent = "";
     list.forEach((name, i) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (isOn(name, i) ? " on" : ""); b.textContent = name;
-      b.addEventListener("click", () => { toggle(name, i); drawDay(); });
+      b.addEventListener("click", () => { if (cur > today()) return; toggle(name, i); drawDay(); });
       el.appendChild(b);
     });
   }
@@ -436,6 +438,11 @@
     $("dayNext").disabled = k >= t; $("dayNext").style.opacity = k >= t ? .3 : 1;
     const real = isReal(k), ip = $("dayIsPeriod");
     ip.className = "chip" + (real ? " pon" : ""); ip.disabled = k > t;
+    // 未來的日子還不能記錄
+    const future = k > t;
+    $("dayFuture").hidden = !future;
+    document.querySelectorAll("#pg-day .group").forEach(g => g.style.opacity = future ? .4 : 1);
+    $("dayNote").disabled = future;
     // 點選時重新讀當天紀錄，才不會蓋掉剛打的備註
     chips($("flowChips"), FLOW, (n, i) => r.flow === i + 1, (n, i) => { const x = rec(k); x.flow = x.flow === i + 1 ? 0 : i + 1; put(k, x); });
     const tog = (arr, n) => { const j = arr.indexOf(n); j < 0 ? arr.push(n) : arr.splice(j, 1); };
