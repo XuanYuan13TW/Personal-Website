@@ -219,7 +219,9 @@
   function fix(d) {
     d = d && typeof d === "object" ? d : {};
     d.setup = Object.assign({ cycle: 28, len: 5 }, d.setup || {});
-    d.periods = Array.isArray(d.periods) ? d.periods.filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(p.s)) : [];
+    const ok = k => typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k);
+    d.periods = Array.isArray(d.periods) ? d.periods.filter(p => p && ok(p.s)).map(p => ({ s: p.s, e: ok(p.e) && p.e >= p.s ? p.e : null })) : [];
+    d.setup.cycle = Math.min(60, Math.max(15, +d.setup.cycle || 28)); d.setup.len = Math.min(14, Math.max(1, +d.setup.len || 5));
     d.days = d.days && typeof d.days === "object" ? d.days : {};
     d.remind = Object.assign({ on: true, before: 2, time: "09:00" }, d.remind || {});
     d.periods.sort((a, b) => a.s < b.s ? -1 : 1);
@@ -239,10 +241,20 @@
   }
   const ongoing = () => { const p = D.periods[D.periods.length - 1]; return p && !p.e && diff(p.s, today()) <= 13 ? p : null; };
   const isReal = k => D.periods.some(p => k >= p.s && k <= endOf(p));
+  // 同一次月經：中間只隔 1～2 天沒記（例如點掉中間某天）仍算同一次，週期和統計用這個
+  function episodes() {
+    const out = [];
+    for (const p of D.periods) {
+      const prev = out[out.length - 1];
+      if (prev && diff(prev.end, p.s) <= 3) { prev.parts.push(p); prev.e = p.e; if (endOf(p) > prev.end) prev.end = endOf(p); }
+      else out.push({ s: p.s, e: p.e, end: endOf(p), parts: [p] });
+    }
+    return out;
+  }
 
   // ===== 預測 =====
   function predict() {
-    const ps = D.periods, n = ps.length;
+    const ps = episodes(), n = ps.length;
     if (!n) return null;
     const cycles = [];
     for (let i = 1; i < n; i++) { const c = diff(ps[i - 1].s, ps[i].s); if (c >= 15 && c <= 60) cycles.push(c); }
@@ -250,7 +262,7 @@
     let cycle, kind;
     if (!used.length) { cycle = +D.setup.cycle || 28; kind = "set"; }
     else { cycle = Math.round(used.reduce((a, b) => a + b, 0) / used.length); kind = used.length >= 3 ? "own" : "early"; }
-    const lens = ps.filter(p => p.e).map(p => diff(p.s, p.e) + 1).filter(l => l >= 1 && l <= 14).slice(-6);
+    const lens = ps.filter(p => p.e).map(p => diff(p.s, p.end) + 1).filter(l => l >= 1 && l <= 14).slice(-6);
     const len = lens.length ? Math.max(1, Math.round(lens.reduce((a, b) => a + b, 0) / lens.length)) : (+D.setup.len || 5);
     const spread = used.length >= 2 ? Math.max(...used) - Math.min(...used) : 0;
     const range = spread >= 8 ? Math.min(7, Math.ceil(spread / 2)) : 0;
@@ -297,12 +309,17 @@
   $("suGo").addEventListener("click", () => {
     const last = $("suLast").value, cyc = +$("suCycle").value, len = +$("suLen").value;
     if (!last) { $("suWarn").textContent = "請先填上一次月經開始日"; return; }
+    if (last > today()) { $("suWarn").textContent = "開始日不能是未來的日子"; return; }
     if (!(cyc >= 15 && cyc <= 60)) { $("suWarn").textContent = "週期長度請填 15～60 天"; return; }
     if (!(len >= 1 && len <= 14)) { $("suWarn").textContent = "經期天數請填 1～14 天"; return; }
     D = fix({ setup: { cycle: cyc, len } });
     const starts = new Set([last]);
     $("suExtra").querySelectorAll("input").forEach(i => { if (i.value && i.value < last) starts.add(i.value); });
-    for (const s of starts) {
+    // 兩個開始日太近（同一次經期內）只留較早的
+    let prevS = null;
+    for (const s of [...starts].sort()) {
+      if (prevS && diff(prevS, s) < len + 3) continue;
+      prevS = s;
       const end = add(s, len - 1);
       D.periods.push({ s, e: end > today() ? null : end });
     }
@@ -325,7 +342,7 @@
   // ===== 首頁 =====
   function drawHome() {
     const P = predict(), t = today(), on = ongoing(), ring = $("ring");
-    const last = D.periods[D.periods.length - 1];
+    const last = { s: P.last };
     const day = diff(last.s, t) + 1;
     ring.classList.toggle("period", !!on);
     $("ringK").textContent = "週期第";
@@ -343,7 +360,7 @@
     const rg = P.range ? "（前後約 " + P.range + " 天）" : "";
     if (on) {
       line("經期第 <b>" + day + "</b> 天，平均約 " + P.len + " 天");
-      line("下次月經預計 <b>" + mdw(add(on.s, P.cycle)) + "</b>" + rg);
+      line("下次月經預計 <b>" + mdw(P.next) + "</b>" + rg);
     } else if (left > 0) {
       line("距離下次月經約 <b>" + left + "</b> 天");
       line("預計 <b>" + mdw(P.next) + "</b> 開始" + rg);
@@ -362,10 +379,8 @@
     const on = ongoing(), t = today();
     if (on) { on.e = t; save(); drawHome(); return; }
     if (isReal(t)) { drawHome(); return; }
-    // 跟前一次相隔不到 15 天：當作同一次延續
-    const last = D.periods[D.periods.length - 1];
-    if (last && diff(endOf(last), t) <= 2) { last.e = null; }
-    else D.periods.push({ s: t, e: null });
+    // 前一次剛結束 1～2 天又來：episodes() 會當成同一次
+    D.periods.push({ s: t, e: null });
     save(); drawHome();
   });
   $("btnToday").addEventListener("click", () => { cur = today(); go("day"); });
@@ -398,7 +413,10 @@
   const MOOD = ["開心", "平靜", "焦慮", "煩躁", "低落", "易怒", "想哭"];
   let cur = today();
   const hasLog = k => { const r = D.days[k]; return !!(r && (r.flow || (r.sym && r.sym.length) || (r.mood && r.mood.length) || r.note)); };
-  function rec(k) { return D.days[k] || { flow: 0, sym: [], mood: [], note: "" }; }
+  function rec(k) {
+    const r = D.days[k] || {};
+    return { flow: +r.flow || 0, sym: Array.isArray(r.sym) ? r.sym.slice() : [], mood: Array.isArray(r.mood) ? r.mood.slice() : [], note: typeof r.note === "string" ? r.note : "" };
+  }
   function put(k, r) {
     if (r.flow || r.sym.length || r.mood.length || r.note) D.days[k] = r; else delete D.days[k];
     save(); $("daySaved").textContent = "已儲存";
@@ -418,13 +436,14 @@
     $("dayNext").disabled = k >= t; $("dayNext").style.opacity = k >= t ? .3 : 1;
     const real = isReal(k), ip = $("dayIsPeriod");
     ip.className = "chip" + (real ? " pon" : ""); ip.disabled = k > t;
-    chips($("flowChips"), FLOW, (n, i) => r.flow === i + 1, (n, i) => { r.flow = r.flow === i + 1 ? 0 : i + 1; put(k, r); });
+    // 點選時重新讀當天紀錄，才不會蓋掉剛打的備註
+    chips($("flowChips"), FLOW, (n, i) => r.flow === i + 1, (n, i) => { const x = rec(k); x.flow = x.flow === i + 1 ? 0 : i + 1; put(k, x); });
     const tog = (arr, n) => { const j = arr.indexOf(n); j < 0 ? arr.push(n) : arr.splice(j, 1); };
-    chips($("symChips"), SYM, n => r.sym.includes(n), n => { tog(r.sym, n); put(k, r); });
-    chips($("moodChips"), MOOD, n => r.mood.includes(n), n => { tog(r.mood, n); put(k, r); });
+    chips($("symChips"), SYM, n => r.sym.includes(n), n => { const x = rec(k); tog(x.sym, n); put(k, x); });
+    chips($("moodChips"), MOOD, n => r.mood.includes(n), n => { const x = rec(k); tog(x.mood, n); put(k, x); });
     $("dayNote").value = r.note || "";
   }
-  $("dayNote").addEventListener("input", () => { const r = rec(cur); r.note = $("dayNote").value; clearTimeout(drawDay.t); drawDay.t = setTimeout(() => put(cur, r), 500); });
+  $("dayNote").addEventListener("input", () => { const r = rec(cur); r.note = $("dayNote").value; put(cur, r); });
   $("dayPrev").addEventListener("click", () => { cur = add(cur, -1); drawDay(); });
   $("dayNext").addEventListener("click", () => { if (cur < today()) { cur = add(cur, 1); drawDay(); } });
   // 切換「這天是經期」：接在前後一天就併成同一次，拿掉中間一天就拆成兩次
@@ -451,7 +470,7 @@
 
   // ===== 分析 =====
   function drawStat() {
-    const P = predict(), ps = D.periods;
+    const P = predict(), ps = episodes();
     $("stCycle").textContent = P.avgCycle ? Math.round(P.avgCycle * 10) / 10 : "-";
     $("stLen").textContent = P.avgLen ? Math.round(P.avgLen * 10) / 10 : "-";
     let txt = "目前有 " + ps.length + " 次月經紀錄、" + P.cycles.length + " 個有效週期。";
@@ -464,13 +483,13 @@
     for (let i = ps.length - 1; i >= 0; i--) {
       const p = ps[i], tr = document.createElement("tr");
       const c = i < ps.length - 1 ? diff(p.s, ps[i + 1].s) : null;
-      const cells = [parse(p.s).getFullYear() + "/" + md(p.s), p.e ? (diff(p.s, p.e) + 1) + " 天" : "進行中", c == null ? "-" : c + " 天" + (c < 15 || c > 60 ? "（不計）" : "")];
+      const cells = [parse(p.s).getFullYear() + "/" + md(p.s), p.e ? (diff(p.s, p.end) + 1) + " 天" : (ongoing() && p.parts.indexOf(ongoing()) >= 0 ? "進行中" : "未填結束"), c == null ? "-" : c + " 天" + (c < 15 || c > 60 ? "（不計）" : "")];
       cells.forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
       const td = document.createElement("td"), del = document.createElement("button");
       del.type = "button"; del.textContent = "🗑"; del.setAttribute("aria-label", "刪除這次紀錄");
       del.addEventListener("click", async () => {
         if (!await zzAsk("刪除 " + parse(p.s).getFullYear() + "/" + md(p.s) + " 這次月經紀錄？", "每日日記會保留。", "刪除")) return;
-        D.periods.splice(D.periods.indexOf(p), 1); save();
+        D.periods = D.periods.filter(x => p.parts.indexOf(x) < 0); save();
         if (!D.periods.length) { showSetup(); return; }
         drawStat();
       });
