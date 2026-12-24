@@ -89,7 +89,9 @@
             const row = document.querySelector(".widget-row");
             if (!row) return;
             const r = row.getBoundingClientRect();
-            const h = r.height / zoom, top = r.top, room = innerHeight - top - 12;
+            // 桌布視窗蓋到工作列下面，要扣掉工作列高度（screen.height - availHeight）
+            const bar = Math.max(0, (screen.height || 0) - (screen.availHeight || screen.height || 0));
+            const h = r.height / zoom, top = r.top, room = Math.min(innerHeight, (screen.height || innerHeight)) - bar - top - 16;
             const z = h > room ? Math.max(0.5, Math.floor(room / h * 100) / 100) : 1;
             if (Math.abs(z - zoom) >= 0.01) { zoom = z; row.style.zoom = z === 1 ? "" : z; }
         };
