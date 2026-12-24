@@ -254,7 +254,7 @@
       let j;
       try { j = JSON.parse(app.netUsage(range)); } catch (e) { $("appList").innerHTML = '<p class="msg bad">讀取失敗</p>'; return; }
       if (!j.perm) {
-        $("appList").innerHTML = '<div class="box">要查看各 App 用了多少網路，需要開啟「使用量存取」權限。<br>按下面按鈕，在清單中找到「宅十三助手」並開啟，回來後會自動顯示。<br><span class="small">開關變灰色、寫「由受限制的設定控管」時：先到「設定 → 應用程式 → 宅十三助手」，按右上角 ⋮ 選「允許受限制的設定」，再回來開。三星手機若找不到這個選項，先到「設定 → 安全性與隱私權 → 自動封鎖程式」暫時關閉。</span><div class="acts"><button type="button" class="btn main" id="perm">開啟使用量存取</button></div></div>';
+        $("appList").innerHTML = '<div class="box">要查看各 App 用了多少網路，需要開啟「使用量存取」權限。<br>按下面按鈕，在清單中找到「宅十三助手」並開啟，回來後會自動顯示。<br><span class="small">開關變灰色、寫「由受限制的設定控管」時：<br>1. 先試著開一次那個灰色開關。<br>2. 長按桌面的宅十三助手圖示，點「ⓘ 應用程式資訊」。<br>3. 按右上角 ⋮，選「允許受限制的設定」，驗證指紋或密碼。<br>4. 回到「使用量資料存取」打開開關。<br>三星手機若 ⋮ 裡沒有這個選項，先到「設定 → 安全性與隱私權 → 自動封鎖程式」暫時關閉。</span><div class="acts"><button type="button" class="btn main" id="perm">開啟使用量存取</button></div></div>';
         $("perm").addEventListener("click", () => app.openUsageAccess());
         return;
       }
