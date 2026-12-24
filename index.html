@@ -393,6 +393,66 @@
         .hero .animated-bg { background: rgba(13, 27, 42, 0.95); } /* 首頁背景純色，不用 canvas 畫 */
         .reaper-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
         .slogan-canvas { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+        /* cyrus 2026-12-24 要求首頁工具的字都大一點：小字放大約 18%，一般字 8% */
+        .sw-title{font-size:1.003rem}
+        .sw-laps li{font-size:1.026rem}
+        .live-clock-date{font-size:1.026rem}
+        .clock-alarm{font-size:1.003rem}
+        .clock-alarm small{font-size:0.85rem}
+        .cal-title select{font-size:1.134rem}
+        .cal-week span{font-size:0.944rem}
+        .cal-day{font-size:1.188rem}
+        /* 國曆數字下方的小農曆 */
+        .cal-day .lunar{font-size:min(0.9rem, 3.1vw);white-space:nowrap}
+        /* 農曆下方的節日：前面小字標「農」或「公」 */
+        .cal-day .fest{font-size:0.873rem}
+        .cal-day .fest i{font-size:0.779rem}
+        .cal-tip .tip-fest{font-size:0.885rem}
+        .cal-foot{font-size:0.944rem}
+        .cal-today{font-size:0.944rem}
+        .cal-note{font-size:0.85rem}
+        .cal-tip{font-size:1.003rem}
+        .cal-tip .tip-memo{font-size:0.944rem}
+        .cal-tip .tip-btns button{font-size:0.885rem}
+        /* 格子放不下三行小字，有備註時節日改在提示框看 */
+        .cal-day .memo{font-size:0.779rem}
+        .cal-tip .tip-memo b{font-size:1.003rem}
+        .cal-tip .tip-title{font-size:1.003rem}
+        .cal-tip .tip-warn{font-size:0.85rem}
+        .cal-tip textarea{font-size:0.944rem}
+        .cal-tip .tip-date{font-size:0.885rem}
+        .cal-tip .tip-lunar{font-size:0.885rem}
+        .wx-head select{font-size:1.003rem}
+        .wx-temp small{font-size:1.188rem}
+        .wx-desc{font-size:1.134rem}
+        .wx-sub{font-size:0.944rem}
+        .wx-grid span{font-size:0.85rem}
+        .wx-grid b{font-size:1.08rem}
+        .wx-grid b small{font-size:0.826rem}
+        .wx-foot{font-size:0.85rem}
+        .wx-week div{font-size:0.85rem}
+        .wx-week .md{font-size:0.732rem}
+        .wx-date{font-size:0.92rem}
+        .wx-hours-title{font-size:0.85rem}
+        .wx-hours div{font-size:0.826rem}
+        .wx-hours .i{font-size:1.08rem}
+        .wx-hours .p{font-size:0.755rem}
+        .wx-hours .nd{font-size:0.684rem}
+        .wx-week .i{font-size:1.242rem}
+        .wx-legend{font-size:0.779rem}
+        .wx-week .p{font-size:0.779rem}
+        .wx-week div{font-size:0.779rem}
+        .left-col .live-clock-date{font-size:1.003rem}
+        .cd-inputs label{font-size:0.972rem}
+        .cd-set-btn{font-size:0.944rem}
+        .cd-row{font-size:1.003rem}
+        .cd-row small{font-size:0.85rem}
+        .cd-play{font-size:0.944rem}
+        .cd-tip{font-size:0.85rem}
+        .hc-label{font-size:0.944rem}
+        .hc-name{font-size:1.242rem}
+        .hc-days{font-size:1.026rem}
+        .hc-range{font-size:0.944rem}
         .zz-pix .reaper-canvas, .zz-pix .slogan-canvas, .zz-pix .ghost { image-rendering: pixelated; image-rendering: crisp-edges; }
         .zz-pix .ghost { background: center / 100% 100% no-repeat; }
         .slogan-space { height: clamp(90px, 14vh, 150px); width: 100%; position: relative; z-index: 1; }
