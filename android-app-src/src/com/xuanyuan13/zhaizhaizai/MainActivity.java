@@ -133,6 +133,13 @@ public class MainActivity extends Activity {
                     WeatherWidget.setPlace(app, county, town);
             }
 
+            // 網路檢測：各 App 網路用量（需要使用量存取權限）
+            @android.webkit.JavascriptInterface
+            public String netUsage(String range) { return NetUsage.query(app, range); }
+
+            @android.webkit.JavascriptInterface
+            public void openUsageAccess() { NetUsage.openSettings(app); }
+
             @android.webkit.JavascriptInterface
             public String saveText(String text, String name) {
                 return Wallpaper.saveText(MainActivity.this, text, name);

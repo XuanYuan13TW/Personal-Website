@@ -256,6 +256,8 @@ func runMain() {
 	_ = v.Bind("openWidget", func() { startWidgetProcess() })
 	_ = v.Bind("zzWallState", func() bool { return wallRunning() })
 	_ = v.Bind("zzWallToggle", func() bool { return toggleWallpaper() })
+	_ = v.Bind("zzNetProcs", func() NetSnap { return netSnapshot() })
+	_ = v.Bind("zzNetElevate", func() bool { return netElevate() })
 	_ = v.Bind("zzCheckUpdate", func() {
 		manualUpdate(func(msg string) {
 			v.Dispatch(func() { v.Eval("window.onZZUpdate&&window.onZZUpdate(" + fmt.Sprintf("%q", msg) + ")") })
@@ -755,6 +757,12 @@ func updatedToast(name string) string {
 }
 
 func main() {
+	for _, a := range os.Args[1:] {
+		if a == "--net-enable" { // 網路檢測：系統管理員身分開啟連線統計
+			runNetEnable()
+			return
+		}
+	}
 	cleanupOldExe()
 	for _, a := range os.Args[1:] {
 		if a == "--widget" || a == "/widget" {
