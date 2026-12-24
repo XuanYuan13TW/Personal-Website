@@ -402,6 +402,7 @@
     <style>
         /* 電腦版桌布模式：不顯示導覽列目錄和頁尾，只留首頁內容 */
         .zz-wall .navbar, .zz-wall footer, .zz-wall .side-toc, .zz-wall #sideToc { display: none !important; }
+        .zz-wall .crowd, .zz-wall .ghost { animation: none !important; }
     </style>
 </head>
 <body class="fade-in">
@@ -1199,7 +1200,7 @@
         const ctx = cv.getContext("2d");
         const fig = document.createElement("canvas"), fx = fig.getContext("2d");
         const bg = document.createElement("canvas"), bx = bg.getContext("2d");
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || !!window.__zzWallpaper; // 電腦版桌布模式只畫靜態畫面
         const TN = ZZ_ANIM === "tingni";
         const TAU = Math.PI * 2, CYCLE = TN ? 14000 : 13000;
         const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1739,7 +1740,7 @@
         const TEXT = "時間不夠了，我們上吧";
         const hero = document.querySelector(".hero"), space = document.getElementById("sloganSpace");
         const cv = document.getElementById("sloganCanvas"), ctx = cv.getContext("2d");
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || !!window.__zzWallpaper; // 電腦版桌布模式只畫靜態畫面
         const TN = ZZ_ANIM === "tingni";
         const FADE = TN ? 2000 : 2200, HOLD = TN ? 2000 : 3200, SAND = TN ? 2000 : 4200, REST = 1000;
         const CYCLE = TN ? 14000 : FADE + HOLD + SAND + REST;
@@ -1906,7 +1907,7 @@
         }
         function frame(now) {
             const t = (now - t0 - zzPaused) % CYCLE;
-            if (TN) { frameTN(t); loop(frame); return; }
+            if (TN) { frameTN(t); if (!reduce) loop(frame); return; }
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, W, H);
             if (textCanvas) {
@@ -1939,11 +1940,11 @@
                     ctx.globalAlpha = 1;
                 }
             }
-            loop(frame);
+            if (!reduce) loop(frame);   // 靜態模式只畫一次
         }
         const loop = pauseOffscreen(cv);
         let rt = 0;
-        window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
+        window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { layout(); if (reduce) requestAnimationFrame(frame); }, 150); });
         (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { layout(); requestAnimationFrame(frame); });
     })();
 
