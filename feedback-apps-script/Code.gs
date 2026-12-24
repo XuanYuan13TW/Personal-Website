@@ -4,6 +4,8 @@
 // 回饋者不用登入，這裡也不記錄 IP、帳號或信箱，只存送出時間、類型、內容、頁面。
 
 const SHEET_NAME = "回饋";
+// 獨立專案（不是從試算表「擴充功能」開的）要填試算表 ID，從試算表網址 /d/ 後面那段複製
+const SHEET_ID = "";
 const MAX_LEN = 3000;
 
 function doPost(e) {
@@ -22,7 +24,7 @@ function doPost(e) {
     if (n >= 20) return out({ ok: false, msg: "目前送出的人太多，請稍後再試" });
     cache.put("n", String(n + 1), 60);
 
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
     let sh = ss.getSheetByName(SHEET_NAME);
     if (!sh) {
       sh = ss.insertSheet(SHEET_NAME);
