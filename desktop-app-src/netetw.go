@@ -6,6 +6,7 @@ package main
 // 主程式超過 10 秒沒讀（離開網路檢測頁）就停止追蹤，不吃效能；主程式關掉，小程式也跟著結束。
 
 import (
+	"bytes"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -113,10 +114,28 @@ type netTracer struct {
 	running  atomic.Bool
 }
 
-// 每個網路事件：開頭 8 位元組是 PID 和這次的大小
+// 兩端都是這台電腦：127.x、::1，或來源和目的是同一個位址
+func loopback(a, b []byte) bool {
+	local := func(ip []byte) bool {
+		if len(ip) == 16 {
+			if *(*uint64)(unsafe.Pointer(&ip[0])) != 0 {
+				return false
+			}
+			if ip[10] == 0xff && ip[11] == 0xff {
+				return ip[12] == 127
+			}
+			return *(*uint64)(unsafe.Pointer(&ip[8])) == 1<<56
+		}
+		return ip[0] == 127
+	}
+	return local(a) || local(b) || (bytes.Equal(a, b) && !bytes.Equal(a, make([]byte, len(a))))
+}
+
+// 每個網路事件：PID、這次的大小、目的位址、來源位址
 func (t *netTracer) onEvent(rec unsafe.Pointer) uintptr {
 	id := *(*uint16)(unsafe.Add(rec, 40))
-	if *(*uint16)(unsafe.Add(rec, 86)) < 8 {
+	length := *(*uint16)(unsafe.Add(rec, 86))
+	if length < 8 {
 		return 0
 	}
 	send := false
@@ -129,6 +148,15 @@ func (t *netTracer) onEvent(rec unsafe.Pointer) uintptr {
 	}
 	data := *(*unsafe.Pointer)(unsafe.Add(rec, 96))
 	pid, size := *(*uint32)(data), *(*uint32)(unsafe.Add(data, 4))
+	n := 4
+	if id == 26 || id == 27 || id == 58 || id == 59 {
+		n = 16
+	}
+	// 程式之間在本機互傳（例如 Battle.net 和 Agent）沒有出網路，不算
+	if ip := unsafe.Slice((*byte)(unsafe.Add(data, 8)), 2*n); int(length) >= 8+2*n && loopback(ip[:n], ip[n:]) {
+		atomic.StoreUint64(&t.shm.etw, 1)
+		return 0
+	}
 	s := t.slot[pid]
 	if s == nil {
 		n := atomic.LoadUint64(&t.shm.count)
