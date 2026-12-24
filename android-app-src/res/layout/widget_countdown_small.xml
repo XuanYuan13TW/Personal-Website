@@ -9,8 +9,8 @@
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
             <TextView android:id="@+id/cd_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="倒數計時" android:textColor="#99FFFFFF" android:textSize="10sp" />
-            <Chronometer android:id="@+id/cd_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:fontFamily="monospace"
+            <Chronometer android:fontFamily="@font/zzpixel" android:id="@+id/cd_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#FFFFFF" android:textSize="24sp"
                 android:includeFontPadding="false" />
         </LinearLayout>
         <TextView android:id="@+id/cd_toggle" android:layout_width="56dp" android:layout_height="32dp"

@@ -51,7 +51,7 @@ for k, T in THEMES.items():
         open(f"{out}/layout/{n}_{k}.xml", "w", encoding="utf-8").write(rename_refs(map_hex(T, s), k))
     for n in draws:
         s = open(f"{src}/drawable/{n}.xml", encoding="utf-8").read()
-        open(f"{out}/drawable/{n}_{k}.xml", "w", encoding="utf-8").write(map_hex(T, s))
+        open(f"{out}/drawable/{n}_{k}.xml", "w", encoding="utf-8").write(rename_refs(map_hex(T, s), k))   # 圖層清單裡引用的圖也要換成同配色
     for m in re.finditer(r'<style name="([A-Za-z]+)">(.*?)</style>', styles_xml, re.S):
         if m.group(1) == "AppTheme": continue
         gen.append(f'    <style name="{m.group(1)}_{k}">' + rename_refs(map_hex(T, m.group(2)), k) + "</style>")

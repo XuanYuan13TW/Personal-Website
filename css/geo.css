@@ -200,3 +200,12 @@ html.zz-wallimg::before { display: none; }
 }
 html.zz-wall::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { html::before { animation: none; } }
+
+/* 手機、平板（觸控）與 App：背景線框不飄移、不加掃描線，捲動才不會卡、不會畫面殘影（cyrus 2026-12-24 回報） */
+@media (pointer: coarse) {
+    html::before { animation: none; will-change: auto; inset: 0; }
+    .cyberpunk-text::before, .cyberpunk-text::after { animation: none; }
+    html::after { display: none; }
+}
+html.zz-app::before { animation: none; will-change: auto; inset: 0; }
+html.zz-app::after { display: none; }

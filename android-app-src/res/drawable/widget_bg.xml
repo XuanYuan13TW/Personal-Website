@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#EB0D1B2A" />
-    <stroke android:width="1dp" android:color="#47F5DEB3" />
-    <corners android:radius="24dp" />
-</shape>
+<!-- 小工具底：直角＋左上右下實心三角、右上左下 L 角框（跟網站賽博像素風一致，cyrus 2026-12-24 要求） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#EB0D1B2A" />
+            <stroke android:width="1dp" android:color="#66F5DEB3" />
+            <corners android:radius="2dp" />
+        </shape>
+    </item>
+    <item android:width="14dp" android:height="14dp" android:gravity="top|left" android:drawable="@drawable/geo_tri_tl" />
+    <item android:width="14dp" android:height="14dp" android:gravity="bottom|right" android:drawable="@drawable/geo_tri_br" />
+    <item android:width="12dp" android:height="12dp" android:gravity="top|right" android:drawable="@drawable/geo_l_tr" />
+    <item android:width="12dp" android:height="12dp" android:gravity="bottom|left" android:drawable="@drawable/geo_l_bl" />
+</layer-list>

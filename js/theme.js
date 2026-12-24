@@ -2,10 +2,11 @@
 // 載入 css/geo.css，並把各頁 CSS 與行內樣式的圓角壓到 2px（50% 的圓形保留）。
 (function () {
     var me = document.currentScript && document.currentScript.src;
+    if (/ZhaiZhaiZai13App/.test(navigator.userAgent)) document.documentElement.classList.add("zz-app");
     if (me) {
         var l = document.createElement("link");
         l.rel = "stylesheet";
-        l.href = new URL("../css/geo.css?v=20261224h", me).href;
+        l.href = new URL("../css/geo.css?v=20261224i", me).href;
         (document.head || document.documentElement).appendChild(l);
         // 像素字體（Fusion Pixel 繁中，依字元切段，只下載用到的段）
         var f = document.createElement("link");
