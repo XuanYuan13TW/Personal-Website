@@ -46,14 +46,16 @@ var (
 const wallScript = `
 (function () {
   window.__zzWallpaper = true;
-  // 約 30 fps：同一個畫面週期（時間戳相同）的回呼一起跑，隔一個週期才跑下一輪
+  // 高解析度螢幕的畫布照 1 倍畫，顯卡負擔少一半以上
+  try { Object.defineProperty(window, "devicePixelRatio", { get: function () { return 1; } }); } catch (e) {}
+  // 約 20 fps：同一個畫面週期（時間戳相同）的回呼一起跑，隔一個週期才跑下一輪
   var raf = window.requestAnimationFrame.bind(window), frameT = -1, lastT = -1e9;
   window.__zzPause = false;
   window.requestAnimationFrame = function (cb) {
     if (window.__zzPause) return setTimeout(function () { window.requestAnimationFrame(cb); }, 1000);
     return raf(function step(t) {
       if (t !== frameT) {
-        if (t - lastT < 30) { raf(step); return; }
+        if (t - lastT < 45) { raf(step); return; }
         frameT = t; lastT = t;
       }
       cb(t);
