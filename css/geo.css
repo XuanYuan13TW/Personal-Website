@@ -1,0 +1,93 @@
+/* 全站 UI 風格：微像素＋幾何＋微科技感（cyrus 2026-12-24 要求，少用圓角矩形）
+   圓角由 js/theme.js 開頭的程式統一壓成 2px 以下，這裡負責角框、像素點陣、按鈕切角等裝飾。
+   顏色沿用原本的 #F5DEB3 與深藍，配色切換會自動跟著換。 */
+
+/* 背景：極淡的像素格線 */
+body {
+    background-image:
+        linear-gradient(rgba(245, 222, 179, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245, 222, 179, 0.028) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+.animated-bg {
+    background-image:
+        linear-gradient(rgba(245, 222, 179, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245, 222, 179, 0.03) 1px, transparent 1px),
+        radial-gradient(rgba(245, 222, 179, 0.09) 1px, transparent 1.5px);
+    background-size: 24px 24px, 24px 24px, 8px 8px;
+}
+
+/* 卡片：四角 L 形角框，像 HUD 介面 */
+.hero-content, .live-clock, .stopwatch, .countdown, .weather, .mini-cal, .holiday-countdown,
+.video-card, .cfg-box, .wp-box, .fb-form, body > main, .tool-wrap > main {
+    --geo-c: rgba(245, 222, 179, 0.85);
+}
+.live-clock, .stopwatch, .countdown, .weather, .mini-cal, .holiday-countdown, .video-card, .fb-form, .cfg-box, .wp-box { position: relative; }
+.hero-content::after, .live-clock::after, .stopwatch::after, .countdown::after, .weather::after,
+.mini-cal::after, .holiday-countdown::after, .video-card::after, .cfg-box::after, .wp-box::after, .fb-form::after,
+.tool-card::after, body > main::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    z-index: 2;
+    background:
+        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) left top / 12px 2px no-repeat,
+        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) left top / 2px 12px no-repeat,
+        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) right top / 12px 2px no-repeat,
+        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) right top / 2px 12px no-repeat,
+        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) left bottom / 12px 2px no-repeat,
+        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) left bottom / 2px 12px no-repeat,
+        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) right bottom / 12px 2px no-repeat,
+        linear-gradient(var(--geo-c, #F5DEB3), var(--geo-c, #F5DEB3)) right bottom / 2px 12px no-repeat;
+}
+.hero-content, body > main { position: relative; }
+.tool-card { --geo-c: rgba(245, 222, 179, 0.6); }
+
+/* 卡片標題前面加一顆像素方塊 */
+.sw-title::before, .hc-label::before, .wx-hours-title::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 0.45em;
+    vertical-align: 0.12em;
+    background: #F5DEB3;
+    box-shadow: 3px 3px 0 rgba(245, 222, 179, 0.35);
+}
+.hero-content > h2::before, body > main > h1::before {
+    content: "";
+    display: inline-block;
+    width: 0.42em;
+    height: 0.42em;
+    margin-right: 0.4em;
+    vertical-align: 0.12em;
+    background: #F5DEB3;
+    box-shadow: 0.2em 0.2em 0 rgba(245, 222, 179, 0.35);
+}
+
+/* 按鈕：像素階梯切角 */
+.sw-btn, .cal-today, .cal-btns button, .fb-send, .wp-btn, .cfg-btns button, .cd-set-btn, .clock-alarm,
+.top-nav a, .tool-card-tag, .wp-tabs button, .wp-chk, .fb-types span {
+    clip-path: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+        100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+        4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+}
+
+/* 導覽列：目前頁面用像素虛線底線，下方加一條細掃描線 */
+.navbar { box-shadow: 0 1px 0 rgba(245, 222, 179, 0.18), 0 2px 0 rgba(0, 0, 0, 0.5); }
+.nav-links a.active {
+    background-image: repeating-linear-gradient(90deg, #F5DEB3 0 4px, transparent 4px 7px);
+    background-size: 100% 2px;
+    background-position: left bottom;
+    background-repeat: no-repeat;
+}
+
+/* 數字對齊，像儀表 */
+#clockTime, .sw-time, .wx-temp, .hc-days b, .cal-days { font-variant-numeric: tabular-nums; }
+
+/* 捲軸改成方形細條 */
+* { scrollbar-width: thin; scrollbar-color: rgba(245, 222, 179, 0.35) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(245, 222, 179, 0.35); }
+::-webkit-scrollbar-track { background: transparent; }

@@ -1,3 +1,67 @@
+// 全站 UI 風格：微像素＋幾何＋微科技感（cyrus 2026-12-24 要求少用圓角矩形）
+// 載入 css/geo.css，並把各頁 CSS 與行內樣式的圓角壓到 2px（50% 的圓形保留）。
+(function () {
+    var me = document.currentScript && document.currentScript.src;
+    if (me) {
+        var l = document.createElement("link");
+        l.rel = "stylesheet";
+        l.href = new URL("../css/geo.css?v=20261224a", me).href;
+        (document.head || document.documentElement).appendChild(l);
+    }
+    var RX = /(\d*\.?\d+)(px|rem|em)/g;
+    function fix(v) {
+        if (!v || v.indexOf("%") >= 0 && !/px|rem|em/.test(v)) return v;
+        return v.replace(RX, function (m, n, u) {
+            var px = u === "px" ? +n : +n * 16;
+            return px > 2 ? "2px" : m;
+        });
+    }
+    function doStyle(st) {
+        var v = st.borderRadius;
+        if (!v) return;
+        var n = fix(v);
+        if (n !== v) st.borderRadius = n;
+    }
+    function doRules(rules) {
+        for (var i = 0; i < rules.length; i++) {
+            var r = rules[i];
+            if (r.style) doStyle(r.style);
+            if (r.cssRules) doRules(r.cssRules);
+        }
+    }
+    var done = new WeakSet();
+    function doSheets() {
+        for (var i = 0; i < document.styleSheets.length; i++) {
+            var sh = document.styleSheets[i], rules;
+            if (done.has(sh)) continue;
+            try { rules = sh.cssRules; } catch (e) { continue; }
+            if (!rules) continue;
+            done.add(sh);
+            doRules(rules);
+        }
+    }
+    function doTree(n) {
+        if (n.style && n.getAttribute("style")) doStyle(n.style);
+        if (n.querySelectorAll) n.querySelectorAll('[style*="radius"]').forEach(function (e) { doStyle(e.style); });
+    }
+    function run() { doSheets(); doTree(document.body || document.documentElement); }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
+    window.addEventListener("load", run);
+    new MutationObserver(function (ms) {
+        var sheets = false;
+        for (var i = 0; i < ms.length; i++) {
+            var m = ms[i];
+            if (m.type === "attributes") { if (m.target.style) doStyle(m.target.style); continue; }
+            m.addedNodes.forEach(function (n) {
+                if (n.nodeType !== 1) return;
+                if (n.tagName === "STYLE" || n.tagName === "LINK") { sheets = true; if (n.tagName === "LINK") n.addEventListener("load", doSheets); }
+                doTree(n);
+            });
+        }
+        if (sheets) doSheets();
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+})();
+
 // 全站配色切換：藍金（原本）、白金、黑金、粉黑、綠白、黑紅
 // 做法：網站原本的顏色都寫死在 CSS 裡，這裡在載入後把「原本的配色」逐一換成所選配色，
 // 不用改動每一頁的樣式。選擇存在 localStorage，全站共用。
