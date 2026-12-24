@@ -51,9 +51,12 @@
 
     // ---------- 桌布畫面：圖片在最下面，疊色在圖片和工具中間 ----------
     if (window.__zzWallpaper) {
-        let bg, tint, seen = -1;
+        let bg, tint, seen = -1, seenR;
         const apply = () => {
             const c = read();
+            // 面板按了「重新整理桌布」：整頁重新載入，拿到網站最新版
+            if (seenR === undefined) seenR = c.r || 0;
+            else if ((c.r || 0) !== seenR) { location.reload(); return; }
             if (c.v === seen) return;
             seen = c.v;
             const hero = document.querySelector(".hero");
@@ -79,7 +82,14 @@
             const right = document.querySelector(".cal-col");
             if (right) right.style.display = shown(c, "cal") || shown(c, "holiday") ? "" : "none";
         };
-        const start = () => { apply(); setInterval(apply, 3000); };
+        const start = () => { apply(); setInterval(apply, 3000); setInterval(checkNew, 30 * 60 * 1000); };
+        // 網站改版時自動重新載入：每 30 分鐘比對首頁內容
+        let sig = "";
+        const checkNew = () => fetch(location.pathname, { cache: "no-store" }).then(r => r.text()).then(t => {
+            const k = t.length + ":" + t.slice(-400);
+            if (sig && k !== sig) location.reload(); else sig = k;
+        }).catch(() => { });
+        setTimeout(checkNew, 5000);
         window.addEventListener("storage", e => { if (e.key === KEY) apply(); });
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
         const css = document.createElement("style");
@@ -139,7 +149,7 @@
         '<div class="wp-box" role="dialog" aria-modal="true" aria-labelledby="wpTitle">' +
         '<div class="wp-head"><h3 id="wpTitle">🖼️ 桌布模式</h3><button type="button" class="wp-x" aria-label="關閉">✕</button></div>' +
         '<div class="wp-sec"><b>開關</b><div class="wp-state"><span id="wpState">讀取中…</span>' +
-        '<button type="button" class="wp-btn main" id="wpOn">開啟</button><button type="button" class="wp-btn" id="wpOff">關閉</button></div>' +
+        '<button type="button" class="wp-btn main" id="wpOn">開啟</button><button type="button" class="wp-btn" id="wpOff">關閉</button><button type="button" class="wp-btn" id="wpReload">🔄 重新整理桌布</button></div>' +
         '<p class="wp-tip">開啟後時間、天氣、月曆會顯示在桌面圖示後面，並在開機時自動開啟。下方的設定改了，桌布幾秒內就會跟著換。</p></div>' +
         '<div class="wp-sec"><b>顯示工具</b><div class="wp-row" id="wpTools"></div></div>' +
         '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
@@ -249,6 +259,7 @@
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !mask.hidden) mask.hidden = true; });
     $("wpOn").onclick = () => turn(true);
     $("wpOff").onclick = () => turn(false);
+    $("wpReload").onclick = () => { set({ r: Date.now() }); $("wpState").textContent = "已通知桌布重新整理，幾秒後更新"; setTimeout(state, 4000); };
     $("wpPick").onclick = () => $("wpFile").click();
     $("wpFile").onchange = e => { load(e.target.files[0]); e.target.value = ""; };
     let tq = 0;
