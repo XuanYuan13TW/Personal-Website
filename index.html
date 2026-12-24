@@ -398,6 +398,11 @@
     </style>
     <script src="js/theme.js?v=20261221a"></script>
     <script src="js/ask.js?v=20261221a"></script>
+    <script>if (window.__zzWallpaper) document.documentElement.classList.add("zz-wall");</script>
+    <style>
+        /* 電腦版桌布模式：不顯示導覽列目錄和頁尾，只留首頁內容 */
+        .zz-wall .navbar, .zz-wall footer, .zz-wall .side-toc, .zz-wall #sideToc { display: none !important; }
+    </style>
 </head>
 <body class="fade-in">
     <div id="root">
