@@ -241,26 +241,37 @@
     // 電腦版：每 2 秒讀一次各程式的連線
     who.innerHTML = '<p class="small" id="exeNote"></p><div class="acts" id="elevBox" hidden><button type="button" class="btn" id="elev">📊 顯示即時流量（需要系統管理員）</button><span class="msg" id="elevMsg"></span></div><div id="procTable"></div>';
     let timer = 0;
+    // 各程式近 60 秒的收發量，算平均用（資源監視器的清單也是 1 分鐘平均）
+    const hist = [];
+    function minuteAvg(s, list) {
+      const now = Date.now(), sec = s.elapsed > 0 && s.elapsed < 30 ? s.elapsed : 0;
+      hist.push({ t: now, sec, m: new Map(list.map(p => [p.name, (p.rx + p.tx) * sec])) });
+      while (hist.length && now - hist[0].t > 60000) hist.shift();
+      const span = hist.reduce((a, x) => a + x.sec, 0);
+      return name => span ? hist.reduce((a, x) => a + (x.m.get(name) || 0), 0) / span : 0;
+    }
+    const fmtAvg = b => b >= 1e6 ? (b / 1e6).toFixed(1) + " MB/秒" : b >= 1000 ? Math.round(b / 1000) + " KB/秒" : b >= 1 ? Math.round(b) + " B/秒" : "0";
     async function poll() {
       let s;
       try { s = await window.zzNetProcs(); } catch (e) { $("exeNote").textContent = "讀取失敗：" + e; return; }
-      const stats = !!s.stats, list = (s.procs || []).filter(p => p.conns || p.udp || p.rx || p.tx).slice(0, 30), etw = s.engine === "etw";
+      const stats = !!s.stats, list = (s.procs || []).filter(p => p.conns || p.udp || p.rx || p.tx).slice(0, 30), etw = s.engine === "etw", avg = minuteAvg(s, s.procs || []);
       window.__netStats = stats;
       const totRx = list.reduce((a, p) => a + p.rx, 0), totTx = list.reduce((a, p) => a + p.tx, 0);
       // 3.3 起有整張網卡的速度，不用權限也看得到；舊版只能加總各程式
       const nic = "nicRx" in s;
       $("whoLive").textContent = nic ? "整台電腦 ⬇ " + fmtRate(s.nicRx) + "　⬆ " + fmtRate(s.nicTx) : stats ? "合計 ⬇ " + fmtRate(totRx) + "　⬆ " + fmtRate(totTx) : "";
       $("exeNote").textContent = stats
-        ? "依即時流量排序，平常每 2 秒、測速時每秒更新。" + (etw ? "TCP、UDP 都算，網路硬碟（NAS）的傳輸會算在 System。" : "目前只讀得到 TCP，「—」是讀不到。") + "搬檔案到雲端硬碟時，Windows 視窗顯示的是搬到本機暫存的速度，上傳會晚一點才開始。測速時 msedgewebview2（電腦版的網頁引擎）那一列就是測速本身。"
+        ? "依即時流量排序，平常每 2 秒、測速時每秒更新。" + (etw ? "TCP、UDP 都算，網路硬碟（NAS）的傳輸會算在 System。" : s.fail ? "Windows 沒有開放核心事件（代碼 " + s.fail + "），改用備案，只算得到 TCP，「—」是讀不到。" : s.helper ? "正在等核心事件，先用備案，只算得到 TCP。" : "目前數字不完整，只算得到部分 TCP 連線，「—」是讀不到。" + ("engine" in s ? "按下方按鈕授權，就會改用完整的算法。" : "")) + "上傳下載的單位是 bps，除以 8 才是每秒位元組。「1 分鐘平均」是收發合計，跟資源監視器的「總計」同一種算法。" + "搬檔案到雲端硬碟時，Windows 視窗顯示的是搬到本機暫存的速度，上傳會晚一點才開始。測速時 msedgewebview2（電腦版的網頁引擎）那一列就是測速本身。"
         : "依連線數排序，每 2 秒更新。Windows 要系統管理員權限才看得到各程式的流量，按下方按鈕授權一次，關掉電腦版之前都會顯示即時速度。";
-      $("elevBox").hidden = stats;
+      // 上次授權留下的連線統計還讀得到，但沒有小程式在跑，仍然要讓人授權
+      $("elevBox").hidden = "engine" in s ? etw || !!s.helper : stats;
       const max = Math.max(1, ...list.map(p => p.rx + p.tx));
-      let h = "<table><tr><th>程式</th>" + (stats ? "<th>⬇ 下載</th><th>⬆ 上傳</th>" : "") + "<th>連線</th><th>UDP</th><th>連線對象</th></tr>";
+      let h = "<table><tr><th>程式</th>" + (stats ? "<th>⬇ 下載</th><th>⬆ 上傳</th><th>1 分鐘平均</th>" : "") + "<th>連線</th><th>UDP</th><th>連線對象</th></tr>";
       list.forEach(p => {
         const hot = v => stats && v > 50000 ? "hot" : "";
         h += "<tr><td>" + esc(p.name) + (p.pids > 1 ? ' <span class="muted">×' + p.pids + "</span>" : "") +
           (stats && p.rx + p.tx > 0 ? '<span class="meter" style="width:' + Math.max(2, (p.rx + p.tx) / max * 100) + '%"></span>' : "") + "</td>" +
-          (stats ? '<td class="' + hot(p.rx) + '">' + (p.na ? "—" : fmtRate(p.rx)) + "</td><td class='" + hot(p.tx) + "'>" + (p.na ? "—" : fmtRate(p.tx)) + "</td>" : "") +
+          (stats ? '<td class="' + hot(p.rx) + '">' + (p.na ? "—" : fmtRate(p.rx)) + "</td><td class='" + hot(p.tx) + "'>" + (p.na ? "—" : fmtRate(p.tx)) + "</td><td>" + (p.na ? "—" : fmtAvg(avg(p.name))) + "</td>" : "") +
           "<td>" + p.conns + "</td><td>" + p.udp + "</td><td>" + p.remote + "</td></tr>";
       });
       $("procTable").innerHTML = h + "</table>" + (list.length ? "" : '<p class="small">目前沒有程式在連網路。</p>');
