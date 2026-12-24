@@ -752,10 +752,13 @@
         const dateEl = document.getElementById("clockDate");
         const timeFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
         const dateFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "long", day: "numeric", weekday: "long" });
+        // 文字有變才寫入，日期一天只變一次，減少重畫
+        let lastT = "", lastD = "";
         function tick() {
             const now = new Date();
-            timeEl.textContent = timeFmt.format(now);
-            dateEl.textContent = dateFmt.format(now);
+            const t = timeFmt.format(now), d = dateFmt.format(now);
+            if (t !== lastT) timeEl.textContent = lastT = t;
+            if (d !== lastD) dateEl.textContent = lastD = d;
             setTimeout(tick, 1000 - (now.getMilliseconds()));
         }
         tick();
