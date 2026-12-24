@@ -263,7 +263,7 @@
 
   if (isExe) {
     // 電腦版：每 2 秒讀一次各程式的連線
-    who.innerHTML = '<p class="small" id="exeNote"></p><div class="acts" id="elevBox" hidden><button type="button" class="btn" id="elev">📊 顯示即時流量（需要系統管理員）</button><span class="msg" id="elevMsg"></span></div><label class="small" id="cmpBox" hidden><input type="checkbox" id="cmp"> 比照資源監視器（同樣的算法和單位，方便核對）</label><div id="procTable"></div>';
+    who.innerHTML = '<p class="small" id="exeNote"></p><div class="acts" id="elevBox" hidden><button type="button" class="btn" id="elev">📊 顯示即時流量（需要系統管理員）</button><span class="msg" id="elevMsg"></span></div><label class="small" id="cmpBox" hidden><input type="checkbox" id="cmp"> 比照資源監視器（同樣的算法和單位，方便核對）</label><div id="procTable"></div><p class="small" id="nicCheck"></p>';
     $("cmp").checked = localStorage.getItem("zzNetCmp") === "1";
     $("cmp").addEventListener("change", () => { localStorage.setItem("zzNetCmp", $("cmp").checked ? "1" : "0"); if (lastSnap) draw(lastSnap); });
     let lastSnap = null;
@@ -275,7 +275,7 @@
       const now = Date.now(), sec = s.elapsed > 0 && s.elapsed < 30 ? s.elapsed : 0;
       // 打開這頁本身會下載網頁，前 3 秒的讀數不留，不然自己會排第一名一整分鐘
       if (!settled && performance.now() > 3000) { settled = true; hist = []; }
-      hist.push({ t: now, sec, m: new Map((s.procs || []).map(p => [p.name, { ...p, rx: p.rx * sec, tx: p.tx * sec, allRx: (p.rx + (p.localRx || 0)) * sec, allTx: (p.tx + (p.localTx || 0)) * sec }])) });
+      hist.push({ t: now, sec, nicRx: (s.nicRx || 0) * sec, nicTx: (s.nicTx || 0) * sec, m: new Map((s.procs || []).map(p => [p.name, { ...p, rx: p.rx * sec, tx: p.tx * sec, allRx: (p.rx + (p.localRx || 0)) * sec, allTx: (p.tx + (p.localTx || 0)) * sec }])) });
       hist = hist.filter(x => now - x.t < 60000);
       const rate = (rows, name, key) => {
         const span = rows.reduce((a, x) => a + x.sec, 0);
@@ -284,12 +284,13 @@
       // 這一分鐘出現過的程式都列入，剛斷線的才不會忽然消失
       const all = new Map();
       hist.forEach(x => x.m.forEach((p, name) => all.set(name, x === hist[hist.length - 1] ? p : { ...p, conns: 0, udp: 0, remote: 0, pids: 1 })));
-      const last = hist.slice(-3);
+      const last = hist.slice(-3), span = hist.reduce((a, x) => a + x.sec, 0);
+      const nic = key => span ? hist.reduce((a, x) => a + x[key], 0) / span : 0;
       return {
-        span: hist.reduce((a, x) => a + x.sec, 0),
+        span, nicRx: nic("nicRx"), nicTx: nic("nicTx"),
         list: [...all].map(([name, p]) => {
           const r = { name, pids: p.pids, conns: p.conns, udp: p.udp, remote: p.remote, na: p.na, rx: rate(last, name, "rx"), tx: rate(last, name, "tx") };
-          r.avg = rate(hist, name, "rx") + rate(hist, name, "tx");
+          r.avgRx = rate(hist, name, "rx"); r.avgTx = rate(hist, name, "tx"); r.avg = r.avgRx + r.avgTx;
           r.allRx = rate(hist, name, "allRx"); r.allTx = rate(hist, name, "allTx");
           return r;
         })
@@ -312,6 +313,10 @@
     }
     function draw({ s, h60 }) {
       const stats = !!s.stats, etw = s.engine === "etw";
+      // 拿網路卡的實際收發量來驗證：各程式加起來應該跟網路卡差不多
+      const sum = key => h60.list.reduce((a, p) => a + p[key], 0);
+      $("nicCheck").textContent = !etw || !s.noLoop ? "" : h60.span < 56 ? "跟網路卡核對：收集滿 1 分鐘後顯示。"
+        : "跟網路卡核對（1 分鐘平均）：各程式加總 ⬇ " + fmtRate(sum("avgRx")) + "　⬆ " + fmtRate(sum("avgTx")) + "，網路卡實際 ⬇ " + fmtRate(h60.nicRx) + "　⬆ " + fmtRate(h60.nicTx) + "。網路卡連封包標頭也算，會高一點。";
       let list = h60.list, idle = [];
       if (stats) list.sort((a, b) => b.avg - a.avg || b.rx + b.tx - a.rx - a.tx || b.conns - a.conns);
       else list = list.filter(p => p.conns || p.udp);
