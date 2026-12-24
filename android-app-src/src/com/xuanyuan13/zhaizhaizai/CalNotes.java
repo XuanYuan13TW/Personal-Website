@@ -25,7 +25,7 @@ import java.util.TimeZone;
  */
 public class CalNotes {
     static final String FIRE = "com.xuanyuan13.zhaizhaizai.CALNOTE";
-    static final int HOUR = 8, REQ = 7100, NOTE_BASE = 7200;
+    static final int HOUR = 8, REQ = 7100, NOTE_BASE = 8000;   // 通知編號 8000～8255，避開鬧鐘 7200 和月經日記 7401
 
     static SharedPreferences p(Context c) { return c.getSharedPreferences("calnotes", Context.MODE_PRIVATE); }
 

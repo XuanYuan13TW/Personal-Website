@@ -73,12 +73,14 @@ function getContentData() {
             const ln = val('f-vc-ln'), fn = val('f-vc-fn');
             if (!ln && !fn) return '';
             let v = 'BEGIN:VCARD\nVERSION:3.0\n';
-            v += `N:${ln};${fn};;;\n`;
-            v += `FN:${fn} ${ln}\n`;
-            if (val('f-vc-org')) v += `ORG:${val('f-vc-org')}\n`;
+            // 中文姓名連在一起寫「姓名」，英文姓名寫「名 姓」
+            const full = /[\u3400-\u9fff]/.test(ln + fn) ? ln + fn : (fn + ' ' + ln).trim();
+            v += `N:${escCard(ln)};${escCard(fn)};;;\n`;
+            v += `FN:${escCard(full)}\n`;
+            if (val('f-vc-org')) v += `ORG:${escCard(val('f-vc-org'))}\n`;
             if (val('f-vc-email')) v += `EMAIL:${val('f-vc-email')}\n`;
             if (val('f-vc-tel')) v += `TEL:${val('f-vc-tel')}\n`;
-            if (val('f-vc-addr')) v += `ADR:;;${val('f-vc-addr')};;;;\n`;
+            if (val('f-vc-addr')) v += `ADR:;;${escCard(val('f-vc-addr'))};;;;\n`;
             if (val('f-vc-url')) v += `URL:${val('f-vc-url')}\n`;
             v += 'END:VCARD';
             return v;
@@ -89,11 +91,11 @@ function getContentData() {
             const sd = val('f-cal-sd'), st = val('f-cal-st');
             const ed = val('f-cal-ed'), et = val('f-cal-et');
             let v = 'BEGIN:VEVENT\n';
-            v += `SUMMARY:${title}\n`;
+            v += `SUMMARY:${escCard(title)}\n`;
             if (sd) v += `DTSTART:${icalDate(sd, st)}\n`;
             if (ed) v += `DTEND:${icalDate(ed, et)}\n`;
-            if (val('f-cal-loc')) v += `LOCATION:${val('f-cal-loc')}\n`;
-            if (val('f-cal-desc')) v += `DESCRIPTION:${val('f-cal-desc')}\n`;
+            if (val('f-cal-loc')) v += `LOCATION:${escCard(val('f-cal-loc'))}\n`;
+            if (val('f-cal-desc')) v += `DESCRIPTION:${escCard(val('f-cal-desc'))}\n`;
             v += 'END:VEVENT';
             return v;
         }
@@ -123,8 +125,18 @@ function getContentData() {
 
 function val(id) { return document.getElementById(id).value.trim(); }
 
+// 名片和行事曆格式裡，反斜線、逗號、分號、換行要跳脫，不然內容會被切斷
+function escCard(s) { return s.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r?\n/g, '\\n'); }
+
+// QR 套件只取每個字的最低 8 位元，中文會變亂碼，所以先轉成 UTF-8 再交給套件
+function toUtf8(s) {
+    let out = '';
+    new TextEncoder().encode(s).forEach(b => { out += String.fromCharCode(b); });
+    return out;
+}
+
 function escWifi(s) {
-    return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/:/g, '\\:').replace(/"/g, '\\"');
+    return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/:/g, '\\:').replace(/,/g, '\\,').replace(/"/g, '\\"');
 }
 
 function icalDate(date, time) {
@@ -155,7 +167,7 @@ function getQROptions() {
     const opts = {
         width: size,
         height: size,
-        data: data,
+        data: toUtf8(data),
         margin: margin,
         qrOptions: {
             errorCorrectionLevel: ec
@@ -203,12 +215,17 @@ function updateQR() {
 
     const opts = getQROptions();
 
-    if (!qrCode) {
-        container.innerHTML = '';
-        qrCode = new QRCodeStyling(opts);
-        qrCode.append(container);
-    } else {
-        qrCode.update(opts);
+    try {
+        if (!qrCode) {
+            container.innerHTML = '';
+            qrCode = new QRCodeStyling(opts);
+            qrCode.append(container);
+        } else {
+            qrCode.update(opts);
+        }
+    } catch (e) {   // 超過 QR 碼容量，套件會丟出錯誤
+        container.innerHTML = '<div class="qr-placeholder">內容太長，QR 碼放不下。請縮短內容，或把容錯率調低。</div>';
+        qrCode = null;
     }
 }
 
@@ -265,8 +282,11 @@ function downloadQR(ext) {
 // ══════════════════════════════════
 //  Scanning — Camera
 // ══════════════════════════════════
+let cameraOpening = false;
 async function toggleCamera() {
     if (cameraActive) { stopCamera(); return; }
+    if (cameraOpening) return;   // 連按兩下會開兩次相機，其中一個關不掉
+    cameraOpening = true;
     const video = document.getElementById('camera-video');
     const btn = document.getElementById('btn-camera');
     try {
@@ -280,8 +300,10 @@ async function toggleCamera() {
         btn.textContent = '⏹ 停止掃描';
         scanCameraFrame();
     } catch (err) {
+        stopCamera();
         toast('無法開啟相機：' + err.message, 'warning');
     }
+    cameraOpening = false;
 }
 
 function stopCamera() {
@@ -382,6 +404,7 @@ async function scanCameraFrame() {
 // ══════════════════════════════════
 function scanFile(event) {
     const file = event.target.files[0];
+    event.target.value = '';   // 清掉才能再選同一張圖
     if (!file) return;
     decodeFromBlob(file);
 }
@@ -436,6 +459,8 @@ function showScanResult(text) {
     const linkBtn = document.getElementById('btn-open-link');
     input.value = text;
     box.classList.add('show');
+    input.style.height = 'auto';   // 名片、行事曆有很多行，框跟著內容變高
+    input.style.height = input.scrollHeight + 4 + 'px';
     linkBtn.style.display = isURL(text) ? 'inline-block' : 'none';
     toast('QR 碼解析成功！', 'success');
 }
@@ -443,7 +468,7 @@ function showScanResult(text) {
 function copyDecoded() {
     const text = document.getElementById('decoded-text').value;
     if (!text) return;
-    navigator.clipboard.writeText(text).then(() => toast('已複製', 'success'));
+    navigator.clipboard.writeText(text).then(() => toast('已複製', 'success'), () => toast('複製失敗，請長按文字自己複製', 'warning'));
 }
 
 function openDecoded() {

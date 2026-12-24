@@ -463,7 +463,7 @@
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
     <script src="js/theme.js?v=20261224r"></script>
-    <script src="js/ask.js?v=20261221a"></script>
+    <script src="js/ask.js?v=20261225a"></script>
     <script>if (window.__zzWallpaper) document.documentElement.classList.add("zz-wall");</script>
     <style>
         /* 電腦版桌布模式：不顯示導覽列目錄和頁尾，只留首頁內容 */
@@ -1104,6 +1104,21 @@
         yearSel.addEventListener("change", () => { vy = +yearSel.value; render(); });
         monSel.addEventListener("change", () => { vm = +monSel.value; render(); });
         render();
+        // 開著過了午夜：今天的框換到新的一天，原本停在當月的話也跟著換月（正在看或寫備註就等關掉再換）
+        let shown = todayKey();
+        setInterval(() => {
+            const t = todayKey();
+            if (t === shown || !tip.hidden) return;
+            const [oy, om] = shown.split("-").map(Number);
+            if (vy === oy && vm === om) [vy, vm] = t.split("-").map(Number);
+            shown = t; render();
+        }, 30000);
+        // 另一個視窗（例如電腦版和桌布同時開著）改了備註，這裡跟著換，才不會用舊的蓋掉新的
+        window.addEventListener("storage", e => {
+            if (e.key !== "zzCalNotes") return;
+            try { notes = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; }
+            if (tip.hidden) render();
+        });
         // 網址 #cal=YYYY-MM-DD（手機小工具「編輯備註」）：跳到那個月並打開那天的提示框
         function openFromHash() {
             const mt = /^#cal=(\d{4})-(\d{2})-(\d{2})(?:&edit)?$/.exec(location.hash);
@@ -1267,6 +1282,7 @@
                     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(peak, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.15);
                     o.start(at); o.stop(at + 0.16);
                 });
+                setTimeout(() => ac.close(), 4000);   // 響完就關，一直留著會越積越多
             } catch (e) {}
         }
         function draw() { timeEl.textContent = fmt(remain); document.title = running ? "⏳ " + fmt(remain) : baseTitle; }
@@ -1782,7 +1798,9 @@
             const names = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
             const year = new Date().getFullYear();
             box.innerHTML = "";
-            week.filter(w => w[0] >= todayKey || todayKey > "12/24" && w[0] < "01/08").forEach(w => {
+            // 比日期時要跨年：1 月看到的 12/31 是昨天，12 月看到的 01/01 是明年
+            const past = k => { const a = +k.slice(0, 2), b = +todayKey.slice(0, 2); return Math.abs(a - b) > 6 ? a > b : k < todayKey; };
+            week.filter(w => !past(w[0])).forEach(w => {
                 const [m, d] = w[0].split("/").map(Number);
                 const y = m < new Date().getMonth() + 1 ? year + 1 : year;
                 const el = document.createElement("div");
@@ -1823,10 +1841,13 @@
             Object.keys(data.counties[selC.value] || {}).forEach(n => selT.add(new Option(n, n)));
             if (keep && data.counties[selC.value][keep]) selT.value = keep;
         }
-        fetch("data/weather.json", { cache: "no-cache" })
+        const load = () => fetch("data/weather.json", { cache: "no-cache" })
             .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(j => {
-                data = j;
+                const first = !data;
+                data = j; live = null;
+                if (!first) return show();
+                selC.hidden = selT.hidden = false;
                 Object.keys(j.counties).forEach(n => selC.add(new Option(n, n)));
                 let c = localStorage.getItem("wxCounty"), t = localStorage.getItem("wxTown");
                 if (!c || !j.counties[c]) { c = "臺北市"; t = "中正區"; }
@@ -1839,7 +1860,14 @@
                 selC.addEventListener("change", () => { fillTowns(); save(); show(); });
                 selT.addEventListener("change", () => { save(); show(); });
             })
-            .catch(() => { $("wxText").textContent = "天氣資料準備中"; selC.hidden = selT.hidden = true; });
+            .catch(() => { if (data) return; $("wxText").textContent = "天氣資料準備中"; selC.hidden = selT.hidden = true; });
+        // 首頁常常整天開著（電腦版、桌布），每 30 分鐘換一次資料，看不到的分頁等切回來再換
+        let got = Date.now();
+        const again = () => { if (document.hidden || Date.now() - got < 29 * 60e3) return; got = Date.now(); load(); };
+        load();
+        setInterval(again, 60000);
+        document.addEventListener("visibilitychange", again);
+        window.addEventListener("online", () => { if (!data) load(); });
     })();
 
     // 背景標語：逐漸浮現，停留一陣子後化為沙子飄散，不斷循環

@@ -304,6 +304,7 @@
         <button class="mode-btn" data-group="width" data-mode="hw2fw">半形 → 全形</button>
       </div>
       <p class="muted">簡轉繁，繁轉簡，二選一。全轉半，半轉全，二選一。</p>
+      <p class="muted" id="ccWarn" hidden style="color:#ff9d8a;">簡繁字庫沒有載入，目前不會轉換。請確認網路後重新整理頁面。</p>
     </section>
   </main>
 
@@ -373,6 +374,7 @@
 
     const convert = () => {
       let text = $in.value || '';
+      document.getElementById('ccWarn').hidden = !scMode || ensureOpenCC();
       if (scMode === 't2s' && convT2S) text = convT2S(text);
       if (scMode === 's2t' && convS2T) text = convS2T(text);
       if (widthMode === 'fw2hw') text = toHalfWidth(text);
@@ -425,8 +427,6 @@
 
     document.getElementById('btnPasteConvert').onclick = async () => {
       try {
-        $in.value = '';
-        $out.value = '';
         const pasteText = await navigator.clipboard.readText();
         $in.value = pasteText;
         convert();
@@ -449,6 +449,7 @@
 
     
   </script>
+<script src="../../js/app-bridge.js?v=20261225a"></script>
 <script src="../../js/back-to-top.js"></script>
 </body>
 </html>

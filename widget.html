@@ -186,6 +186,10 @@
     if (inApp) window.widgetFold(c);
   };
 
+  // 碼錶或倒數在用時告訴電腦版程式，自動更新先不要重開
+  const busy = {};
+  function setBusy(k, on) { busy[k] = on; if (typeof window.widgetBusy === "function") window.widgetBusy(!!(busy.sw || busy.cd)); }
+
   // 時鐘
   const tf = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
   const df = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" });
@@ -216,10 +220,10 @@
     const draw = () => { $("swT").textContent = fmt(now()); if (run) raf = requestAnimationFrame(draw); };
     $("swGo").onclick = () => {
       if (run) { el = now(); run = false; cancelAnimationFrame(raf); $("swGo").textContent = "繼續"; $("swLap").disabled = true; }
-      else { st = performance.now(); run = true; $("swGo").textContent = "暫停"; $("swLap").disabled = false; $("swStop").disabled = false; draw(); }
+      else { st = performance.now(); run = true; $("swGo").textContent = "暫停"; $("swLap").disabled = false; $("swStop").disabled = false; draw(); setBusy("sw", true); }
     };
     $("swLap").onclick = () => { const t = now(); n++; const li = document.createElement("li"); li.innerHTML = "<span>第 " + n + " 段</span><span>" + fmt(t - last) + "</span><span>" + fmt(t) + "</span>"; $("swLaps").prepend(li); last = t; };
-    $("swStop").onclick = () => { run = false; cancelAnimationFrame(raf); el = last = n = 0; $("swT").textContent = fmt(0); $("swLaps").innerHTML = ""; $("swGo").textContent = "開始"; $("swLap").disabled = $("swStop").disabled = true; };
+    $("swStop").onclick = () => { setBusy("sw", false); run = false; cancelAnimationFrame(raf); el = last = n = 0; $("swT").textContent = fmt(0); $("swLaps").innerHTML = ""; $("swGo").textContent = "開始"; $("swLap").disabled = $("swStop").disabled = true; };
   })();
 
   // 倒數計時
@@ -228,12 +232,12 @@
     const fmt = ms => { const t = Math.ceil(ms / 1000); return p2(Math.floor(t / 3600)) + ":" + p2(Math.floor(t / 60) % 60) + ":" + p2(t % 60); };
     const cl = (id, m) => Math.min(m, Math.max(0, Math.floor(+$(id).value || 0)));
     function beep() {
-      try { const ac = new AudioContext(); for (let k = 0; k < 4; k++) [0, .18].forEach(t => { const at = ac.currentTime + k * .8 + t, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 988; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.35, at + .02); g.gain.exponentialRampToValueAtTime(.0001, at + .15); o.start(at); o.stop(at + .16); }); } catch (e) {}
+      try { const ac = new AudioContext(); for (let k = 0; k < 4; k++) [0, .18].forEach(t => { const at = ac.currentTime + k * .8 + t, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 988; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.35, at + .02); g.gain.exponentialRampToValueAtTime(.0001, at + .15); o.start(at); o.stop(at + .16); }); setTimeout(() => ac.close(), 4000); } catch (e) {}
     }
     function tick() {
       remain = Math.max(0, end - Date.now()); $("cdT").textContent = fmt(remain);
       if (remain <= 0) {
-        clearInterval(timer); run = false; $("p-cd").classList.add("done"); beep();
+        clearInterval(timer); run = false; setBusy("cd", false); $("p-cd").classList.add("done"); beep();
         $("cdGo").textContent = "開始"; $("cdGo").disabled = true;
         // 時間到時，收合狀態會自動展開並切到倒數分頁
         if (document.body.classList.contains("collapsed")) $("wFold").click();
@@ -244,9 +248,9 @@
     $("cdGo").onclick = () => {
       if (run) { clearInterval(timer); run = false; remain = Math.max(0, end - Date.now()); $("cdGo").textContent = "繼續"; return; }
       if (!total) { total = remain = (cl("cdH", 99) * 3600 + cl("cdM", 59) * 60 + cl("cdS", 59)) * 1000; if (!total) return; $("cdIn").hidden = true; $("cdT").hidden = false; $("cdReset").disabled = false; }
-      $("p-cd").classList.remove("done"); run = true; end = Date.now() + remain; timer = setInterval(tick, 200); $("cdGo").textContent = "暫停"; tick();
+      $("p-cd").classList.remove("done"); run = true; end = Date.now() + remain; timer = setInterval(tick, 200); $("cdGo").textContent = "暫停"; setBusy("cd", true); tick();
     };
-    $("cdReset").onclick = () => { clearInterval(timer); run = false; total = remain = 0; $("p-cd").classList.remove("done"); $("cdIn").hidden = false; $("cdT").hidden = true; $("cdGo").textContent = "開始"; $("cdGo").disabled = false; $("cdReset").disabled = true; };
+    $("cdReset").onclick = () => { setBusy("cd", false); clearInterval(timer); run = false; total = remain = 0; $("p-cd").classList.remove("done"); $("cdIn").hidden = false; $("cdT").hidden = true; $("cdGo").textContent = "開始"; $("cdGo").disabled = false; $("cdReset").disabled = true; };
     $("cdIn").addEventListener("keydown", e => { if (e.key === "Enter") $("cdGo").click(); });
   })();
 
@@ -254,7 +258,7 @@
   (function () {
     const H = window.TW_HOLIDAYS || {}, W = ["日", "一", "二", "三", "四", "五", "六"];
     const tk = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    let [y, m] = tk().split("-").map(Number);
+    let [y, m] = tk().split("-").map(Number), shown = tk();
     function render() {
       $("calTitle").textContent = y + " 年 " + m + " 月"; $("calInfo").textContent = "點日期看是什麼日子";
       const box = $("calDays"); box.innerHTML = "";
@@ -275,6 +279,14 @@
     $("calPrev").onclick = () => { if (--m < 1) { m = 12; y--; } render(); };
     $("calNext").onclick = () => { if (++m > 12) { m = 1; y++; } render(); };
     render();
+    // 開著過了午夜：今天的框換到新的一天，原本停在當月的話也跟著換月
+    setInterval(() => {
+      const t = tk();
+      if (t === shown) return;
+      const [oy, om] = shown.split("-").map(Number);
+      if (y === oy && m === om) [y, m] = t.split("-").map(Number);
+      shown = t; render();
+    }, 30000);
   })();
 
   // 設定（只有電腦版程式能設定）
@@ -319,17 +331,18 @@
       const t = (data.counties[selC.value] || {})[selT.value];
       if (!t) return;
       $("wxTemp").textContent = has(t.temp) ? Math.round(t.temp) + "°" : "--";
-      const code = t.week && t.week[0] ? t.week[0][1] : 0;
-      $("wxText").textContent = (code ? icon(code) + " " : "") + (t.weather || "");
       $("wxRange").textContent = (has(t.minT) && has(t.maxT) ? Math.round(t.minT) + "° ～ " + Math.round(t.maxT) + "°" : "") + (t.ci ? "　" + t.ci : "");
       $("wxHum").textContent = has(t.humidity) ? t.humidity + "%" : "--";
       $("wxPop").textContent = has(t.pop) ? t.pop + "%" : "--";
       $("wxRain").textContent = has(t.rain) ? t.rain + "mm" : "--";
       $("wxUv").textContent = has(t.uv) ? Math.round(t.uv) + " " + UV.find(([m]) => t.uv >= m)[1].replace("級", "") : "--";
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date()).slice(5).replace("-", "/");
-      const now = new Date();
+      const now = new Date(), code = ((t.week || []).find(w => w[0] === today) || (t.week || [])[0] || [])[1];
+      $("wxText").textContent = (code ? icon(code) + " " : "") + (t.weather || "");
       $("wxWeek").innerHTML = "";
-      (t.week || []).filter(w => w[0] >= today || (today.startsWith("12") && w[0].startsWith("01"))).forEach(w => {
+      // 比日期時要跨年：1 月看到的 12/31 是昨天，12 月看到的 01/01 是明年
+      const past = k => { const a = +k.slice(0, 2), b = +today.slice(0, 2); return Math.abs(a - b) > 6 ? a > b : k < today; };
+      (t.week || []).filter(w => !past(w[0])).forEach(w => {
         const [m, d] = w[0].split("/").map(Number);
         const y = now.getFullYear() + (m < now.getMonth() + 1 ? 1 : 0);
         const row = document.createElement("div");
@@ -350,7 +363,7 @@
       if (keep && data.counties[selC.value][keep]) selT.value = keep;
     }
     function load() {
-      fetch("data/weather.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => {
+      fetch("data/weather.json", { cache: "no-cache" }).then(r => r.json()).then(j => {
         const first = !data;
         data = j;
         if (first) {

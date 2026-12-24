@@ -114,7 +114,7 @@
 
         .result-box { margin-top: 16px; display: none; } .result-box.show { display: block; }
         .result-row { display: flex; gap: 8px; align-items: center; }
-        .result-row input { flex: 1; padding: 10px; font-size: .9rem; }
+        .result-row textarea { flex: 1; min-height: 44px; max-height: 220px; padding: 10px; font-size: .9rem; line-height: 1.5; resize: none; }
         .result-actions { display: flex; gap: 8px; margin-top: 8px; justify-content: center; }
 
         #toast { position: fixed; top: 18px; right: 18px; padding: 12px 20px; border-radius: 6px; color: #fff; font-size: .85rem; z-index: 9999; opacity: 0; transition: opacity .3s; pointer-events: none; }
@@ -220,7 +220,7 @@
             </div>
             <div class="scan-file"><input type="file" id="scan-file-input" accept="image/*" onchange="scanFile(event)"></div>
             <div class="result-box" id="scan-result">
-                <div class="result-row"><input type="text" id="decoded-text" readonly placeholder="解析結果"><button class="dl-btn" onclick="copyDecoded()">複製</button></div>
+                <div class="result-row"><textarea id="decoded-text" rows="1" readonly placeholder="解析結果"></textarea><button class="dl-btn" onclick="copyDecoded()">複製</button></div>
                 <div class="result-actions"><button class="sm-btn" id="btn-open-link" onclick="openDecoded()" style="display:none">🔗 開啟連結</button><button class="sm-btn" onclick="useAsContent()">⬅ 用此內容產生 QR 碼</button></div>
             </div>
         </div>
@@ -246,7 +246,8 @@
 <script src="vendor/qr-code-styling.js"></script>
 <script src="vendor/zxing.min.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="script.js"></script>
+<script src="script.js?v=20261225b"></script>
+<script src="../../js/app-bridge.js?v=20261225a"></script>
 <script src="../../js/back-to-top.js"></script>
 </body>
 </html>

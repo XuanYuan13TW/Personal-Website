@@ -317,8 +317,7 @@ For more information, please refer to <https://unlicense.org>
 
     // 重置格式按鈕功能
     resetBtn.addEventListener('click', () => {
-        const text = textarea.textContent;
-        textarea.innerHTML = text;
+        textarea.innerText = textarea.innerText;   // 只拿掉顏色，換行和 < > 照原樣留著
     });
 
     // 一些基本的 HTML 轉義，避免貼上的內容破壞格式
@@ -329,7 +328,7 @@ For more information, please refer to <https://unlicense.org>
 
     // 處理 Enter 鍵
     document.addEventListener('keydown', event => {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && event.target === textarea) {
             document.execCommand('insertLineBreak')
             event.preventDefault()
         }
@@ -446,5 +445,6 @@ For more information, please refer to <https://unlicense.org>
     <p class="site-footer-copy">&copy; 2026 宅宅仔十三</p>
 </footer>
 
+<script src="../../js/app-bridge.js?v=20261225a"></script>
 <script src="../../js/back-to-top.js"></script>
 </body></html>

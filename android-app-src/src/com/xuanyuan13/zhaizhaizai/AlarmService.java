@@ -61,7 +61,7 @@ public class AlarmService extends Service {
         String js = intent == null ? null : intent.getStringExtra("alarm");
         JSONObject al;
         try { al = new JSONObject(js); } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
-        stopRing();
+        stopRing(false);
         current = al;
         Notification n = note(al);
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
@@ -198,7 +198,10 @@ public class AlarmService extends Service {
         return PendingIntent.getBroadcast(c, 7004, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    void stopRing() {
+    void stopRing() { stopRing(true); }
+
+    /** close：順便關掉響鈴畫面。換下一個鬧鐘接著響時不關，畫面會自己換內容。 */
+    void stopRing(boolean close) {
         h.removeCallbacks(tick);
         if (boost != null) { boost.release(); boost = null; }
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
@@ -211,7 +214,7 @@ public class AlarmService extends Service {
         if (wake != null && wake.isHeld()) wake.release();
         wake = null;
         current = null;
-        sendBroadcast(new Intent(AlarmActivity.CLOSE).setPackage(getPackageName()));
+        if (close) sendBroadcast(new Intent(AlarmActivity.CLOSE).setPackage(getPackageName()));
     }
 
     @Override
@@ -248,6 +251,18 @@ public class AlarmService extends Service {
             b.addAction(new Notification.Action.Builder(null, "貪睡 " + al.optInt("snooze", 5) + " 分鐘", svc(this, SNOOZE, 7006)).build());
         b.addAction(new Notification.Action.Builder(null, "關閉", svc(this, DISMISS, 7007)).build());
         return b.build();
+    }
+
+    /** 響鈴服務開不起來時，改用一般通知提醒。 */
+    static void fallback(Context c, JSONObject al) {
+        String label = al.optString("label", "");
+        Notification n = builder(c).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("鬧鐘 " + String.format(java.util.Locale.US, "%02d:%02d", al.optInt("h"), al.optInt("m")))
+                .setContentText(label.isEmpty() ? "時間到了" : label)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setAutoCancel(true)
+                .setContentIntent(W.open(c, 7003, "tools/alarm/")).build();
+        ((NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).notify(NOTE_ID + 1, n);
     }
 
     /** 貪睡、關閉按鈕送廣播給 AlarmReceiver，再交給正在響的服務。 */

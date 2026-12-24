@@ -20,6 +20,7 @@ public class StopwatchWidget extends AppWidgetProvider {
     public void onReceive(Context c, Intent intent) {
         super.onReceive(c, intent);
         String a = intent.getAction();
+        if (TOGGLE.equals(a) || RESET.equals(a)) W.syncBoot(c);
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();
         boolean running = p.getBoolean("sw_run", false);
@@ -28,6 +29,7 @@ public class StopwatchWidget extends AppWidgetProvider {
                 p.edit().putBoolean("sw_run", false).putLong("sw_elapsed", now - p.getLong("sw_base", now)).apply();
             } else {
                 p.edit().putBoolean("sw_run", true).putLong("sw_base", now - p.getLong("sw_elapsed", 0)).apply();
+                W.noteClock(c);
             }
             render(c);
         } else if (RESET.equals(a)) {
@@ -53,6 +55,7 @@ public class StopwatchWidget extends AppWidgetProvider {
     }
 
     static void render(Context c) {
+        W.syncBoot(c);
         try { ComboWidget.renderAll(c); } catch (Throwable ignored) { }
         try { TimerComboWidget.renderAll(c); } catch (Throwable ignored) { }
         SharedPreferences p = W.prefs(c);

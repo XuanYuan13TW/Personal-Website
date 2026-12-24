@@ -691,6 +691,12 @@ function drawTextDecoration(xStart, xEnd, y, color, thickness) {
     ctx.restore();
 }
 
+// 圖片縮小顯示時，外框和控制點跟著放大，大張照片才看得到、按得到
+function uiScale() {
+    const w = canvas.getBoundingClientRect().width / state.view.scale;
+    return w ? Math.max(1, canvas.width / w) : 1;
+}
+
 function drawBox(box, drawHandles) {
     const m = getBoxMetrics(box);
     const pad = Math.max(0, box.padding);
@@ -743,14 +749,15 @@ function drawBox(box, drawHandles) {
     });
 
     if (drawHandles) {
+        const k = uiScale();
         ctx.save();
         ctx.shadowColor = "transparent";
         ctx.strokeStyle = "rgba(245,222,179,0.95)";
-        ctx.setLineDash([8, 6]);
-        ctx.lineWidth = 2;
+        ctx.setLineDash([8 * k, 6 * k]);
+        ctx.lineWidth = 2 * k;
         ctx.strokeRect(m.x, m.y, m.w, m.h);
         ctx.setLineDash([]);
-        const hs = 14;
+        const hs = 14 * k;
         ctx.fillStyle = "#F5DEB3";
         ctx.fillRect(m.x + m.w - hs / 2, m.y + m.h - hs / 2, hs, hs);
         ctx.restore();
@@ -908,13 +915,13 @@ controls.downloadBtn.addEventListener("click", () => {
     render(true);
 });
 
-canvas.addEventListener("mousedown", e => {
-    if (e.button !== 0) return;
-    if (!state.img) return;
+// 按在文字框上回傳 true（開始拖曳或縮放），按在空白處回傳 false
+function beginDrag(e, touch) {
+    if (!state.img) return false;
 
     const p = getCanvasPoint(e);
     const active = getActiveBox();
-    if (!active) return;
+    if (!active) return false;
 
     let hitBox = null;
     for (let i = state.boxes.length - 1; i >= 0; i--) {
@@ -924,9 +931,9 @@ canvas.addEventListener("mousedown", e => {
     }
     if (hitBox && hitBox.id !== state.activeBoxId) setActiveBox(hitBox.id);
     const target = getActiveBox();
-    if (!target) return;
+    if (!target) return false;
     const m = getBoxMetrics(target);
-    const hs = 16;
+    const hs = (touch ? 26 : 16) * uiScale();
     const onResize = p.x >= m.x + m.w - hs && p.x <= m.x + m.w + hs && p.y >= m.y + m.h - hs && p.y <= m.y + m.h + hs;
     const inside = p.x >= m.x && p.x <= m.x + m.w && p.y >= m.y && p.y <= m.y + m.h;
     if (inside || onResize) {
@@ -934,8 +941,13 @@ canvas.addEventListener("mousedown", e => {
         state.interaction.startX = p.x;
         state.interaction.startY = p.y;
         state.interaction.base = { ...target };
-        return;
+        return true;
     }
+    return false;
+}
+
+canvas.addEventListener("mousedown", e => {
+    if (e.button !== 0 || !state.img || beginDrag(e, false)) return;
 
     // 空白區按下即拖移預覽畫面
     state.view.isPanning = true;
@@ -945,7 +957,7 @@ canvas.addEventListener("mousedown", e => {
     state.view.panBaseY = state.view.offsetY;
 });
 
-window.addEventListener("mousemove", e => {
+function moveDrag(e) {
     if (state.view.isPanning) {
         state.view.offsetX = state.view.panBaseX + (e.clientX - state.view.panStartX);
         state.view.offsetY = state.view.panBaseY + (e.clientY - state.view.panStartY);
@@ -971,12 +983,26 @@ window.addEventListener("mousemove", e => {
     }
     syncControlsFromBox(box);
     render();
-});
+}
 
-window.addEventListener("mouseup", () => {
+function endDrag() {
     state.interaction.mode = null;
     state.view.isPanning = false;
-});
+}
+window.addEventListener("mousemove", moveDrag);
+window.addEventListener("mouseup", endDrag);
+
+// 手機：手指按在文字框上拖曳，按在其他地方照常捲動頁面
+canvas.addEventListener("touchstart", e => {
+    if (e.touches.length === 1 && beginDrag(e.touches[0], true)) e.preventDefault();
+}, { passive: false });
+canvas.addEventListener("touchmove", e => {
+    if (!state.interaction.mode) return;
+    e.preventDefault();
+    moveDrag(e.touches[0]);
+}, { passive: false });
+canvas.addEventListener("touchend", endDrag);
+canvas.addEventListener("touchcancel", endDrag);
 
 previewWrap.addEventListener("wheel", e => {
     if (!state.img) return;
@@ -997,6 +1023,7 @@ controls.resetViewBtn.addEventListener("click", () => {
     applyCanvasTransform();
 });
 </script>
+<script src="../../js/app-bridge.js?v=20261225a"></script>
 <script src="../../js/back-to-top.js"></script>
 </body>
 </html>

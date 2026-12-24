@@ -145,6 +145,16 @@ public class MainActivity extends Activity {
                 return Wallpaper.saveText(MainActivity.this, text, name);
             }
 
+            // 網頁產生的檔案（圖片、壓縮檔）：App 的瀏覽器不會下載，由 js/app-bridge.js 分段傳過來存
+            @android.webkit.JavascriptInterface
+            public String fileBegin(String name, String mime) { return Wallpaper.fileBegin(MainActivity.this, name, mime); }
+
+            @android.webkit.JavascriptInterface
+            public boolean fileChunk(String id, String b64) { return Wallpaper.fileChunk(id, b64); }
+
+            @android.webkit.JavascriptInterface
+            public String fileEnd(String id) { return Wallpaper.fileEnd(MainActivity.this, id); }
+
             @android.webkit.JavascriptInterface
             public boolean saveImage(String b64, String name) {
                 return Wallpaper.save(MainActivity.this, b64, name);

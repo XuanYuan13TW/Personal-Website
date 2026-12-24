@@ -64,7 +64,7 @@ public class DriveActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (b != null && b.getBoolean("started")) { started = true; return; }
+        if (b != null && b.getBoolean("started")) { started = true; closing = b.getBoolean("closing"); return; }
         closing = isOn(this);
         AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(closing ? "🚗 關閉" + NAME : "🚗 開啟" + NAME)
@@ -84,7 +84,7 @@ public class DriveActivity extends Activity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putBoolean("started", started); }
+    protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putBoolean("started", started); o.putBoolean("closing", closing); }
 
     @Override
     protected void onDestroy() {

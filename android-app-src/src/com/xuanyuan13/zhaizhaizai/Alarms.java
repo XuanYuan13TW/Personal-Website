@@ -95,7 +95,11 @@ final class Alarms {
             e.apply();
             // 改了設定，原本的貪睡就取消（避免響到已刪除的鬧鐘）
             JSONObject sn = snooze(c);
-            if (sn != null && find(c, sn.optInt("id")) == null) p(c).edit().remove("snooze").apply();
+            if (sn != null && find(c, sn.optInt("id")) == null) {
+                p(c).edit().remove("snooze").apply();
+                ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(AlarmService.NOTE_ID + 1);
+            }
+            dropOldSkips(c);
         } catch (Exception ignored) { }
         schedule(c);
     }
@@ -162,6 +166,24 @@ final class Alarms {
         s.remove(String.valueOf(id));
         p(c).edit().putString("skips", s.toString()).remove("skip_last").apply();
         schedule(c);
+    }
+
+    /** 鬧鐘刪掉、關掉或改了時間：之前按的「跳過這次」就不算了，不然重新打開也不會響。 */
+    static void dropOldSkips(Context c) {
+        JSONObject s = skips(c);
+        long now = System.currentTimeMillis();
+        java.util.List<String> gone = new java.util.ArrayList<>();
+        for (java.util.Iterator<String> it = s.keys(); it.hasNext(); ) {
+            String k = it.next();
+            JSONObject a = null;
+            try { a = find(c, Integer.parseInt(k)); } catch (Exception ignored) { }
+            if (s.optLong(k) > now && nextOf(a, now, 0) != s.optLong(k)) gone.add(k);
+        }
+        if (gone.isEmpty()) return;
+        for (String k : gone) s.remove(k);
+        SharedPreferences.Editor e = p(c).edit().putString("skips", s.toString());
+        if (!s.has(String.valueOf(p(c).getInt("skip_last", -1)))) e.remove("skip_last");
+        e.apply();
     }
 
     /** 被跳過的那次時間已經過了：清掉紀錄，只響一次的鬧鐘順便關掉。 */

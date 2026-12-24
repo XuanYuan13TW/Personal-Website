@@ -15,7 +15,7 @@
             var sm = w.querySelector("small"); if (sub) sm.textContent = sub; else sm.remove();
             w.querySelector(".ok").textContent = okText || "刪除";
             function end(v) { w.remove(); document.removeEventListener("keydown", key); done(v); }
-            function key(e) { if (e.key === "Escape") end(false); if (e.key === "Enter") end(true); }
+            function key(e) { if (e.key === "Escape") end(false); }   // Enter 交給目前選到的按鈕，預設是「取消」
             w.querySelector(".no").onclick = function () { end(false); };
             w.querySelector(".ok").onclick = function () { end(true); };
             w.onclick = function (e) { if (e.target === w) end(false); };
