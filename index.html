@@ -1931,7 +1931,8 @@
         }
 
         function layout() {
-            dpr = ZZ_PIX ? 1 / ZZ_PX : Math.min(2, window.devicePixelRatio || 1);
+            // 標語像素風：手機字小，格子太粗會看不出字，手機用 1/2、電腦用 1/3 解析度
+            dpr = ZZ_PIX ? (innerWidth < 700 ? 0.5 : 1 / 3) : Math.min(2, window.devicePixelRatio || 1);
             W = hero.clientWidth; H = hero.clientHeight;
             cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
             cv.style.width = W + "px"; cv.style.height = H + "px";
