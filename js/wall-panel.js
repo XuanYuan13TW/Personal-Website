@@ -83,7 +83,19 @@
             const right = document.querySelector(".cal-col");
             if (right) right.style.display = shown(c, "cal") || shown(c, "holiday") ? "" : "none";
         };
-        const start = () => { apply(); setInterval(apply, 3000); setInterval(checkNew, 30 * 60 * 1000); };
+        // 工具太高放不下螢幕時整體縮小（螢幕縮放比例高、字放大後會超出畫面）
+        let zoom = 1;
+        const fit = () => {
+            const row = document.querySelector(".widget-row");
+            if (!row) return;
+            const r = row.getBoundingClientRect();
+            const h = r.height / zoom, top = r.top, room = innerHeight - top - 12;
+            const z = h > room ? Math.max(0.5, Math.floor(room / h * 100) / 100) : 1;
+            if (Math.abs(z - zoom) >= 0.01) { zoom = z; row.style.zoom = z === 1 ? "" : z; }
+        };
+        const tick = () => { apply(); fit(); };
+        const start = () => { tick(); setInterval(tick, 3000); setInterval(checkNew, 30 * 60 * 1000); if (document.fonts) document.fonts.ready.then(fit); };
+        window.addEventListener("resize", fit);
         // 網站改版時自動重新載入：每 30 分鐘比對首頁內容
         let sig = "";
         const checkNew = () => fetch(location.pathname, { cache: "no-store" }).then(r => r.text()).then(t => {
@@ -91,7 +103,7 @@
             if (sig && k !== sig) location.reload(); else sig = k;
         }).catch(() => { });
         setTimeout(checkNew, 5000);
-        window.addEventListener("storage", e => { if (e.key === KEY) apply(); });
+        window.addEventListener("storage", e => { if (e.key === KEY) tick(); });
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
         const css = document.createElement("style");
         css.textContent = ".zz-wallimg .city-scene{display:none!important}";
