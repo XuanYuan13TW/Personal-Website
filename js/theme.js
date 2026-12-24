@@ -5,7 +5,7 @@
     if (me) {
         var l = document.createElement("link");
         l.rel = "stylesheet";
-        l.href = new URL("../css/geo.css?v=20261224d", me).href;
+        l.href = new URL("../css/geo.css?v=20261224e", me).href;
         (document.head || document.documentElement).appendChild(l);
         // 像素字體（Fusion Pixel 繁中，依字元切段，只下載用到的段）
         var f = document.createElement("link");
