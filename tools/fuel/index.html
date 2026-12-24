@@ -29,6 +29,8 @@
     .tabs button { flex: 1; white-space: nowrap; font: inherit; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: .5rem .8rem; cursor: pointer; font-weight: 700; }
     .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
     .pane[hidden], .ref[hidden] { display: none; }
+    #grpPick { font: inherit; color: #fff; background: var(--card2); border: 1px solid var(--accent); border-radius: 999px; padding: .3rem .7rem; color-scheme: dark; }
+    #grpSum { color: var(--accent); margin: 0 0 .3rem; }
     tr.grp td { background: var(--accent-bg); color: var(--accent); font-weight: 700; text-align: left; font-size: .82rem; }
     tr.grp td span { float: right; color: var(--muted); font-weight: 400; }
     .cards { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
@@ -134,7 +136,9 @@
         <button type="button" class="chip on" data-v="all">全部</button>
         <button type="button" class="chip" data-v="month">依月份</button>
         <button type="button" class="chip" data-v="year">依年份</button>
+        <select id="grpPick" hidden aria-label="選擇月份或年份"></select>
       </div>
+      <p class="small" id="grpSum" hidden></p>
       <div class="scroll"><table>
         <thead><tr><th class="l">日期</th><th>金額</th><th>里程</th><th>油品</th><th>這段<br>km/L</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
@@ -297,23 +301,23 @@
     // 表格：新的在上面
     const tb = $("rows"); tb.textContent = "";
     $("empty").hidden = n > 0;
-    // 依年月分類：同一組前面加一列標題和小計（依日期分組，組內照里程由新到舊）
-    let order = [];
-    for (let i = n - 1; i >= 0; i--) order.push(i);
+    // 依月份／年份篩選：只列選到的那個月或那一年
     const gk = r => view === "month" ? r.d.slice(0, 7) : view === "year" ? r.d.slice(0, 4) : "";
-    if (view !== "all") order.sort((a, b) => gk(rs[b]) < gk(rs[a]) ? -1 : gk(rs[b]) > gk(rs[a]) ? 1 : b - a);
-    let curG = null;
+    const pick = $("grpPick");
+    if (view !== "all") {
+      const keys = [...new Set(rs.map(gk))].sort().reverse();
+      if (!keys.includes(pickKey[view])) pickKey[view] = keys[0] || "";
+      pick.textContent = "";
+      keys.forEach(k => pick.add(new Option(view === "month" ? k.slice(0, 4) + " 年 " + (+k.slice(5)) + " 月" : k + " 年", k, false, k === pickKey[view])));
+    }
+    pick.hidden = view === "all" || !n;
+    const order = [];
+    for (let i = n - 1; i >= 0; i--) if (view === "all" || gk(rs[i]) === pickKey[view]) order.push(i);
+    const sumEl = $("grpSum");
+    sumEl.hidden = view === "all" || !n;
+    if (!sumEl.hidden) { const sum = order.reduce((a, i) => a + rs[i].amt, 0); sumEl.textContent = (view === "month" ? "這個月" : "這一年") + "加油 " + order.length + " 次，共 " + money(sum); }
     for (const i of order) {
       const r = rs[i];
-      if (view !== "all" && gk(r) !== curG) {
-        curG = gk(r);
-        const list = rs.filter(x => gk(x) === curG), sum = list.reduce((a, x) => a + x.amt, 0);
-        const h = document.createElement("tr"); h.className = "grp";
-        const td = document.createElement("td"); td.colSpan = 6;
-        td.textContent = view === "month" ? curG.slice(0, 4) + " 年 " + (+curG.slice(5)) + " 月" : curG + " 年";
-        const sp = document.createElement("span"); sp.textContent = list.length + " 次・" + money(sum); td.appendChild(sp);
-        h.appendChild(td); tb.appendChild(h);
-      }
       const tr = document.createElement("tr");
       if (r.id === editId) tr.className = "editing";
       const s = seg[r.id];
@@ -342,6 +346,8 @@
   }
 
   let view = "all";
+  const pickKey = { month: "", year: "" };
+  $("grpPick").addEventListener("change", () => { pickKey[view] = $("grpPick").value; draw(); });
   document.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => {
     view = b.dataset.v; document.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); draw();
   }));
