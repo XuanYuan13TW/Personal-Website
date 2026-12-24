@@ -215,7 +215,19 @@ func toggleWallpaper() bool {
 }
 
 func runWallpaper() {
+	// 自動更新後重開時，舊的桌布程序還沒完全結束，最多等 10 秒讓它放掉互斥鎖
+	wait := 0
+	for _, a := range os.Args[1:] {
+		if a == "--after-update" {
+			wait = 50
+		}
+	}
 	mtx, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13WallMutex"))
+	for ; err == windows.ERROR_ALREADY_EXISTS && wait > 0; wait-- {
+		windows.CloseHandle(mtx)
+		time.Sleep(200 * time.Millisecond)
+		mtx, err = windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13WallMutex"))
+	}
 	if err == windows.ERROR_ALREADY_EXISTS {
 		windows.CloseHandle(mtx)
 		return
@@ -353,7 +365,7 @@ func runWallpaper() {
 	load(v, siteURL)
 	autoUpdate(func(name string) {
 		v.Dispatch(func() {
-			restartSelf("--wallpaper")
+			restartSelf("--wallpaper", "--after-update")
 			v.Terminate()
 		})
 	})
