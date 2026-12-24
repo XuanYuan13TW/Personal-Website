@@ -10,7 +10,9 @@
         ["其他", [["calm-aurora", "極光"], ["calm-waves", "層層海浪"], ["calm-blobs", "柔光色塊"], ["calm-minimal", "極簡圓環"]]]
     ];
     const DIR = "images/wallpapers/";
-    const read = () => { try { return Object.assign({ img: "", tint: "#000000", alpha: 0, v: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { img: "", tint: "#000000", alpha: 0, v: 0 }; } };
+    const read = () => { try { return Object.assign({ img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1 }, v: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1 }, v: 0 }; } };
+    const TOOLS = [["clock", "時間", ".live-clock"], ["weather", "天氣", "#weather"], ["cal", "月曆", ".cal-col"]];
+    const shown = (c, k) => !c.show || c.show[k] !== 0;
     const write = c => { c.v = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { } };
 
     // ---------- IndexedDB：自訂圖片太大，不放 localStorage ----------
@@ -69,6 +71,11 @@
                 document.documentElement.classList.toggle("zz-wallimg", !!u);
             });
             tint.style.background = rgba(c.tint, c.alpha);
+            // 工具開關：關掉的區塊不顯示
+            TOOLS.forEach(([k, , sel]) => { const el = document.querySelector(sel); if (el) el.style.display = shown(c, k) ? "" : "none"; });
+            // 時間和天氣都關掉時，左欄整個收起來，月曆才會置中
+            const left = document.querySelector(".left-col");
+            if (left) left.style.display = shown(c, "clock") || shown(c, "weather") ? "" : "none";
         };
         const start = () => { apply(); setInterval(apply, 3000); };
         window.addEventListener("storage", e => { if (e.key === KEY) apply(); });
@@ -114,6 +121,8 @@
         ".wp-row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;font-size:.9rem}",
         ".wp-row input[type=color]{width:44px;height:30px;border:1px solid rgba(245,222,179,.4);border-radius:6px;background:none;padding:0;cursor:pointer}",
         ".wp-row input[type=range]{flex:1;min-width:160px;accent-color:#F5DEB3}",
+        ".wp-chk{display:inline-flex;align-items:center;gap:.35rem;cursor:pointer;padding:.3rem .8rem;border:1px solid rgba(245,222,179,.35);border-radius:999px}",
+        ".wp-chk input{accent-color:#F5DEB3;width:16px;height:16px;margin:0}",
         ".wp-tip{font-size:.78rem;color:rgba(255,255,255,.55);margin:.4rem 0 0;line-height:1.6}"
     ].join("");
     document.head.appendChild(css);
@@ -130,12 +139,13 @@
         '<div class="wp-sec"><b>開關</b><div class="wp-state"><span id="wpState">讀取中…</span>' +
         '<button type="button" class="wp-btn main" id="wpOn">開啟</button><button type="button" class="wp-btn" id="wpOff">關閉</button></div>' +
         '<p class="wp-tip">開啟後時間、天氣、月曆會顯示在桌面圖示後面，並在開機時自動開啟。下方的設定改了，桌布幾秒內就會跟著換。</p></div>' +
+        '<div class="wp-sec"><b>顯示工具</b><div class="wp-row" id="wpTools"></div></div>' +
         '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
-        '<em style="left:24%;top:5%;width:24%;height:14%"></em><em style="left:24%;top:22%;width:24%;height:42%"></em><em style="left:51%;top:5%;width:27%;height:66%"></em></div></div>' +
+        '<em data-k="clock" style="left:24%;top:5%;width:24%;height:14%"></em><em data-k="weather" style="left:24%;top:22%;width:24%;height:42%"></em><em data-k="cal" style="left:51%;top:5%;width:27%;height:66%"></em></div></div>' +
         '<div class="wp-sec"><b>桌布圖片</b><div class="wp-tabs" id="wpTabs"></div><div class="wp-grid" id="wpGrid"></div>' +
         '<div class="wp-state" style="margin-top:.6rem"><button type="button" class="wp-btn" id="wpPick">📁 自訂桌布（選一張圖片）</button><input type="file" id="wpFile" accept="image/*" hidden></div>' +
         '<p class="wp-tip" id="wpMsg" style="color:#ff8a7a"></p>' +
-        '<p class="wp-tip">內建桌布都是程式繪製的原創圖，沒有版權問題。自訂圖片只存在這台電腦，不會上傳。</p></div>' +
+        '</div>' +
         '<div class="wp-sec"><b>疊色（蓋在桌布和工具中間）</b><div class="wp-row"><span>顏色</span><input type="color" id="wpTint" value="#000000">' +
         '<span>透明度</span><input type="range" id="wpAlpha" min="0" max="100" step="1" value="0"><output id="wpAlphaTxt">0%</output></div>' +
         '<p class="wp-tip">0% 是完全看不到疊色，100% 會整個蓋住桌布。桌布太亮看不清字時，選黑色調到 30～50%。</p></div>' +
@@ -147,6 +157,18 @@
     function preview() {
         imgUrl(cfg).then(u => { $("wpPrev").style.backgroundImage = u ? 'url("' + u + '")' : "none"; });
         $("wpPrevTint").style.background = rgba(cfg.tint, cfg.alpha);
+        mask.querySelectorAll(".wp-prev em").forEach(e => { e.style.display = shown(cfg, e.dataset.k) ? "" : "none"; });
+    }
+    function tools() {
+        const box = $("wpTools"); box.innerHTML = "";
+        TOOLS.forEach(([k, name]) => {
+            const l = document.createElement("label");
+            l.className = "wp-chk";
+            l.innerHTML = '<input type="checkbox"> ' + name;
+            const cb = l.firstChild; cb.checked = shown(cfg, k);
+            cb.onchange = () => { const sh = Object.assign({ clock: 1, weather: 1, cal: 1 }, read().show); sh[k] = cb.checked ? 1 : 0; set({ show: sh }); };
+            box.appendChild(l);
+        });
     }
     function grid() {
         const tabs = $("wpTabs"), g = $("wpGrid");
@@ -216,7 +238,7 @@
         $("wpTint").value = cfg.tint; $("wpAlpha").value = cfg.alpha; $("wpAlphaTxt").textContent = cfg.alpha + "%";
         const t = LIB.findIndex(L => L[1].some(([k]) => cfg.img === "lib:" + k));
         if (t >= 0) tab = t;
-        grid(); preview(); state();
+        grid(); tools(); preview(); state();
         mask.hidden = false;
     }
     btn.onclick = open;
