@@ -405,8 +405,9 @@
         /* 國曆數字下方的小農曆 */
         .cal-day .lunar{font-size:min(0.9rem, 3.1vw);white-space:nowrap}
         /* 農曆下方的節日：前面小字標「農」或「公」 */
-        .cal-day .fest{font-size:0.873rem}
-        .cal-day .fest i{font-size:0.779rem}
+        .cal-day .fest{font-size:0.78rem;letter-spacing:-0.04em}
+        .cal-day .fest i{font-size:0.62rem;padding:0 1px}
+        @media (max-width: 480px) { .cal-day{font-size:1.05rem} .cal-day .fest{font-size:min(0.66rem, 2.8vw)} .cal-day .fest i{font-size:min(0.56rem, 2.4vw)} }
         .cal-tip .tip-fest{font-size:0.885rem}
         .cal-foot{font-size:0.944rem}
         .cal-today{font-size:0.944rem}
