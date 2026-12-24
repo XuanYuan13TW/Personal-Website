@@ -52,6 +52,8 @@ final class T {
         return p == null ? 0xFF0D1B2A : 0xFF000000 | mix(p[1], p[2], .4);
     }
 
+    static boolean light(Context c) { int[] p = PAL[idx(c)]; return p != null && p[0] == 1; }
+
     static int layout(Context c, int base) { return res(c, base, "layout"); }
     static int drawable(Context c, int base) { return res(c, base, "drawable"); }
 
@@ -72,6 +74,7 @@ final class T {
         if (rgb == 0xF5DEB3) o = p[3];
         else if (rgb == 0xFFFFFF) o = p[4];
         else if (rgb == 0x000000 || rgb == 0x1B1B1B) o = p[5];
+        else if (p[0] == 1 && rgb == 0x8ECAE6) o = 0x1F6F9F;   // 淺底用深一點的藍才看得清楚
         else if (p[0] == 1 && rgb == 0xF1C40F) o = mix(p[3], p[4], .15);
         else return argb;
         return a | o;

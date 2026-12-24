@@ -50,19 +50,21 @@ public class NotesService extends RemoteViewsService {
 
         RemoteViews item(int pos) {
             JSONObject n = notes.optJSONObject(pos);
-            RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_notes_item));
-            if (n == null) return v;
+            Px v = new Px(c, R.layout.widget_notes_item);
+            if (n == null) return v.done();
+            int w = Px.width(c, id);
+            v.max(R.id.nti_title, w - 60 - 105);
             v.setTextViewText(R.id.nti_mark, pos == ni ? "✓" : "");
             v.setTextViewText(R.id.nti_title, n.optString("title", "筆記"));
             int pc = NotesWidget.pageCount(n);
             String d = n.optString("date");
             v.setTextViewText(R.id.nti_sub, d + (pc > 1 ? "・" + pc + " 頁" : ""));
             v.setOnClickFillInIntent(R.id.nti_root, new Intent().putExtra("note", n.optString("id")));
-            return v;
+            return v.done();
         }
 
         RemoteViews page(int pos) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, R.layout.widget_notes_page));
+            Px v = new Px(c, R.layout.widget_notes_page);
             try {
                 byte[] b = Base64.decode(note.optJSONArray("pages").optString(pos), Base64.DEFAULT);
                 BitmapFactory.Options o = new BitmapFactory.Options();
@@ -80,7 +82,7 @@ public class NotesService extends RemoteViewsService {
             v.setViewVisibility(R.id.ntp_label, pc > 1 ? android.view.View.VISIBLE : android.view.View.GONE);
             Uri u = Uri.parse(MainActivity.HOME + NotesWidget.PAGE_URL + "#n=" + note.optString("id") + "&p=" + (pos + 1));
             v.setOnClickFillInIntent(R.id.ntp_root, new Intent().setData(u));
-            return v;
+            return v.done();
         }
 
         public RemoteViews getLoadingView() { return null; }

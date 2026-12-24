@@ -37,9 +37,9 @@ public class StopwatchWidget extends AppWidgetProvider {
     }
 
     static RemoteViews fill(Context c, int layout, int id, SharedPreferences p, long base, boolean running) {
-        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        Px v = new Px(c, layout);
         apply(c, v, id, p, base, running);
-        return v;
+        return v.done();
     }
 
     static void apply(Context c, RemoteViews v, int id, SharedPreferences p, long base, boolean running) {

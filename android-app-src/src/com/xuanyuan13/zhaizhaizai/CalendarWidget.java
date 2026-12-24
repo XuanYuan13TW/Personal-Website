@@ -20,6 +20,9 @@ public class CalendarWidget extends AppWidgetProvider {
     static final int GOLD = 0xFFF1C40F, WHITE = 0xFFFFFFFF;
 
     @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) { render(c, id); }
+
+    @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) render(c, id);
         W.scheduleMidnight(c, CalendarWidget.class, MIDNIGHT);
@@ -61,19 +64,11 @@ public class CalendarWidget extends AppWidgetProvider {
         boolean combo = withAlarm || cls.endsWith("ClockCalWidget");
         int layout = withAlarm ? R.layout.widget_clock_cal_alarm : combo ? R.layout.widget_clock_cal : R.layout.widget_calendar;
         int extra = withAlarm ? 125 : combo ? 80 : 0;   // 融合版上面多了時間區（和鬧鐘列）
-        RemoteViews full = build(c, id, layout, 2, combo);
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            // 縮矮時先拿掉節日，再拿掉農曆，格子才放得下
-            java.util.Map<android.util.SizeF, RemoteViews> m = new android.util.ArrayMap<>();
-            m.put(new android.util.SizeF(150f, 110f + extra), build(c, id, layout, 0, combo));
-            m.put(new android.util.SizeF(150f, 190f + extra), build(c, id, layout, 1, combo));
-            m.put(new android.util.SizeF(150f, 255f + extra), full);
-            AppWidgetManager.getInstance(c).updateAppWidget(id, new RemoteViews(m));
-        } else AppWidgetManager.getInstance(c).updateAppWidget(id, full);
+        AppWidgetManager.getInstance(c).updateAppWidget(id, build(c, id, layout, extra, combo));
     }
 
-    /** level 0：只有日期，1：加農曆，2：再加節日。 */
-    static RemoteViews build(Context c, int id, int layout, int level, boolean combo) {
+    /** extra：月曆上方其他區塊佔的高度（dp）。格子依小工具目前的高度決定顯示多少：只有日期、加農曆、再加節日。 */
+    static RemoteViews build(Context c, int id, int layout, int extra, boolean combo) {
         Holidays.load(c);
         int off = W.prefs(c).getInt("cal_off_" + id, 0);
         Calendar now = Calendar.getInstance(Holidays.TW);
@@ -84,7 +79,15 @@ public class CalendarWidget extends AppWidgetProvider {
         int lead = first.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY;
         int days = first.getActualMaximum(Calendar.DAY_OF_MONTH);
 
-        RemoteViews v = new RemoteViews(c.getPackageName(), T.layout(c, layout));
+        Px v = new Px(c, layout);
+        int w = Px.width(c, id), cellW = (w - 32) / 7;
+        int rows = (lead + days + 6) / 7, h = Px.height(c, id);
+        int cellH = h == 0 ? 0 : Math.max(8, (h - 78 - extra) / rows - 2);
+        int level = h == 0 || cellH >= 36 ? 2 : cellH >= 23 ? 1 : 0;
+        // 用不到的最後一列收起來，其他列可以高一點
+        v.setViewVisibility(R.id.cal_r4, rows > 4 ? android.view.View.VISIBLE : android.view.View.GONE);
+        v.setViewVisibility(R.id.cal_r5, rows > 5 ? android.view.View.VISIBLE : android.view.View.GONE);
+        v.max(R.id.w_holiday, w - 40).max(R.id.al_sub, w - 145);
         if (combo) {
             WidgetProvider.clockText(c, v, true);
             v.setOnClickPendingIntent(R.id.w_root, W.open(c, 31, ""));
@@ -98,54 +101,63 @@ public class CalendarWidget extends AppWidgetProvider {
         org.json.JSONObject notes = CalNotes.all(c);
         for (int i = 0; i < 42; i++) {
             int cell = c.getResources().getIdentifier("c" + i, "id", c.getPackageName());
+            v.max(cell, cellW).maxHeight(cell, cellH);
             int d = i - lead + 1;
             if (d < 1 || d > days) {
                 v.setTextViewText(cell, "");
                 v.setInt(cell, "setBackgroundResource", 0);
                 continue;
             }
+            boolean isToday = y == ty && m == tm && d == td;
             Calendar day = Holidays.day(y, m, d);
             boolean off2 = Holidays.isOff(day);
             boolean named = Holidays.nameOf(day) != null;
             String ln = level >= 1 ? W.lunar(day) : "";
             String num = String.valueOf(d);
-            String[] fest = level >= 2 ? Festivals.of(day) : null;
+            String[] fest = level >= 1 ? Festivals.of(day) : null;
             String key = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m, d);
             String[] note = CalNotes.get(notes, key);
             // 有備註：數字旁藍點，農曆下方顯示標題（太長截斷），格子放不下就不顯示節日
             String dot = note != null ? "•" : "";
             String tl = note != null && level >= 1 ? "\n" + (note[0].length() > 4 ? note[0].substring(0, 3) + "…" : note[0]) : "";
             if (!tl.isEmpty()) fest = null;
+            // 格子放不下「農／公」時只留節日名稱，顏色一樣分得出來
+            if (fest != null && v.widthDp(fest[0] + fest[1], 10.2f) > cellW) fest = new String[]{"", fest[1], fest[0]};
             String fl = fest == null ? "" : "\n" + fest[0] + fest[1];
+            if (level == 1 && !(tl.isEmpty() && fl.isEmpty())) ln = "";   // 只放得下兩行時，備註和節日優先於農曆
             SpannableString s = new SpannableString((ln.isEmpty() ? num + dot : num + dot + "\n" + ln) + tl + fl);
             int lnEnd = s.length() - fl.length() - tl.length();
             int color = T.col(c, off2 ? GOLD : WHITE);
             s.setSpan(new ForegroundColorSpan(color), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (off2) s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, num.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (!dot.isEmpty()) {
-                s.setSpan(new ForegroundColorSpan(0xFF8ECAE6), num.length(), num.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new ForegroundColorSpan(T.col(c, 0xFF8ECAE6)), num.length(), num.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 // 不用 SuperscriptSpan：會把第一行撐高，最下面的標題被格子切掉一半
             }
             int lnStart = num.length() + dot.length() + 1;
             if (!ln.isEmpty()) {
                 s.setSpan(new RelativeSizeSpan(0.74f), lnStart, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                s.setSpan(new ForegroundColorSpan(T.col(c, named ? 0xCCF1C40F : (off2 ? 0x8CF1C40F : 0x73FFFFFF))),
+                s.setSpan(new ForegroundColorSpan(T.col(c, named ? 0xCCF1C40F : (off2 ? 0xB3F1C40F : 0x99FFFFFF))),
                         lnStart, lnEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (!tl.isEmpty()) {
                 s.setSpan(new RelativeSizeSpan(0.7f), lnEnd, lnEnd + tl.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                s.setSpan(new ForegroundColorSpan(0xFF8ECAE6), lnEnd, lnEnd + tl.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new ForegroundColorSpan(T.col(c, 0xFF8ECAE6)), lnEnd, lnEnd + tl.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (fest != null) {
                 // 節日：「農」金色、「公」白色，後面接節日名稱
-                int a = lnEnd + 1;
+                int a = lnEnd + 1, b = a + fest[0].length();
+                boolean lunar = "農".equals(fest.length > 2 ? fest[2] : fest[0]);
                 s.setSpan(new RelativeSizeSpan(0.68f), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                s.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                s.setSpan(new ForegroundColorSpan(T.col(c, "農".equals(fest[0]) ? 0xFFF5DEB3 : 0xFFFFFFFF)), a + 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                s.setSpan(new ForegroundColorSpan(T.col(c, "農".equals(fest[0]) ? 0xB3F5DEB3 : 0x99FFFFFF)), a, a + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new ForegroundColorSpan(T.col(c, lunar ? 0xFFF5DEB3 : 0xFFFFFFFF)), b, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (b > a) s.setSpan(new ForegroundColorSpan(T.col(c, lunar ? 0xB3F5DEB3 : 0x99FFFFFF)), a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (isToday) {
+                // 今天整格填滿主色，字改用深色才看得清楚
+                for (ForegroundColorSpan f : s.getSpans(0, s.length(), ForegroundColorSpan.class)) s.removeSpan(f);
+                s.setSpan(new ForegroundColorSpan(T.col(c, 0xFF1B1B1B)), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             v.setTextViewText(cell, s);
-            boolean isToday = y == ty && m == tm && d == td;
             v.setInt(cell, "setBackgroundResource", isToday ? T.drawable(c, R.drawable.cal_today) : 0);
             // 點日期：跳出那天的節日和備註
             android.content.Intent di = new android.content.Intent(c, DayActivity.class)
@@ -154,6 +166,6 @@ public class CalendarWidget extends AppWidgetProvider {
             v.setOnClickPendingIntent(cell, android.app.PendingIntent.getActivity(c, 7300 + i, di,
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE));
         }
-        return v;
+        return v.done();
     }
 }

@@ -22,9 +22,11 @@ public class WidgetProvider extends AppWidgetProvider {
     static final String ACTION_REFRESH = "com.xuanyuan13.zhaizhaizai.WIDGET_REFRESH";
 
     @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, android.os.Bundle o) { mgr.updateAppWidget(id, build(ctx, id)); }
+
+    @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        RemoteViews v = build(ctx);
-        for (int id : ids) mgr.updateAppWidget(id, v);
+        for (int id : ids) mgr.updateAppWidget(id, build(ctx, id));
         scheduleMidnight(ctx);
     }
 
@@ -52,8 +54,7 @@ public class WidgetProvider extends AppWidgetProvider {
         if (ids.length == 0 && W.ids(ctx, ClockAlarmWidget.class).length == 0 && W.ids(ctx, ClockSwAlarmWidget.class).length == 0) return;
         scheduleMidnight(ctx);
         if (ids.length == 0) return;
-        RemoteViews v = build(ctx);
-        for (int id : ids) mgr.updateAppWidget(id, v);
+        for (int id : ids) mgr.updateAppWidget(id, build(ctx, id));
     }
 
     static PendingIntent refreshIntent(Context ctx) {
@@ -96,24 +97,29 @@ public class WidgetProvider extends AppWidgetProvider {
     }
 
     // Android 12 起依小工具大小自動挑版面：縮到一列高時用矮版面
-    static RemoteViews build(Context ctx) {
-        RemoteViews full = fill(ctx, R.layout.widget, false);
+    static RemoteViews build(Context ctx, int id) {
+        int w = Px.width(ctx, id);
+        RemoteViews full = fill(ctx, R.layout.widget, false, w);
         if (Build.VERSION.SDK_INT < 31) return full;
         Map<SizeF, RemoteViews> m = new ArrayMap<>();
-        m.put(new SizeF(150f, 30f), fill(ctx, R.layout.widget_clock_small, true));
+        m.put(new SizeF(150f, 30f), fill(ctx, R.layout.widget_clock_small, true, w));
         m.put(new SizeF(150f, 95f), full);
         return new RemoteViews(m);
     }
 
-    static RemoteViews fill(Context ctx, int layout, boolean small) {
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), T.layout(ctx, layout));
+    static RemoteViews fill(Context ctx, int layout, boolean small, int w) {
+        Px v = new Px(ctx, layout);
+        v.max(R.id.w_holiday, w - (small ? 130 : 36)).max(R.id.w_holiday_range, w - 36);
         clockText(ctx, v, small);
         v.setOnClickPendingIntent(R.id.w_root, open(ctx, 1, ""));
-        return v;
+        return v.done();
     }
 
     /** 農曆與連假文字（時鐘、融合版小工具共用）。 */
     static void clockText(Context ctx, RemoteViews v, boolean small) {
+        Calendar now = Calendar.getInstance(Holidays.TW);
+        v.setTextViewText(R.id.w_date, (now.get(Calendar.MONTH) + 1) + "月" + now.get(Calendar.DAY_OF_MONTH) + "日 星期"
+                + "日一二三四五六".charAt(now.get(Calendar.DAY_OF_WEEK) - 1));
         v.setTextViewText(R.id.w_lunar, lunar());
 
         Holidays.Result h = null;

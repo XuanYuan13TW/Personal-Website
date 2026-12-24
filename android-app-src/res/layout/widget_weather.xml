@@ -3,7 +3,7 @@
     android:id="@+id/wx_main"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/widget_bg"
-    android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="9dp" android:paddingBottom="9dp">
+    android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="13dp" android:paddingBottom="13dp">
     <!-- 上排：溫度｜地點、時間、天氣、高低溫｜重新整理 -->
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
         android:gravity="center_vertical">
@@ -16,12 +16,12 @@
                 <TextView android:id="@+id/wx_place" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                     android:textColor="#F5DEB3" android:textSize="12sp" android:singleLine="true" android:text="臺北市 中正區" />
                 <TextView android:id="@+id/wx_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textColor="#99FFFFFF" android:textSize="11sp" android:singleLine="true" android:paddingStart="6dp" />
+                    android:textColor="#B3FFFFFF" android:textSize="11sp" android:singleLine="true" android:paddingStart="6dp" />
             </LinearLayout>
             <TextView android:id="@+id/wx_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="#F5DEB3" android:textSize="14sp" android:singleLine="true" android:text="讀取中…" />
             <TextView android:id="@+id/wx_range" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="#99FFFFFF" android:textSize="11sp" android:singleLine="true" />
+                android:textColor="#B3FFFFFF" android:textSize="11sp" android:singleLine="true" />
         </LinearLayout>
         <TextView android:id="@+id/wx_refresh" android:layout_width="34dp" android:layout_height="30dp" android:layout_marginStart="6dp"
             android:background="@drawable/widget_btn_main" android:gravity="center" android:text="↻"
@@ -44,6 +44,6 @@
         <TextView android:id="@+id/wx_d6" style="@style/WxDay" />
     </LinearLayout>
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="end" android:text="☀ 白天降雨機率　🌙 晚上降雨機率" android:textColor="#8ECAE6"
-        android:textSize="9sp" android:singleLine="true" android:layout_marginTop="1dp" />
+        android:gravity="end" android:paddingEnd="12dp" android:text="☀白天　🌙晚上　降雨機率" android:textColor="#8ECAE6"
+        android:textSize="10sp" android:singleLine="true" android:layout_marginTop="1dp" />
 </LinearLayout>

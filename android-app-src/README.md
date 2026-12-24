@@ -16,6 +16,13 @@ Android App，開啟後直接載入 https://xuanyuan13tw.github.io/Personal-Webs
 需要 javac、apktool 2.10.0 內附的 aapt2 與 android-framework.jar、API 35 的 android.jar、dalvik-exchange、zipalign、apksigner。
 更新版要用同一把簽章金鑰，手機才能直接覆蓋安裝。產生的 build/ZhaiZhaiZai13.apk 放到 ../downloads/ 覆蓋即可。
 
+## 桌面小工具的像素風（6.7 起）
+
+- 桌面不會載入 App 的字型，所以小工具的字由 Px.java 用點陣檔 assets/zzpixel.bin（gen_glyphs.py 從 Fusion Pixel 12px 轉出，授權見 FONT_LICENSE_FusionPixel.txt）畫成圖
+- 版面照常寫 TextView，gen_themes.py 建置時換成 ImageView，並畫出階梯切角外框、按鈕、點陣格線
+- 程式用 `new Px(c, 版面)` 代替 RemoteViews，設定完呼叫 `done()`
+- 會走的時間（TextClock、Chronometer）只能用系統字型，外面疊一層格線做成點陣效果
+
 ## 自動更新（1.3 起）
 
 開 App 時（30 分鐘內最多一次）讀 `downloads/version.json`，`android.versionCode` 比較大就在背景下載 APK、核對 SHA-256，用 PackageInstaller 安裝。Android 12 以上、目前版本是 App 自己裝的，會在 App 退到背景時直接更新，不跳確認。其他情況跳出系統的更新確認，按一下安裝。

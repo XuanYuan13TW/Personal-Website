@@ -12,7 +12,7 @@ OUT=build
 SITE=${SITE:-..}
 rm -rf $OUT && mkdir -p $OUT/cls $OUT/gen assets
 cp "$SITE/js/tw-holidays.js" assets/tw-holidays.js   # 小工具的連假資料跟網站同一份
-python3 gen_themes.py res $OUT/res   # 各配色的小工具版面
+python3 gen_themes.py res $OUT/res $OUT/gen/com/xuanyuan13/zhaizhaizai   # 各配色的小工具版面
 "$AAPT2" compile --dir $OUT/res -o $OUT/res.zip
 "$AAPT2" link -o $OUT/base.apk -I "$FW" --manifest AndroidManifest.xml \
   --min-sdk-version 24 --target-sdk-version 34 --version-code $VCODE --version-name "$VNAME" -A assets --java $OUT/gen $OUT/res.zip
