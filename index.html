@@ -402,6 +402,10 @@
     <style>
         /* 電腦版桌布模式：不顯示導覽列目錄和頁尾，只留首頁內容 */
         .zz-wall .navbar, .zz-wall footer, .zz-wall .side-toc, .zz-wall #sideToc { display: none !important; }
+        /* 桌布模式只留時間、天氣、月曆，整體往上靠（cyrus 要求） */
+        .zz-wall .stopwatch, .zz-wall .countdown, .zz-wall .holiday-countdown, .zz-wall .slogan-space, .zz-wall #sloganCanvas, .zz-wall .clock-alarm { display: none !important; }
+        .zz-wall .hero { margin-top: 0; padding-top: 3vh; justify-content: flex-start; min-height: 100vh; box-sizing: border-box; }
+        .zz-wall .widget-row { margin-top: 0; }
         .zz-still .crowd, .zz-still .ghost { animation: none !important; }
         .zz-plain .city-scene { display: none !important; } /* 純色背景：不顯示城市、人群、月亮死神 */
     </style>
