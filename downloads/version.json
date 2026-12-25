@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 28,
-    "name": "測試版 4.6",
+    "version": 26,
+    "name": "測試版 4.4",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "12f31305b6be391f85a4bc4200b38c358672075bddcbd9a1cdc745e204ab4cd3",
-    "notes": "更新時換下來的舊檔改成隱藏，新檔被移走時自動換回舊版"
+    "sha256": "87d1d515b2efc32390befc9200e9885363645f226f9d1e504cff77bb0b56c22e",
+    "notes": "每次開啟都檢查更新，更新好可以點提示馬上重新開啟"
   },
   "android": {
     "versionCode": 67,
