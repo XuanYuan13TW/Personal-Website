@@ -1,7 +1,7 @@
 package main
 
 // 程式使用時間（cyrus 2026-12-25 要求「新增電腦紀錄程式使用時間」）
-// 使用者在頁面按「開始記錄」後，背景跑一個沒有視窗的 --track 程序，登入後自動啟動。
+// 背景跑一個沒有視窗的 --track 程序。第一次打開主視窗就開始記，登入後自動啟動，使用者能在頁面停止。
 // 每 5 秒看一次最上面的視窗是哪個程式，每分鐘存一次。只記程式名稱和秒數，不記視窗標題和內容。
 
 import (
@@ -25,6 +25,9 @@ const (
 var (
 	kernel32             = windows.NewLazySystemDLL("kernel32.dll")
 	powrprof             = windows.NewLazySystemDLL("powrprof.dll")
+	wtsapi32             = windows.NewLazySystemDLL("wtsapi32.dll")
+	procWTSQuery         = wtsapi32.NewProc("WTSQuerySessionInformationW")
+	procWTSFree          = wtsapi32.NewProc("WTSFreeMemory")
 	procGetLastInput     = user32.NewProc("GetLastInputInfo")
 	procGetWindowPid     = user32.NewProc("GetWindowThreadProcessId")
 	procGetTickCount     = kernel32.NewProc("GetTickCount")
@@ -34,14 +37,32 @@ var (
 
 func usagePath() string { return filepath.Join(dataDir(""), "usage.json") }
 
-func trackOn() bool {
+// set：使用者或程式有沒有設定過
+func trackSetting() (on, set bool) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, settingsKey, registry.QUERY_VALUE)
 	if err != nil {
-		return false
+		return false, false
 	}
 	defer k.Close()
 	v, _, err := k.GetIntegerValue("Track")
-	return err == nil && v == 1
+	return err == nil && v == 1, err == nil
+}
+
+func trackOn() bool {
+	on, _ := trackSetting()
+	return on
+}
+
+// 打開主視窗時呼叫：預設自動記錄，使用者按過停止就不再打開。回傳 true 是第一次開始記
+func autoTrack() bool {
+	on, set := trackSetting()
+	if !set {
+		return setTrack(true)
+	}
+	if on && !marked(trackMutex) {
+		restartSelf("--track") // 背景程序被關掉了，補開
+	}
+	return false
 }
 
 func setTrack(on bool) bool {
@@ -164,6 +185,28 @@ func hex4(v uint16) string {
 	return string([]byte{d[v>>12], d[v>>8&15], d[v>>4&15], d[v&15]})
 }
 
+// 這次開機後登入 Windows 的時間。快速啟動會讓系統的開機時間不歸零，所以看登入時間
+func logonTime() int64 {
+	now := time.Now().Unix()
+	var p unsafe.Pointer
+	var n uint32
+	// WTSSessionInfo（24）回傳 WTSINFOW，LogonTime 在第 200 個位元組
+	r, _, _ := procWTSQuery.Call(0, uintptr(^uint32(0)), 24, uintptr(unsafe.Pointer(&p)), uintptr(unsafe.Pointer(&n)))
+	if r == 0 || p == nil {
+		return now
+	}
+	defer procWTSFree.Call(uintptr(p))
+	if n < 208 {
+		return now
+	}
+	ft := *(*windows.Filetime)(unsafe.Add(p, 200))
+	at := ft.Nanoseconds() / 1e9
+	if at > now+60 || at < now-366*24*3600 { // 讀到不合理的時間，改用現在
+		return now
+	}
+	return at
+}
+
 func runTrack() {
 	wait := 0
 	for _, a := range os.Args[1:] {
@@ -182,6 +225,7 @@ func runTrack() {
 	}
 	defer windows.CloseHandle(m)
 
+	boot := logonTime()
 	add, titles := newUsage(), map[string]string{}
 	flush := func() {
 		// 存不進去（剛好被佔用）就留著，下一分鐘再存
@@ -202,7 +246,7 @@ func runTrack() {
 					title = fileTitle(path)
 					titles[exe] = title
 				}
-				add.add(time.Now().Format(time.DateOnly), exe, title, int(trackStep/time.Second))
+				add.add(boot, time.Now(), exe, title, int(trackStep/time.Second))
 			}
 		}
 		if i%12 == 0 {
@@ -216,18 +260,18 @@ func runTrack() {
 
 // 給頁面看的資料
 type usagePage struct {
-	On    bool                      `json:"on"`
-	Today string                    `json:"today"`
-	Days  map[string]map[string]int `json:"days"`
-	Names map[string]string         `json:"names"`
+	On    bool   `json:"on"`
+	Today string `json:"today"`
+	Boot  int64  `json:"boot"` // 這次開機
+	*usageLog
 }
 
 func readUsage() usagePage {
-	p := usagePage{On: trackOn(), Today: time.Now().Format(time.DateOnly), Days: map[string]map[string]int{}, Names: map[string]string{}}
-	if u, err := loadUsage(usagePath()); err == nil {
-		p.Days, p.Names = u.Days, u.Names
+	u, err := loadUsage(usagePath())
+	if err != nil {
+		u = newUsage()
 	}
-	return p
+	return usagePage{trackOn(), time.Now().Format(time.DateOnly), logonTime(), u}
 }
 
 func clearUsage() bool {
