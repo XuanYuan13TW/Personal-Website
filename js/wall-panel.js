@@ -13,6 +13,7 @@
     const read = () => { try { return Object.assign({ img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1, holiday: 1 }, v: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1, holiday: 1 }, v: 0 }; } };
     const TOOLS = [["clock", "時間", ".live-clock"], ["weather", "天氣", "#weather"], ["cal", "月曆", ".mini-cal"], ["holiday", "連假預告", ".holiday-countdown"]];
     const shown = (c, k) => !c.show || c.show[k] !== 0;
+    const SIDES = [["left", "靠左"], ["center", "置中"], ["right", "靠右"]];
     const write = c => { c.v = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { } };
 
     // ---------- IndexedDB：自訂圖片太大，不放 localStorage ----------
@@ -74,6 +75,8 @@
                 document.documentElement.classList.toggle("zz-wallimg", !!u);
             });
             tint.style.background = rgba(c.tint, c.alpha);
+            // 工具位置：沒設定就是置中
+            ["left", "right"].forEach(s => document.documentElement.classList.toggle("zz-wall-" + s, c.side === s));
             // 工具開關：關掉的區塊不顯示
             TOOLS.forEach(([k, , sel]) => { const el = document.querySelector(sel); if (el) el.style.display = shown(c, k) ? "" : "none"; });
             // 時間和天氣都關掉時，左欄整個收起來，月曆才會置中
@@ -107,7 +110,10 @@
         window.addEventListener("storage", e => { if (e.key === KEY) tick(); });
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
         const css = document.createElement("style");
-        css.textContent = ".zz-wallimg .city-scene{display:none!important}";
+        css.textContent = ".zz-wallimg .city-scene{display:none!important}" +
+            ".zz-wall-left .widget-row,.zz-wall-right .widget-row{width:max-content;max-width:96vw}" +
+            ".zz-wall-left .widget-row{align-self:flex-start;margin-left:2vw}" +
+            ".zz-wall-right .widget-row{align-self:flex-end;margin-right:2vw}";
         document.head.appendChild(css);
         return;
     }
@@ -166,6 +172,7 @@
         '<button type="button" class="wp-btn main" id="wpOn">開啟</button><button type="button" class="wp-btn" id="wpOff">關閉</button><button type="button" class="wp-btn" id="wpReload">🔄 重新整理桌布</button></div>' +
         '<p class="wp-tip">開啟後時間、天氣、月曆會顯示在桌面圖示後面，並在開機時自動開啟。下方的設定改了，桌布幾秒內就會跟著換。</p></div>' +
         '<div class="wp-sec"><b>顯示工具</b><div class="wp-row" id="wpTools"></div>' +
+        '<div class="wp-row" id="wpSide" role="group" aria-label="工具位置" style="margin-top:.6rem"><span>位置</span></div>' +
         '<div class="wp-row" style="margin-top:.5rem">為了您的電腦效能著想，不開放顯示秒數。</div>' +
         '</div>' +
         '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
@@ -185,7 +192,11 @@
     function preview() {
         imgUrl(cfg).then(u => { $("wpPrev").style.backgroundImage = u ? 'url("' + u + '")' : "none"; });
         $("wpPrevTint").style.background = rgba(cfg.tint, cfg.alpha);
-        mask.querySelectorAll(".wp-prev em").forEach(e => { e.style.display = shown(cfg, e.dataset.k) ? "" : "none"; });
+        const x = cfg.side === "left" ? -22 : cfg.side === "right" ? 20 : 0;
+        mask.querySelectorAll(".wp-prev em").forEach(e => {
+            e.style.display = shown(cfg, e.dataset.k) ? "" : "none";
+            e.style.left = (/clock|weather/.test(e.dataset.k) ? 24 : 51) + x + "%";
+        });
     }
     function tools() {
         const box = $("wpTools"); box.innerHTML = "";
@@ -195,6 +206,18 @@
             l.innerHTML = '<input type="checkbox"> ' + name;
             const cb = l.firstChild; cb.checked = shown(cfg, k);
             cb.onchange = () => { const sh = Object.assign({ clock: 1, weather: 1, cal: 1, holiday: 1 }, read().show); sh[k] = cb.checked ? 1 : 0; set({ show: sh }); };
+            box.appendChild(l);
+        });
+    }
+    function side() {
+        const box = $("wpSide");
+        box.querySelectorAll("label").forEach(l => l.remove());
+        SIDES.forEach(([k, name]) => {
+            const l = document.createElement("label");
+            l.className = "wp-chk";
+            l.innerHTML = '<input type="radio" name="wpSide"> ' + name;
+            const r = l.firstChild; r.checked = (cfg.side || "center") === k;
+            r.onchange = () => set({ side: k });
             box.appendChild(l);
         });
     }
@@ -266,7 +289,7 @@
         $("wpTint").value = cfg.tint; $("wpAlpha").value = cfg.alpha; $("wpAlphaTxt").textContent = cfg.alpha + "%";
         const t = LIB.findIndex(L => L[1].some(([k]) => cfg.img === "lib:" + k));
         if (t >= 0) tab = t;
-        grid(); tools(); preview(); state();
+        grid(); tools(); side(); preview(); state();
         mask.hidden = false;
     }
     btn.onclick = open;

@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 36,
-    "name": "測試版 4.14",
+    "version": 37,
+    "name": "測試版 4.15",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "41496241dda401da464aa70303f827b358c2df0e69204caa95e8b4b99a7572c9",
-    "notes": "程式使用時間自動記錄，分總共、每年、每月、每天、每次開機查看"
+    "sha256": "9270f9039b2bb2f46e66873d36773d4d30cad9d7c44ee4b066d494e046e37a64",
+    "notes": "桌布圖示左鍵叫出程式、右鍵開選單"
   },
   "android": {
     "versionCode": 67,
