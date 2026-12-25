@@ -328,6 +328,7 @@ func runMain() {
 	v.Init(widgetButtonScript)
 	load(v, siteURL)
 	opened := time.Now()
+	renewWallpaper()
 	if startTrack() {
 		go func() {
 			time.Sleep(6 * time.Second)
