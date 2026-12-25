@@ -227,29 +227,41 @@ func runTrack() {
 	boot := logonTime()
 	add, titles := newUsage(), map[string]string{}
 	flush := func() {
-		// 存不進去（剛好被佔用）就留著，下一分鐘再存
+		// 存不進去（剛好被佔用）就留著，下次再存
 		if len(add.Days) > 0 && mergeUsage(usagePath(), add, time.Now()) == nil {
 			add = newUsage()
 		}
 	}
-	for i := 1; ; i++ {
-		time.Sleep(trackStep)
+	prev, saved := time.Now(), time.Time{}
+	for {
+		// 頁面開著時每秒會叫一次，馬上記、馬上存。沒人叫就 5 秒看一次、一分鐘存一次
+		asked, _ := windows.WaitForSingleObject(ask, uint32(trackStep/time.Millisecond))
+		if asked == windows.WAIT_FAILED {
+			time.Sleep(trackStep)
+		}
 		if !trackOn() {
 			flush()
 			return
 		}
-		if present() {
+		now := time.Now()
+		sec := int(now.Sub(prev) / time.Second)
+		if sec > 2*int(trackStep/time.Second) { // 電腦睡過，睡著的時間不算
+			sec, prev = int(trackStep/time.Second), now
+		} else {
+			prev = prev.Add(time.Duration(sec) * time.Second)
+		}
+		if sec > 0 && present() {
 			if exe, path := foregroundExe(); exe != "" {
 				title, ok := titles[exe]
 				if !ok {
 					title = fileTitle(path)
 					titles[exe] = title
 				}
-				add.add(boot, time.Now(), exe, title, int(trackStep/time.Second))
+				add.add(boot, now, exe, title, sec)
 			}
 		}
-		// 一開始先存一次，之後每分鐘。頁面開著時每次都存，時間才會跟著走
-		if asked, _ := windows.WaitForSingleObject(ask, 0); i%12 == 1 || asked == windows.WAIT_OBJECT_0 {
+		if asked == windows.WAIT_OBJECT_0 || now.Sub(saved) >= time.Minute {
+			saved = now
 			flush()
 			if exeSwapped() && restartSelf("--track", "--after-update") {
 				return
@@ -263,8 +275,11 @@ type usagePage struct {
 	On    bool   `json:"on"`
 	Today string `json:"today"`
 	Boot  int64  `json:"boot"` // 這次開機
+	Live  bool   `json:"live"` // 背景程序是這一版，會每秒存
 	*usageLog
 }
+
+var lastUsage = newUsage()
 
 func readUsage() usagePage {
 	if h, err := windows.OpenEvent(windows.EVENT_MODIFY_STATE, false, utf16(trackAsk)); err == nil {
@@ -272,8 +287,9 @@ func readUsage() usagePage {
 		windows.CloseHandle(h)
 	}
 	u, err := loadUsage(usagePath())
-	if err != nil {
-		u = newUsage()
+	if err != nil || len(u.Days) == 0 { // 剛好在換檔，先給上一次讀到的
+		u = lastUsage
 	}
-	return usagePage{trackOn() || marked(trackMutex), time.Now().Format(time.DateOnly), logonTime(), u}
+	lastUsage = u
+	return usagePage{trackOn() || marked(trackMutex), time.Now().Format(time.DateOnly), logonTime(), trackNum("TrackVer") >= appVersion, u}
 }
