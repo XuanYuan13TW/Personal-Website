@@ -75,6 +75,10 @@ func cleanupOldExe() {
 		// 舊版可能還有程序沒關完（桌面精靈、桌布），刪不掉就晚點再試
 		for _, wait := range []time.Duration{0, 10 * time.Second, 2 * time.Minute, 10 * time.Minute, 30 * time.Minute} {
 			time.Sleep(wait)
+			restoreExe() // 新的不見了就換回舊的，不能把僅剩的一份刪掉
+			if _, err := os.Stat(exe); err != nil {
+				continue
+			}
 			left := false
 			for _, old := range oldNames(exe) {
 				if err := os.Remove(old); err != nil && !os.IsNotExist(err) {
