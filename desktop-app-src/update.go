@@ -18,8 +18,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = 36 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
-const appVersionName = "測試版 4.14"
+const appVersion = 37 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
+const appVersionName = "測試版 4.15"
 
 // checkUpdate 的結果
 const (

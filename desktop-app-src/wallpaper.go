@@ -37,6 +37,7 @@ const (
 var (
 	procFindWindowEx   = user32.NewProc("FindWindowExW")
 	procSendMsgTimeout = user32.NewProc("SendMessageTimeoutW")
+	procIsIconic       = user32.NewProc("IsIconic")
 	procEnumWindows    = user32.NewProc("EnumWindows")
 	procSetParent      = user32.NewProc("SetParent")
 	procGetSysMetrics  = user32.NewProc("GetSystemMetrics")
@@ -96,6 +97,19 @@ func className(h uintptr) string {
 func findEx(parent, after uintptr, class string) uintptr {
 	h, _, _ := procFindWindowEx.Call(parent, after, uintptr(unsafe.Pointer(utf16(class))), 0)
 	return h
+}
+
+// 主視窗叫到最前面，沒開就開一個
+func showMain() {
+	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("webview"))), uintptr(unsafe.Pointer(utf16(appTitle))))
+	if h == 0 {
+		restartSelf()
+		return
+	}
+	if min, _, _ := procIsIconic.Call(h); min != 0 { // 沒縮小就別還原，不然最大化會跑掉
+		procShowWindow.Call(h, swRestore)
+	}
+	procSetForeground.Call(h)
 }
 
 // 系統回呼的名額有限而且不會釋放，只建一次重複用（只有主執行緒會用到）
@@ -309,10 +323,17 @@ func runWallpaper() {
 			v.Terminate()
 		}
 	}
+	var opened time.Time
 	wndProc := windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
 		switch {
 		case msg == wmTray:
-			if lp&0xFFFF == wmLButtonUp || lp&0xFFFF == wmRButtonUp {
+			switch lp & 0xFFFF {
+			case wmLButtonUp:
+				if time.Since(opened) > 3*time.Second { // 連點兩下只開一次
+					opened = time.Now()
+					showMain()
+				}
+			case wmRButtonUp:
 				showMenu()
 			}
 			return 0
