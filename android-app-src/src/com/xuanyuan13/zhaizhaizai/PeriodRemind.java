@@ -72,6 +72,13 @@ public class PeriodRemind {
         }
     }
 
+    /** 開機時、重新排程之前呼叫：該提醒的時候手機關著，12 小時內開機就補跳。 */
+    static void missed(Context c) {
+        JSONObject o = cfg(c);
+        long t = at(o);
+        if (t > 0 && t <= System.currentTimeMillis() && !o.optString("next").equals(p(c).getString("done", ""))) fire(c);
+    }
+
     static void fire(Context c) {
         JSONObject o = cfg(c);
         String next = o.optString("next", "");

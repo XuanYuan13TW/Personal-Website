@@ -169,6 +169,7 @@
   </div>
 
 <script src="js/tw-holidays.js"></script>
+<script src="js/weather.js?v=20261225a"></script>
 <script>
   const $ = id => document.getElementById(id);
   const p2 = n => String(n).padStart(2, "0");
@@ -327,18 +328,21 @@
     const names = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
     const selC = $("wxC"), selT = $("wxT");
     let data = null;
-    function show() {
+    function show(fromLive) {
       const t = (data.counties[selC.value] || {})[selT.value];
       if (!t) return;
+      const upd = (data.stale || {})[selC.value] || data.updated, wx = zzWx.now(t, upd);
+      // 測站資料太舊就補抓最新觀測（跟首頁一樣），抓到時還停在同一區才重畫
+      if (fromLive !== true) zzWx.live(t, upd).then(ok => { if (ok && (data.counties[selC.value] || {})[selT.value] === t) show(true); });
       $("wxTemp").textContent = has(t.temp) ? Math.round(t.temp) + "°" : "--";
-      $("wxRange").textContent = (has(t.minT) && has(t.maxT) ? Math.round(t.minT) + "° ～ " + Math.round(t.maxT) + "°" : "") + (t.ci ? "　" + t.ci : "");
+      $("wxRange").textContent = (has(wx.lo) && has(wx.hi) ? Math.round(wx.lo) + "° ～ " + Math.round(wx.hi) + "°" : "") + (t.ci ? "　" + t.ci : "");
       $("wxHum").textContent = has(t.humidity) ? t.humidity + "%" : "--";
-      $("wxPop").textContent = has(t.pop) ? t.pop + "%" : "--";
+      $("wxPop").textContent = has(wx.pop) ? wx.pop + "%" : "--";
       $("wxRain").textContent = has(t.rain) ? t.rain + "mm" : "--";
       $("wxUv").textContent = has(t.uv) ? Math.round(t.uv) + " " + UV.find(([m]) => t.uv >= m)[1].replace("級", "") : "--";
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date()).slice(5).replace("-", "/");
       const now = new Date(), code = ((t.week || []).find(w => w[0] === today) || (t.week || [])[0] || [])[1];
-      $("wxText").textContent = (code ? icon(code) + " " : "") + (t.weather || "");
+      $("wxText").textContent = (code ? icon(code) + " " : "") + wx.text;
       $("wxWeek").innerHTML = "";
       // 比日期時要跨年：1 月看到的 12/31 是昨天，12 月看到的 01/01 是明年
       const past = k => { const a = +k.slice(0, 2), b = +today.slice(0, 2); return Math.abs(a - b) > 6 ? a > b : k < today; };
@@ -346,14 +350,15 @@
         const [m, d] = w[0].split("/").map(Number);
         const y = now.getFullYear() + (m < now.getMonth() + 1 ? 1 : 0);
         const row = document.createElement("div");
+        const hi = w[0] === today && has(wx.hi) ? wx.hi : w[3], lo = w[0] === today && has(wx.lo) ? wx.lo : w[4];
         row.title = w[2];
         row.innerHTML = "<span>" + (w[0] === today ? "今天" : names[new Date(y, m - 1, d).getDay()]) + "</span><span>" + icon(w[1]) + "</span>" +
-          "<span>" + (has(w[3]) ? Math.round(w[3]) + "°" : "--") + ' <span class="lo">' + (has(w[4]) ? Math.round(w[4]) + "°" : "") + "</span></span>" +
+          "<span>" + (has(hi) ? Math.round(hi) + "°" : "--") + ' <span class="lo">' + (has(lo) ? Math.round(lo) + "°" : "") + "</span></span>" +
           '<span class="p">' + (has(w[6]) || has(w[7]) ? "☀" + (has(w[6]) ? w[6] + "%" : "–") + " 🌙" + (has(w[7]) ? w[7] + "%" : "–") : has(w[5]) ? "💧" + w[5] + "%" : "") + "</span>";
         $("wxWeek").appendChild(row);
       });
       $("wxLegend").hidden = !(t.week || []).some(w => w[6] != null || w[7] != null);
-      const tm = new Date(t.obsTime || data.updated);
+      const tm = new Date(t.obsTime || upd);
       $("wxFoot").textContent = "中央氣象署" + (t.station ? "　" + t.station + "測站" : "") +
         (isNaN(tm) ? "" : "　" + new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(tm) + " 更新");
     }

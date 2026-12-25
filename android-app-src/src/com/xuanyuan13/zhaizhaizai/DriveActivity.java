@@ -64,9 +64,30 @@ public class DriveActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (b != null && b.getBoolean("started")) { started = true; closing = b.getBoolean("closing"); return; }
+        if (b != null && b.getBoolean("started")) {
+            started = true; closing = b.getBoolean("closing"); asking = b.getBoolean("asking");
+            // 畫面被系統重建：還在等藍牙那個詢問就接著等，不然直接結束，免得留一個看不見的視窗擋住點擊
+            if (!asking) finish();
+            return;
+        }
+        ask();
+    }
+
+    // 上次的詢問還開著（按了主畫面鍵沒選）又點一次：照現在的狀態重新問
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (started) return;
+        if (dlg != null) { dlg.setOnDismissListener(null); dlg.dismiss(); }
+        ask();
+    }
+
+    AlertDialog dlg;
+    boolean asking;   // 正在等系統的藍牙權限或開關詢問
+
+    void ask() {
         closing = isOn(this);
-        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog d = dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(closing ? "🚗 關閉" + NAME : "🚗 開啟" + NAME)
                 .setMessage(closing ? "是否關閉" + ITEMS + "？" : "是否開啟" + ITEMS + "？")
                 .setPositiveButton("是", new DialogInterface.OnClickListener() {
@@ -84,11 +105,12 @@ public class DriveActivity extends Activity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putBoolean("started", started); o.putBoolean("closing", closing); }
+    protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putBoolean("started", started); o.putBoolean("closing", closing); o.putBoolean("asking", asking); }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (dlg != null) { dlg.setOnDismissListener(null); dlg.dismiss(); }
         stopLocWait();
         h.removeCallbacks(giveUp);
         try { DriveWidget.refresh(getApplicationContext()); } catch (Throwable ignored) { }
@@ -102,6 +124,7 @@ public class DriveActivity extends Activity {
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
         if (req != REQ_BT_PERM) return;
+        asking = false;
         boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
         if (closing) { if (ok) btOff(); else { say("沒有藍牙權限，先略過藍牙"); locationOff(); } }
         else { if (ok) bluetooth(); else { say("沒有藍牙權限，先略過藍牙"); apps(); } }
@@ -110,6 +133,7 @@ public class DriveActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        asking = false;
         if (req == REQ_BT_ON) apps();
         else if (req == REQ_BT_OFF) locationOff();
     }
@@ -118,9 +142,9 @@ public class DriveActivity extends Activity {
     /** Android 13 起 App 不能直接開藍牙，系統會跳「允許開啟藍牙」。 */
     void bluetooth() {
         if (adapter(this) == null || btOn(this)) { apps(); return; }
-        if (!btPermOk()) { requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, REQ_BT_PERM); return; }
-        try { startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQ_BT_ON); }
-        catch (Throwable e) { apps(); }
+        if (!btPermOk()) { asking = true; requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, REQ_BT_PERM); return; }
+        try { asking = true; startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQ_BT_ON); }
+        catch (Throwable e) { asking = false; apps(); }
     }
 
     /** 先開神盾測速讓它在背景跑，再開 Google 地圖駕駛模式蓋在上面（定位由地圖自己要求開）。 */
@@ -217,14 +241,15 @@ public class DriveActivity extends Activity {
         } catch (Throwable ignored) { }
         setApps(this, false);
         if (adapter(this) == null || !btOn(this)) { locationOff(); return; }
-        if (!btPermOk()) { requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, REQ_BT_PERM); return; }
+        if (!btPermOk()) { asking = true; requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, REQ_BT_PERM); return; }
         btOff();
     }
 
     /** 跟開啟一樣，系統會跳「允許關閉藍牙」。 */
     void btOff() {
-        try { startActivityForResult(new Intent("android.bluetooth.adapter.action.REQUEST_DISABLE"), REQ_BT_OFF); }
+        try { asking = true; startActivityForResult(new Intent("android.bluetooth.adapter.action.REQUEST_DISABLE"), REQ_BT_OFF); }
         catch (Throwable e) {
+            asking = false;
             try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); say("請在這裡把藍牙關掉"); }
             catch (Throwable ignored) { }
             finish();

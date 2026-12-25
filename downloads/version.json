@@ -7,10 +7,10 @@
     "notes": "網路慢的時候開啟不再卡住白畫面"
   },
   "android": {
-    "versionCode": 63,
-    "versionName": "測試版 7.0",
+    "versionCode": 64,
+    "versionName": "測試版 7.1",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "94557878cf53a6b7b760bbc0b39e463c9c10d16cf73f5832c6a65f8e50f1db30",
-    "notes": "修正 2027 年春節到 3 月 7 日的農曆日期差一天"
+    "sha256": "8a3895a89aaf7de61ab3ce18b55a1e24b98ef74c2b696b8552835ee810d12409",
+    "notes": "鬧鐘響鈴時，螢幕上方會跳出提示框和「關閉鬧鐘」按鈕（到鬧鐘頁允許權限），天氣高低溫修正"
   }
 }

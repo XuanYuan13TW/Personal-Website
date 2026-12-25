@@ -23,9 +23,11 @@ jobs:
       - name: 抓氣象署資料
         run: node .github/scripts/fetch-weather.mjs
       - name: 抓中油油價
+        if: ${{ !cancelled() }}   # 天氣那步失敗時，油價照樣更新
         run: node .github/scripts/fetch-fuel.mjs
         continue-on-error: true
       - name: 有變動才提交
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"

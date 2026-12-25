@@ -989,11 +989,11 @@
     <script>
 
         function filterTools() {
-            const query = document.getElementById('toolSearch').value.trim().toLowerCase();
+            const words = document.getElementById('toolSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);   // 空格分開的每個詞都要有
             let visible = 0;
             document.querySelectorAll('.tool-card, .video-card').forEach(card => {
                 const text = (card.textContent + ' ' + (card.dataset.keywords || '')).toLowerCase();
-                const match = !query || text.includes(query);
+                const match = words.every(w => text.includes(w));
                 card.style.display = match ? '' : 'none';
                 if (match) visible++;
             });
@@ -1007,6 +1007,8 @@
             });
             document.getElementById('noResultMsg').style.display = visible === 0 ? 'block' : 'none';
         }
+        // 從別頁按返回時，瀏覽器會留著搜尋的字，清單也要跟著篩
+        addEventListener('pageshow', () => setTimeout(filterTools, 0));
     </script>
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>

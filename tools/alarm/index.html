@@ -100,6 +100,7 @@
       <div class="vol">🔊 鬧鐘音量 <input type="range" id="vol" aria-label="鬧鐘音量" min="10" max="200" step="5"><output id="volOut"></output><button type="button" class="btn small" id="volPlay" aria-label="用這個音量試聽">▶ 試聽</button></div>
       <p class="small muted" id="volTip" style="margin:-10px 0 14px"></p>
       <div class="tog" style="margin:0 0 16px"><span>通知欄顯示下一個鬧鐘<small>有開啟的鬧鐘時，常駐在通知欄，點一下回到這裡</small></span><button type="button" class="sw" id="pin" aria-label="通知欄顯示下一個鬧鐘"></button></div>
+      <div class="tog" id="bnRow" style="margin:0 0 16px" hidden><span>響鈴時在螢幕上方跳提示框<small id="bnTip"></small></span><button type="button" class="btn small" id="bnTry">預覽</button><button type="button" class="sw" id="bn" aria-label="響鈴時在螢幕上方跳提示框"></button></div>
       <div class="list" id="list"></div>
       <p class="small muted" style="margin-top:16px">倒數計時的鈴聲、音量和靜音，改到首頁「倒數計時」卡片的 🔔 設定。</p>
       <p class="small muted" style="margin-top:16px">音量超過 100% 時，手機鬧鐘音量會開到最大，再用程式額外放大，200% 大約是兩倍多的大聲。通話中響鈴時會改用手機喇叭、維持上面設定的音量並加強震動，掛斷電話後立刻恢復正常響鈴。</p>
@@ -158,7 +159,7 @@
       $("app").hidden = false;
       let st = { alarms: [], vol: 80 };
       const load = () => { try { st = JSON.parse(app.getAlarms()) || st; } catch (e) { } st.alarms = st.alarms || []; };
-      const save = () => { try { st = JSON.parse(app.setAlarms(JSON.stringify({ alarms: st.alarms, vol: st.vol, pin: st.pin !== false }))) || st; } catch (e) { } draw(); };
+      const save = () => { try { st = JSON.parse(app.setAlarms(JSON.stringify({ alarms: st.alarms, vol: st.vol, pin: st.pin !== false, banner: st.banner !== false }))) || st; } catch (e) { } draw(); };
       const daysText = d => !d || !d.length ? "只響一次" : d.length === 7 ? "每天" : d.join() === "1,2,3,4,5" ? "平日" : d.join() === "0,6" ? "週末" : "每週" + d.map(x => WEEK[x]).join("、");
       const soundName = s => { const c = (st.sounds || []).find(x => x.id === s); return c ? c.name : (SOUNDS.find(x => x[0] === s) || SOUNDS[0])[1]; };
 
@@ -170,9 +171,17 @@
         const warn = (t, k) => { const d = document.createElement("div"); d.className = "warn"; d.innerHTML = "<span>" + t + "</span>"; const b = document.createElement("button"); b.className = "btn small"; b.textContent = "去開啟"; b.onclick = () => app.alarmPermission(k); d.appendChild(b); w.appendChild(d); };
         if (st.notif === false) warn("通知被關閉，鬧鐘響時看不到畫面和按鈕。", "notif");
         if (st.full === false) warn("沒有「全螢幕通知」權限，鎖定時響鈴不會亮出鬧鐘畫面。", "full");
+        if (st.overlay === false && st.banner !== false) warn("還沒允許「顯示在其他應用程式上層」，響鈴時螢幕上方不會跳出提示框。", "overlay");
         if (st.exact === false) warn("沒有「鬧鐘與提醒」權限，鬧鐘可能不準時。", "exact");
         $("vol").value = st.vol; volText();
         $("pin").classList.toggle("on", st.pin !== false);
+        // 上方提示框：舊版 App 沒有這功能就不顯示
+        const bnOn = st.banner !== false && st.overlay;
+        $("bnRow").hidden = st.overlay === undefined;
+        $("bn").classList.toggle("on", !!bnOn); $("bnTry").hidden = !bnOn;
+        $("bnTip").textContent = st.overlay || st.banner === false
+          ? "手機正在用時，直接在上方按「關閉鬧鐘」或貪睡，不用離開目前畫面。鎖定時一樣是全螢幕。"
+          : "要先允許「顯示在其他應用程式上層」：按開關，在清單找到「宅十三助手」並開啟。如果開關是灰色，長按桌面的宅十三助手圖示，點「ⓘ 應用程式資訊」，按右上角 ⋮，選「允許受限制的設定」再試一次。";
         const list = $("list"); list.innerHTML = "";
         const arr = st.alarms.slice().sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
         if (!arr.length) list.innerHTML = '<div class="empty">還沒有鬧鐘</div>';
@@ -297,6 +306,11 @@
       };
       $("add").onclick = () => edit(null);
       $("pin").onclick = () => { st.pin = st.pin === false; save(); toast(st.pin ? "已常駐在通知欄" : "已從通知欄移除"); };
+      $("bn").onclick = () => {
+        if (!st.overlay) { st.banner = true; save(); app.alarmPermission("overlay"); return; }
+        st.banner = st.banner === false; save(); toast(st.banner ? "響鈴時會在上方跳提示框" : "響鈴時改用全螢幕畫面");
+      };
+      $("bnTry").onclick = () => { if (!app.previewBanner()) toast("現在不能預覽"); };
       let vt = 0;
       $("vol").oninput = () => { st.vol = +$("vol").value; volText(); clearTimeout(vt); vt = setTimeout(save, 400); };
       $("volPlay").onclick = () => { if (playing) return stopPreview(); const k = volSound(); app.previewRing(k, st.vol); playing = k; markPlay(); };

@@ -89,9 +89,10 @@ public class MainActivity extends Activity {
         applyTheme();
         askNotificationOnce();
 
-        if (state != null) web.restoreState(state);
-        else {
-            Uri data = getIntent() != null ? getIntent().getData() : null;
+        // 有上次的狀態就接回去，接不回來（例如網頁程序被系統關掉）就重新載入那一頁，不要留白畫面
+        if (state == null || web.restoreState(state) == null) {
+            String last = state == null ? null : state.getString("zz_url");
+            Uri data = last != null ? Uri.parse(last) : getIntent() != null ? getIntent().getData() : null;
             web.loadUrl(data != null && isOwn(data) ? data.toString() : HOME);
         }
     }
@@ -206,6 +207,22 @@ public class MainActivity extends Activity {
             @android.webkit.JavascriptInterface
             public String deleteSound(String id) { Alarms.removeSound(app, id); Alarms.schedule(app); return alarmState(app); }
 
+            /** 鬧鐘頁「預覽」：上方提示框跳出來給你看，不響鈴，8 秒後自己收掉。 */
+            @android.webkit.JavascriptInterface
+            public boolean previewBanner() {
+                if (!AlarmBanner.allowed(app) || AlarmService.current != null) return false;
+                runOnUiThread(new Runnable() { public void run() {
+                    java.util.Calendar t = java.util.Calendar.getInstance();
+                    try {
+                        AlarmBanner.show(app, new org.json.JSONObject().put("h", t.get(java.util.Calendar.HOUR_OF_DAY)).put("m", t.get(java.util.Calendar.MINUTE))
+                                .put("label", "這是預覽，不會響鈴").put("snooze", 5), bannerEnd, bannerEnd);
+                    } catch (Exception ignored) { }
+                    MAIN.removeCallbacks(bannerEnd);
+                    MAIN.postDelayed(bannerEnd, 8000);
+                } });
+                return true;
+            }
+
             @android.webkit.JavascriptInterface
             public void alarmPermission(String kind) {
                 Intent i = null;
@@ -217,6 +234,8 @@ public class MainActivity extends Activity {
                     i = new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
                 } else if ("full".equals(kind) && Build.VERSION.SDK_INT >= 34) {
                     i = new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:" + getPackageName()));
+                } else if ("overlay".equals(kind)) {
+                    i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
                 } else if ("exact".equals(kind) && Build.VERSION.SDK_INT >= 31) {
                     i = new Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM", Uri.parse("package:" + getPackageName()));
                 }
@@ -284,6 +303,13 @@ public class MainActivity extends Activity {
                 if (!mainFrameFailed) offline.setVisibility(View.GONE);
             }
 
+            // 手機記憶體不足時，系統會關掉網頁程序。不處理的話整個 App 會跟著閃退
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                if (v == web) webGone();
+                return true;
+            }
+
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) {
@@ -336,7 +362,7 @@ public class MainActivity extends Activity {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
                 try {
-                    startActivityForResult(p.createIntent(), REQ_FILE);
+                    startActivityForResult(fileIntent(p.getAcceptTypes(), p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE), REQ_FILE);
                 } catch (ActivityNotFoundException e) {
                     fileCallback = null;
                     return false;
@@ -353,11 +379,30 @@ public class MainActivity extends Activity {
         });
     }
 
+    static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());   // 離開 App 後預覽框也要收得掉
+    static final Runnable bannerEnd = new Runnable() { public void run() { if (AlarmService.current == null) AlarmBanner.hide(); } };
+
+    String goneUrl;      // 網頁程序被關掉時停在哪一頁
+    boolean goneWait;    // 人不在 App 裡，回來再重開
+    static long goneAt;
+
+    void webGone() {
+        goneUrl = web.getUrl();
+        root.removeView(web);
+        web.destroy();
+        web = null;
+        if (fileCallback != null) { fileCallback.onReceiveValue(null); fileCallback = null; }
+        long now = System.currentTimeMillis();
+        if (now - goneAt < 10000) goneUrl = HOME;   // 同一頁剛開又壞掉，改回首頁，不要一直重開
+        goneAt = now;
+        if (Updater.front == this) recreate(); else goneWait = true;
+    }
+
     void exitFull() {
         if (fullView == null) return;
         root.removeView(fullView);
         fullView = null;
-        web.setVisibility(View.VISIBLE);
+        if (web != null) web.setVisibility(View.VISIBLE);
         root.setFitsSystemWindows(true);
         setFullScreenUi(false);
         if (fullCallback != null) fullCallback.onCustomViewHidden();
@@ -418,6 +463,7 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 offline.setVisibility(View.GONE);
+                if (web == null) return;
                 String url = web.getUrl();
                 if (url == null || url.startsWith("about:") || url.startsWith("data:")) web.loadUrl(HOME);
                 else web.reload();
@@ -425,6 +471,33 @@ public class MainActivity extends Activity {
         });
         box.addView(retry, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return box;
+    }
+
+    /** 選檔案。系統內建的 createIntent 不能一次選多個，accept 寫副檔名（.txt）時也會變成無效的類型。 */
+    static Intent fileIntent(String[] accept, boolean many) {
+        java.util.List<String> types = new java.util.ArrayList<String>();
+        boolean any = false;
+        if (accept != null) for (String group : accept) for (String t : group.split(",")) {
+            t = t.trim();
+            if (t.matches("[\\w*.+-]+/[\\w*.+-]+")) types.add(t);
+            else if (!t.isEmpty()) any = true;   // 副檔名：雲端硬碟給的類型常常不準，乾脆都能選，網頁自己會檢查
+        }
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(!any && types.size() == 1 ? types.get(0) : "*/*");
+        if (!any && types.size() > 1) i.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+        if (many) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        return i;
+    }
+
+    static Uri[] picked(int res, Intent data) {
+        if (res != RESULT_OK || data == null) return null;
+        android.content.ClipData cd = data.getClipData();
+        if (cd != null && cd.getItemCount() > 0) {
+            java.util.List<Uri> l = new java.util.ArrayList<Uri>();
+            for (int i = 0; i < cd.getItemCount(); i++) if (cd.getItemAt(i).getUri() != null) l.add(cd.getItemAt(i).getUri());
+            if (!l.isEmpty()) return l.toArray(new Uri[0]);
+        }
+        return data.getData() == null ? null : new Uri[]{data.getData()};
     }
 
     /** 鬧鐘頁上傳鈴聲：複製到 App 裡，確認能播放才收下。 */
@@ -485,7 +558,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (req == REQ_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            fileCallback.onReceiveValue(picked(res, data));
             fileCallback = null;
             return;
         }
@@ -496,12 +569,15 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Uri data = intent.getData();
-        if (data != null && isOwn(data)) web.loadUrl(data.toString());
+        if (data == null || !isOwn(data)) return;
+        if (web != null) web.loadUrl(data.toString());
+        else goneUrl = data.toString();
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (web == null) { super.onBackPressed(); return; }
         if (fullView != null) { exitFull(); return; }
         if (offline.getVisibility() == View.VISIBLE && web.canGoBack()) { offline.setVisibility(View.GONE); web.goBack(); return; }
         if (web.canGoBack()) { web.goBack(); return; }
@@ -511,13 +587,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        web.saveState(out);
+        String u = web != null ? web.getUrl() : goneUrl;
+        if (u != null) out.putString("zz_url", u);
+        if (web != null) web.saveState(out);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        web.onPause();
+        if (web != null) web.onPause();
         if (Updater.front == this) Updater.front = null;
         CookieManager.getInstance().flush();
     }
@@ -525,6 +603,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (web == null) { if (goneWait) { goneWait = false; recreate(); } return; }
         web.onResume();
         // 從行車模式視窗或設定回來，首頁按鈕跟著換「開啟／關閉」
         web.evaluateJavascript("window.onZZDrive&&window.onZZDrive()", null);
@@ -589,6 +668,7 @@ public class MainActivity extends Activity {
             o.put("notif", nm.areNotificationsEnabled());
             o.put("full", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent());
             o.put("exact", Alarms.exactOk(c));
+            o.put("overlay", AlarmBanner.allowed(c)).put("banner", AlarmBanner.enabled(c));
             return o.toString();
         } catch (Exception e) {
             return "{}";

@@ -681,6 +681,7 @@
     </div>
     <script src="js/tw-holidays.js"></script>
     <script src="js/lunar.js?v=20261225a"></script>
+    <script src="js/weather.js?v=20261225a"></script>
     <script src="js/site.js?v=20261225a"></script>
     <script>
         // 動畫畫布捲出畫面就暫停，回到畫面再繼續，捲動時手機比較順
@@ -1726,50 +1727,24 @@
             if (!t) return;
             if (!fromLive) refresh(t);
             $("wxTemp").textContent = has(t.temp) ? Math.round(t.temp) : "--";
-            $("wxText").textContent = t.weather || "";
-            $("wxRange").textContent = (has(t.minT) && has(t.maxT) ? Math.round(t.minT) + "° ～ " + Math.round(t.maxT) + "°" : "") + (t.ci ? "　" + t.ci : "");
+            const upd = (data.stale || {})[selC.value] || data.updated, n = zzWx.now(t, upd);
+            $("wxText").textContent = n.text;
+            $("wxRange").textContent = (has(n.lo) && has(n.hi) ? Math.round(n.lo) + "° ～ " + Math.round(n.hi) + "°" : "") + (t.ci ? "　" + t.ci : "");
             $("wxHum").innerHTML = fmt(t.humidity, "%");
-            $("wxPop").innerHTML = fmt(t.pop, "%");
+            $("wxPop").innerHTML = fmt(n.pop, "%");
             $("wxRain").innerHTML = fmt(t.rain, "mm", has(t.rain) && t.rain % 1 ? 1 : 0);
             $("wxUv").innerHTML = has(t.uv) ? Math.round(t.uv) + "<small>" + uvLevel(t.uv) + "</small>" : "--";
-            const d = t.obsTime ? new Date(t.obsTime) : new Date(data.updated);
+            const d = new Date(t.obsTime || upd);
             const tt = !isNaN(d) ? new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(d) : "";
             $("wxDate").textContent = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "short" }).format(new Date());
-            showWeek(t.week || []);
-            showHours(t.hours || []);
+            showWeek(t.week || [], n);
+            showHours(n.hours);
             $("wxFoot").textContent = "資料來源：中央氣象署" + (t.station ? "　" + t.station + "測站實測" : "　鄉鎮預報") + (tt ? "　" + tt + " 更新" : "");
         }
-        // GitHub 排程常延遲，資料超過 40 分鐘就由瀏覽器直接讀氣象署測站最新觀測（公開檔，允許跨網域）
-        const S3 = "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/";
-        let live = null;
-        const num = v => { const n = parseFloat(v); return Number.isFinite(n) && n > -90 ? n : null; };
-        function getLive() {
-            if (!live) live = Promise.all(["O-A0003-001", "O-A0001-001"].map(id =>
-                fetch(S3 + id + ".json").then(r => r.ok ? r.json() : null).catch(() => null)))
-                .then(list => {
-                    const map = {};
-                    list.forEach(j => (j?.cwaopendata?.dataset?.Station || []).forEach(s => {
-                        const we = s.WeatherElement || {};
-                        const v = { time: s.ObsTime?.DateTime, temp: num(we.AirTemperature), hum: num(we.RelativeHumidity), rain: num(we.Now?.Precipitation), uv: num(we.UVIndex) };
-                        const old = map[s.StationId];   // 同一站兩個檔都有時，留時間較新的，紫外線只有局屬站有
-                        if (!old || new Date(v.time) > new Date(old.time)) map[s.StationId] = has(v.uv) || !old ? v : { ...v, uv: old.uv };
-                        else if (!has(old.uv) && has(v.uv)) old.uv = v.uv;
-                    }));
-                    return map;
-                });
-            return live;
-        }
+        // 測站資料太舊就補抓最新觀測，抓到時還停在同一區才重畫
         function refresh(t) {
-            const age = Date.now() - new Date(t.obsTime || data.updated).getTime();
-            if (!(age > 40 * 60e3) || !(t.sid || t.rid || t.uid)) return;
-            getLive().then(map => {
-                const o = map[t.sid], r = map[t.rid], u = map[t.uid];
-                const newer = s => s && new Date(s.time) > new Date(t.obsTime || 0);
-                if (newer(o)) { if (has(o.temp)) t.temp = o.temp; if (has(o.hum)) t.humidity = o.hum; t.obsTime = o.time; }
-                if (r && has(r.rain)) t.rain = r.rain;
-                if (u && has(u.uv)) t.uv = u.uv;
-                show(true);
-            });
+            const upd = (data.stale || {})[selC.value] || data.updated;
+            zzWx.live(t, upd).then(ok => { if (ok && (data.counties[selC.value] || {})[selT.value] === t) show(true); });
         }
         // 一週預報：天氣代碼轉圖示
         const icon = c => c === 1 ? "☀️" : c <= 3 ? "🌤️" : c <= 4 ? "⛅" : c <= 7 ? "☁️"
@@ -1781,7 +1756,7 @@
             if (!has(d) && !has(n)) return '<span class="p">' + (has(w[5]) ? "💧" + w[5] + "%" : "") + '</span>';
             return '<span class="p" title="白天 6～18 點">☀' + (has(d) ? d + "%" : "–") + '</span><span class="p" title="晚上 18 點～隔天 6 點">🌙' + (has(n) ? n + "%" : "–") + '</span>';
         }
-        function showWeek(week) {
+        function showWeek(week, now) {
             const box = $("wxWeek");
             const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date()).slice(5).replace("-", "/");
             const names = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
@@ -1792,35 +1767,33 @@
             week.filter(w => !past(w[0])).forEach(w => {
                 const [m, d] = w[0].split("/").map(Number);
                 const y = m < new Date().getMonth() + 1 ? year + 1 : year;
+                const hi = w[0] === todayKey && has(now.hi) ? now.hi : w[3], lo = w[0] === todayKey && has(now.lo) ? now.lo : w[4];
                 const el = document.createElement("div");
                 if (w[0] === todayKey) el.className = "today";
                 el.title = w[2];
                 el.innerHTML = '<span class="md">' + m + "/" + d + '</span><span class="d">' + (w[0] === todayKey ? "今天" : names[new Date(y, m - 1, d).getDay()]) + '</span><br>' +
                     '<span class="i">' + icon(w[1]) + '</span><br>' +
-                    '<span class="hi">' + (has(w[3]) ? Math.round(w[3]) + "°" : "--") + '</span> <span class="lo">' + (has(w[4]) ? Math.round(w[4]) + "°" : "") + '</span><br>' +
+                    '<span class="hi">' + (has(hi) ? Math.round(hi) + "°" : "--") + '</span> <span class="lo">' + (has(lo) ? Math.round(lo) + "°" : "") + '</span><br>' +
                     popCell(w);
                 box.appendChild(el);
             });
             box.hidden = !box.children.length;
             $("wxLegend").hidden = !week.some(w => w[6] != null || w[7] != null);
         }
-        // 逐 3 小時：時間、圖示、溫度、降雨機率，跨到隔天的時段標「明天」
+        // 逐 3 小時：時間、圖示、溫度、降雨機率，跨到隔天的第一格標「明天」
         function showHours(hours) {
-            const box = $("wxHours");
+            const box = $("wxHours"), now = Date.now();
             box.innerHTML = "";
-            const nowH = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", hour12: false }).format(new Date()));
-            let prev = -1, nextDay = false;
-            hours.forEach((h, i) => {
-                const hr = Number(h[0]);
-                if (prev >= 0 && hr < prev) nextDay = true;
-                const el = document.createElement("div");
-                if (i === 0) el.className = "now";
-                el.innerHTML = '<span class="nd">' + (nextDay && (hr === 0 || i === 0 || hr < prev) ? "明天" : "&nbsp;") + '</span>' +
-                    '<span class="h">' + (i === 0 && hr <= nowH && nowH < hr + 3 ? "現在" : hr + "時") + '</span><br>' +
-                    '<span class="i">' + icon(h[3] || 1) + '</span>' +
-                    '<span class="t">' + (has(h[1]) ? Math.round(h[1]) + "°" : "--") + '</span>' +
-                    '<span class="p">' + (has(h[2]) ? h[2] + "%" : "") + '</span>';
-                prev = hr;
+            let day = zzWx.dayNo(now);
+            hours.forEach(h => {
+                const el = document.createElement("div"), cur = h.at <= now, dn = zzWx.dayNo(h.at);
+                if (cur) el.className = "now";
+                el.innerHTML = '<span class="nd">' + (dn > day ? "明天" : "&nbsp;") + '</span>' +
+                    '<span class="h">' + (cur ? "現在" : h.hr + "時") + '</span><br>' +
+                    '<span class="i">' + icon(h.code || 1) + '</span>' +
+                    '<span class="t">' + (has(h.temp) ? Math.round(h.temp) + "°" : "--") + '</span>' +
+                    '<span class="p">' + (has(h.pop) ? h.pop + "%" : "") + '</span>';
+                if (dn > day) day = dn;
                 box.appendChild(el);
             });
             box.hidden = $("wxHoursTitle").hidden = !hours.length;
@@ -1834,7 +1807,7 @@
             .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(j => {
                 const first = !data;
-                data = j; live = null;
+                data = j;
                 if (!first) return show();
                 selC.hidden = selT.hidden = false;
                 Object.keys(j.counties).forEach(n => selC.add(new Option(n, n)));
@@ -2234,12 +2207,31 @@
                     const ok = window.zzAsk ? await zzAsk("匯入這個設定檔？", "會用檔案裡的資料取代這台裝置的：" + (list.join("、") || "設定") + "。檔案裡沒有的資料會保留。", "匯入")
                         : confirm("匯入這個設定檔？會取代這台裝置的：" + list.join("、"));
                     if (!ok) return;
+                    // 要嘛全部換好，要嘛完全不動：放不下時把原本的資料放回去
+                    const keys = Object.keys(o.data).filter(k => SKIP.indexOf(k) < 0 && typeof o.data[k] === "string"), old = {};
                     try {
-                        Object.keys(o.data).forEach(k => { if (SKIP.indexOf(k) < 0 && typeof o.data[k] === "string") localStorage.setItem(k, o.data[k]); });
-                    } catch (e) { msg("儲存空間不夠，匯入失敗", true); return; }
+                        keys.forEach(k => { old[k] = localStorage.getItem(k); });
+                        keys.forEach(k => localStorage.removeItem(k));
+                        keys.forEach(k => localStorage.setItem(k, o.data[k]));
+                    } catch (e) {
+                        try {
+                            keys.forEach(k => localStorage.removeItem(k));
+                            keys.forEach(k => { if (typeof old[k] === "string") localStorage.setItem(k, old[k]); });
+                        } catch (err) { }
+                        msg("儲存空間不夠，沒有匯入，原本的資料沒動", true); return;
+                    }
                     try { if (o.alarms && APP && APP.setAlarms) APP.setAlarms(o.alarms); } catch (e) { }
+                    // App：筆記小工具和日記提醒要由那兩頁交給手機，在背景開一下，不用自己點進去
+                    let wait = 900;
+                    if (APP) [["zzNotes", "tools/quick-notes/index.html#list"], ["zzPeriod", "tools/period-diary/index.html"]].forEach(([k, u]) => {
+                        if (keys.indexOf(k) < 0) return;
+                        const fr = document.createElement("iframe");
+                        fr.src = u; fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true");
+                        fr.style.cssText = "position:fixed;left:-9999px;top:0;width:400px;height:700px;border:0";
+                        document.body.appendChild(fr); wait = 4000;
+                    });
                     msg("✅ 匯入完成，重新整理中…");
-                    setTimeout(() => location.reload(), 900);
+                    setTimeout(() => location.reload(), wait);
                 };
                 r.readAsText(f, "utf-8");
             });
@@ -2304,7 +2296,7 @@
             if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(add, 0)); else setTimeout(add, 0);
         })();
     </script>
-    <script src="js/wall-panel.js?v=20261224z"></script>
+    <script src="js/wall-panel.js?v=20261225a"></script>
     <script>
         // 重新整理按鈕只在電腦版（exe 沒有網址列和 F5 提示），放在十三工具上面
         if (window.zzWallToggle || window.openWidget) {

@@ -88,6 +88,7 @@ public class CalNotes {
             long t = at(k);
             if (t > now && t < best) best = t;
         }
+        p(c).edit().putLong("due", best == Long.MAX_VALUE ? 0 : best).apply();   // 記下排了哪天，關機錯過時補跳
         if (best == Long.MAX_VALUE) return;
         try {
             if (Alarms.exactOk(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best, pi);
@@ -103,6 +104,12 @@ public class CalNotes {
         String[] note = get(c, key);
         if (note != null) notify(c, key, note[0], note[1]);
         schedule(c);
+    }
+
+    /** 開機時、重新排程之前呼叫：排好的是今天 8 點，但那時手機關著，現在補跳。 */
+    static void missed(Context c) {
+        long due = p(c).getLong("due", 0);
+        if (due > 0 && due <= System.currentTimeMillis() && due == at(fmt().format(new Date()))) fire(c);
     }
 
     static void notify(Context c, String key, String title, String text) {

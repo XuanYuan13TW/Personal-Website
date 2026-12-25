@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
@@ -24,6 +26,7 @@ import android.os.Vibrator;
 import org.json.JSONObject;
 
 /** 鬧鐘響鈴：前景服務播放鈴聲、震動、跳出全螢幕響鈴畫面。
+ *  手機正在用時改在螢幕上方跳提示框（AlarmBanner）。
  *  通話中：系統會把鬧鐘聲壓小並從聽筒出來，這裡改指定手機喇叭播放、音量維持設定值、震動加強，
  *  並每秒檢查，通話一結束立刻用正常方式重新大聲響。 */
 public class AlarmService extends Service {
@@ -63,12 +66,39 @@ public class AlarmService extends Service {
         try { al = new JSONObject(js); } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         stopRing(false);
         current = al;
-        Notification n = note(al);
+        boolean top = AlarmBanner.fits(this);   // 手機正在用：上方跳提示框。鎖定中：全螢幕響鈴畫面
+        Notification n = note(al, top);
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(NOTE_ID, n);
         startRing(al);
-        try { startActivity(new Intent(this, AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)); } catch (Exception ignored) { }
+        if (top && AlarmBanner.show(this, al, new Runnable() { public void run() { snoozeNow(); } }, new Runnable() { public void run() { dismissNow(); } })) {
+            sendBroadcast(new Intent(AlarmActivity.CLOSE).setPackage(getPackageName()));   // 上一個鬧鐘的全螢幕畫面還開著就收掉
+            watchScreen(true);
+        } else full(al, top);
         return START_NOT_STICKY;
+    }
+
+    /** 全螢幕響鈴畫面。again：原本用的是安靜的通知，換回會跳出來的那種。 */
+    void full(JSONObject al, boolean again) {
+        if (again) try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTE_ID, note(al, false)); } catch (Exception ignored) { }
+        try { startActivity(new Intent(this, AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION)); } catch (Exception ignored) { }
+    }
+
+    // 提示框跳出來時按了電源鍵：鎖定畫面看不到提示框，改用全螢幕，不然只聽到聲音關不掉
+    BroadcastReceiver screenOff;
+
+    void watchScreen(boolean on) {
+        if (screenOff != null) { try { unregisterReceiver(screenOff); } catch (Exception ignored) { } screenOff = null; }
+        if (!on) return;
+        screenOff = new BroadcastReceiver() {
+            public void onReceive(Context c, Intent i) {
+                JSONObject al = current;
+                watchScreen(false);
+                AlarmBanner.hide();
+                if (al != null) full(al, true);
+            }
+        };
+        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
 
     void startRing(JSONObject al) {
@@ -203,6 +233,8 @@ public class AlarmService extends Service {
     /** close：順便關掉響鈴畫面。換下一個鬧鐘接著響時不關，畫面會自己換內容。 */
     void stopRing(boolean close) {
         h.removeCallbacks(tick);
+        watchScreen(false);
+        AlarmBanner.hide();
         if (boost != null) { boost.release(); boost = null; }
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
         if (vib != null) { vib.cancel(); vib = null; }
@@ -235,21 +267,33 @@ public class AlarmService extends Service {
         return new Notification.Builder(c).setPriority(Notification.PRIORITY_MAX);
     }
 
-    Notification note(JSONObject al) {
+    /** 提示框已經跳在上方時用的通知：只留在通知欄，不再重複跳一次。 */
+    static Notification.Builder quiet(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return new Notification.Builder(c).setPriority(Notification.PRIORITY_LOW);
+        NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+        if (nm.getNotificationChannel("alarm_quiet") == null) {
+            NotificationChannel ch = new NotificationChannel("alarm_quiet", "鬧鐘（已跳出上方提示框時）", NotificationManager.IMPORTANCE_LOW);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(ch);
+        }
+        return new Notification.Builder(c, "alarm_quiet");
+    }
+
+    Notification note(JSONObject al, boolean top) {
         PendingIntent full = PendingIntent.getActivity(this, 7005, new Intent(this, AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b = builder(this)
+        Notification.Builder b = (top ? quiet(this) : builder(this))
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentTitle("cd".equals(al.optString("kind")) ? "⏳ 倒數計時時間到" : "鬧鐘 " + String.format(java.util.Locale.US, "%02d:%02d", al.optInt("h"), al.optInt("m")))
                 .setContentText(al.optString("label", "").isEmpty() ? "時間到了" : al.optString("label"))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOngoing(true)
-                .setFullScreenIntent(full, true)
                 .setContentIntent(full);
+        if (!top) b.setFullScreenIntent(full, true);
         if (al.optInt("snooze", 5) > 0)
             b.addAction(new Notification.Action.Builder(null, "貪睡 " + al.optInt("snooze", 5) + " 分鐘", svc(this, SNOOZE, 7006)).build());
-        b.addAction(new Notification.Action.Builder(null, "關閉", svc(this, DISMISS, 7007)).build());
+        b.addAction(new Notification.Action.Builder(null, "cd".equals(al.optString("kind")) ? "關閉" : "關閉鬧鐘", svc(this, DISMISS, 7007)).build());
         return b.build();
     }
 

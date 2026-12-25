@@ -220,12 +220,12 @@ function setFilter(btn) {
 }
 
 function filterTable() {
-    const query = document.getElementById('searchInput').value.trim().toLowerCase();
+    const words = document.getElementById('searchInput').value.trim().toLowerCase().split(/\s+/).filter(Boolean);   // 空格分開的每個詞都要有
     let visibleCount = 0;
 
     document.querySelectorAll('table tbody tr').forEach(row => {
         const text = row.textContent.toLowerCase();
-        const matchSearch = !query || text.includes(query);
+        const matchSearch = words.every(w => text.includes(w));
         const matchFilter = currentFilter === 'all' || text.includes(currentFilter);
         const show = matchSearch && matchFilter;
         row.style.display = show ? '' : 'none';
@@ -243,6 +243,8 @@ function filterTable() {
         }
     });
 }
+// 從別頁按返回時，瀏覽器會留著搜尋的字，清單也要跟著篩
+addEventListener('pageshow', () => setTimeout(filterTable, 0));
 </script>
 <script src="../../js/back-to-top.js"></script>
 </body>
