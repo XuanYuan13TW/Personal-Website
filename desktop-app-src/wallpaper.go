@@ -5,6 +5,8 @@ package main
 
 import (
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 	"unsafe"
@@ -37,6 +39,7 @@ const (
 var (
 	procFindWindowEx   = user32.NewProc("FindWindowExW")
 	procSendMsgTimeout = user32.NewProc("SendMessageTimeoutW")
+	procGetWindowText  = user32.NewProc("GetWindowTextW")
 	procIsIconic       = user32.NewProc("IsIconic")
 	procEnumWindows    = user32.NewProc("EnumWindows")
 	procSetParent      = user32.NewProc("SetParent")
@@ -228,6 +231,31 @@ func toggleWallpaper() bool {
 	return true
 }
 
+// 打開主視窗時呼叫：背景的桌布還是舊版（例如從另一份舊檔案開的），請舊的關掉，換這一版上來。
+// 桌布把版本寫在隱藏視窗的標題，4.15 以前沒寫，讀出來是 0
+func renewWallpaper() {
+	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16(wallClass))), 0)
+	if h == 0 || wallVersion(windowTitle(h)) >= appVersion {
+		return
+	}
+	procPostMessage.Call(h, wmWallQuit, 0, 0)
+	restartSelf("--wallpaper", "--after-update") // 會等舊的結束
+	if wallAutoStart() {
+		setWallAutoStart(true) // 開機改開這一份
+	}
+}
+
+func wallVersion(title string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(title, wallClass+" "))
+	return n
+}
+
+func windowTitle(h uintptr) string {
+	buf := make([]uint16, 128)
+	procGetWindowText.Call(h, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	return windows.UTF16ToString(buf)
+}
+
 func runWallpaper() {
 	// 自動更新後重開時，舊的桌布程序還沒完全結束，最多等 10 秒讓它放掉互斥鎖
 	wait := 0
@@ -361,7 +389,7 @@ func runWallpaper() {
 	wc := wndClassEx{LpfnWndProc: wndProc, HInstance: hinst, LpszClassName: utf16(wallClass)}
 	wc.CbSize = uint32(unsafe.Sizeof(wc))
 	procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
-	t.msgWnd, _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16(wallClass))), uintptr(unsafe.Pointer(utf16(wallClass))), 0, 0, 0, 0, 0, 0, 0, hinst, 0)
+	t.msgWnd, _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16(wallClass))), uintptr(unsafe.Pointer(utf16(wallClass+" "+itoa(appVersion)))), 0, 0, 0, 0, 0, 0, 0, hinst, 0)
 	addIcon()
 	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
 
