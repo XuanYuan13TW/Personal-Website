@@ -194,19 +194,7 @@ func wallAutoStart() bool {
 	return err == nil
 }
 
-func setWallAutoStart(on bool) {
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
-	if err != nil {
-		return
-	}
-	defer k.Close()
-	if on {
-		exe, _ := os.Executable()
-		_ = k.SetStringValue(wallRunName, `"`+exe+`" --wallpaper`)
-	} else {
-		_ = k.DeleteValue(wallRunName)
-	}
-}
+func setWallAutoStart(on bool) { setRunKey(wallRunName, "--wallpaper", on) }
 
 // 主程式用：桌布模式開著嗎
 func wallRunning() bool {

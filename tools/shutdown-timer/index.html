@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>倒數關機 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <script src="../../js/theme.js?v=20261225f"></script>
+  <script src="../../js/exe-only.js?v=20261225a"></script>
+  <style>
+    .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-top: 1.4rem; }
+    .quick .btn { padding: .7rem .3rem; }
+    .own { display: flex; align-items: center; gap: .6rem; margin-top: 1rem; }
+    .own label { margin: 0; font-weight: 400; display: flex; align-items: center; gap: .5rem; flex: 1; white-space: nowrap; }
+    .own input { font-size: 1.3rem; text-align: center; min-width: 0; }
+    .acts { display: flex; gap: .6rem; margin-top: 1.2rem; flex-wrap: wrap; }
+    .acts .btn { flex: 1; padding: .8rem; font-size: 1.05rem; white-space: nowrap; }
+    .run { text-align: center; margin-top: 1.4rem; }
+    .left { font-size: clamp(2.8rem, 14vw, 4.4rem); font-weight: 700; line-height: 1.2; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .left.soon { color: #ff8a7a; }
+    .msg { min-height: 1.6em; margin-top: .7rem; color: #ff8a7a; }
+    .note { margin: 1rem 0 0; padding: 1rem 0 0 1.2rem; border-top: 1px solid var(--border); line-height: 1.8; font-size: .92rem; color: var(--muted); }
+    .note b { color: var(--text); }
+    @media (max-width: 420px) { .quick { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>倒數關機</h1>
+    <p class="muted">時間到，電腦自己關機。</p>
+    <div id="app"></div>
+  </main>
+
+<script>
+(async function () {
+  "use strict";
+  const app = document.getElementById("app");
+  if (!zzExeOnly(app, "zzOffGet", "倒數關機")) return;
+  app.innerHTML = `
+    <div id="set">
+      <div class="quick"><button type="button" class="btn" data-m="30">30 分</button><button type="button" class="btn" data-m="60">1 小時</button><button type="button" class="btn" data-m="120">2 小時</button><button type="button" class="btn" data-m="180">3 小時</button></div>
+      <div class="own"><label><input type="number" id="h" min="0" max="24" step="1" value="1" inputmode="numeric">小時</label><label><input type="number" id="m" min="0" max="59" step="1" value="0" inputmode="numeric">分</label></div>
+      <div class="acts"><button type="button" class="btn primary" id="go">開始倒數</button></div>
+    </div>
+    <div id="run" hidden>
+      <div class="run"><div class="left" id="left"></div><p class="muted" id="when"></p></div>
+      <div class="acts"><button type="button" class="btn primary" id="stop">取消關機</button><button type="button" class="btn" id="more">再加 30 分</button></div>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+    <ul class="note">
+      <li><b>時間到會直接關機，還沒存檔的內容會不見。</b></li>
+      <li>關機前 5 分鐘會跳出提醒，在那裡按「取消」就不關機。</li>
+      <li>關掉宅十三助手，倒數照樣進行。</li>
+      <li>電腦睡眠超過關機時間的話，醒來不會關機，倒數自動取消。</li>
+    </ul>`;
+  const $ = id => document.getElementById(id), MAX = 24 * 3600;
+  let at = 0;
+  const now = () => Date.now() / 1000;
+  function draw() {
+    const left = Math.max(0, Math.ceil(at - now()));
+    $("set").hidden = !!at; $("run").hidden = !at;
+    if (!at) return;
+    const p = x => String(x).padStart(2, "0"), t = new Date(at * 1000);
+    $("left").textContent = left ? Math.floor(left / 3600) + ":" + p(Math.floor(left / 60) % 60) + ":" + p(left % 60) : "正在關機";
+    $("left").classList.toggle("soon", left <= 300);
+    $("when").textContent = (t.toDateString() === new Date().toDateString() ? "今天 " : "明天 ") + p(t.getHours()) + ":" + p(t.getMinutes()) + " 關機";
+    $("more").disabled = left + 1800 > MAX;
+  }
+  async function sync() { try { at = await window.zzOffGet(); } catch (e) { } draw(); }
+  // 按下去到程式回覆之間不讓人重複按
+  async function act(btn, fn) {
+    btn.disabled = true; $("msg").textContent = "";
+    try { await fn(); } catch (e) { $("msg").textContent = "沒有成功，請再按一次。"; }
+    btn.disabled = false; draw();
+  }
+  const start = async sec => { at = await window.zzOffSet(Math.round(sec)); if (!at) $("msg").textContent = "沒有設定成功，請再按一次。"; };
+  document.querySelectorAll(".quick .btn").forEach(b => b.addEventListener("click", () => { $("h").value = Math.floor(b.dataset.m / 60); $("m").value = b.dataset.m % 60; }));
+  $("go").addEventListener("click", () => {
+    const h = +$("h").value, m = +$("m").value, sec = h * 3600 + m * 60;
+    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0 || sec < 60 || sec > MAX) { $("msg").textContent = "請填 1 分鐘到 24 小時。"; return; }
+    act($("go"), () => start(sec));
+  });
+  $("stop").addEventListener("click", () => act($("stop"), async () => { await window.zzOffCancel(); at = 0; }));
+  $("more").addEventListener("click", () => act($("more"), () => start(at - now() + 1800)));
+  await sync();
+  // 每秒更新畫面，每 5 秒跟程式對一次（例如在提醒視窗按了取消）
+  let i = 0;
+  setInterval(() => { if (document.hidden) return; if (++i % 5) draw(); else sync(); }, 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+})();
+</script>
+</body>
+</html>

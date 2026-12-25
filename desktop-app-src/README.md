@@ -7,6 +7,8 @@ Windows 桌面程式，開啟後直接載入 https://xuanyuan13tw.github.io/Pers
 - 沒網路時顯示「重新連線」畫面
 - 加上 `--widget` 參數會開「桌面精靈」（載入 widget.html），固定在螢幕右下角，可拖曳、置頂、收合，並能設定開機自動啟動
 - 桌面精靈設定：不透明度 30%～100%、鎖定（滑鼠穿透，點不到）、最上層、開機啟動；右下角通知區圖示也能切換，設定存在 HKCU\Software\ZhaiZhaiZai13
+- `--track`：背景記錄程式使用時間（usage.go、usagelog.go），沒有視窗，使用者在「程式使用時間」頁按開始記錄後才會跑，紀錄存在 %LOCALAPPDATA%\ZhaiZhaiZai13\usage.json
+- `--off-timer`：倒數關機（shutdown.go、offstep.go），沒有視窗，倒數完或取消就結束
 
 建置（在 Linux 或 Windows 都行）：
 
@@ -20,6 +22,6 @@ Windows 桌面程式，開啟後直接載入 https://xuanyuan13tw.github.io/Pers
 
 ## 自動更新（2.0 起）
 
-程式開啟 15 秒後和之後每 6 小時讀 `downloads/version.json`，`windows.version` 大於程式裡的 `appVersion` 就在背景下載、核對 SHA-256、換掉 exe。主程式下次開啟生效，桌面精靈會自己重開成新版。
+每次開啟時和之後每 6 小時讀 `downloads/version.json`，`windows.version` 大於程式裡的 `appVersion` 就在背景下載、核對 SHA-256、換掉 exe。主程式下次開啟生效，桌面精靈會自己重開成新版。
 
 發布新版：把 update.go 的 `appVersion` 加 1，建置後放到 `downloads/`，再改 `downloads/version.json` 的 `windows.version` 和 `sha256`（`sha256sum downloads/宅十三助手.exe`）。

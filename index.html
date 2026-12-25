@@ -2081,6 +2081,8 @@
             <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
             <a href="tools/fuel/index.html" class="note-fab" aria-label="加油金分析"><span aria-hidden="true">⛽</span>加油金分析</a>
             <a href="tools/net-check/index.html" class="note-fab" aria-label="網路檢測"><span aria-hidden="true">📶</span>網路檢測</a>
+            <a href="tools/app-time/index.html" class="note-fab exe-fab" hidden aria-label="程式使用時間"><span aria-hidden="true">🖥️</span>程式使用時間</a>
+            <a href="tools/shutdown-timer/index.html" class="note-fab exe-fab" hidden aria-label="倒數關機"><span aria-hidden="true">🔌</span>倒數關機</a>
             <a href="feedback.html" class="note-fab" aria-label="意見回饋"><span aria-hidden="true">💬</span>意見回饋</a>
             <button type="button" class="note-fab" id="cfgFab" aria-label="匯出／匯入設定檔"><span aria-hidden="true">💾</span>匯出設定</button>
             <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
@@ -2113,7 +2115,9 @@
         .fab-dial.open .note-fab { opacity: 1; transform: none; pointer-events: auto; }
         .fab-dial.open .note-fab:nth-child(1) { transition-delay: .08s; }
         .fab-dial.open .note-fab:nth-child(2) { transition-delay: .04s; }
-        .drive-fab { display: none; }
+        .drive-fab, .exe-fab[hidden] { display: none; }
+        /* 視窗不高時排成兩排，最上面的才不會超出畫面 */
+        @media (max-height: 760px) { .fab-items { flex-wrap: wrap-reverse; max-height: calc(100vh - 290px); } }
         .note-fab span { font-size: 1.15rem; }
         @media (max-width: 600px) { .fab-dial { right: 14px; bottom: 72px; } .fab-main { width: 50px; height: 50px; } }
         footer { padding-bottom: 90px !important; }
@@ -2320,6 +2324,7 @@
             const rb = document.getElementById("reloadFab");
             rb.hidden = false;
             rb.addEventListener("click", () => location.reload());
+            document.querySelectorAll(".exe-fab").forEach(a => { a.hidden = false; });   // 僅限電腦版的工具
         }
         // 月經日記只在手機 App 裡顯示（私人健康資料只存在手機）
         if (window.ZZ13App) document.getElementById("periodFab").style.display = "inline-flex";
