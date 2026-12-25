@@ -292,8 +292,11 @@ func runMain() {
 			if z, _, _ := procIsZoomed.Call(uintptr(v.Window())); z != 0 {
 				args = append(args, "--max")
 			}
-			restartSelf(args...)
-			v.Terminate()
+			if restartSelf(args...) {
+				v.Terminate()
+			} else {
+				v.Eval(`window.onZZUpdate&&window.onZZUpdate("沒有重新開啟成功，請關掉程式再打開一次")`)
+			}
 		})
 	}
 	// 換風格：存起來，主視窗重新啟動。桌面精靈和桌布看到風格變了也會自己重新啟動
@@ -902,8 +905,9 @@ func runWidget() {
 				if title != "" {
 					t.balloon(title, text)
 				}
-				restartSelf("--widget", "--after-update")
-				v.Terminate()
+				if restartSelf("--widget", "--after-update") {
+					v.Terminate()
+				}
 			})
 		})
 	}

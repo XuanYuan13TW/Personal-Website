@@ -207,8 +207,7 @@ func runTrack() {
 		}
 		if i%12 == 0 {
 			flush()
-			if exeSwapped() {
-				restartSelf("--track", "--after-update")
+			if exeSwapped() && restartSelf("--track", "--after-update") {
 				return
 			}
 		}

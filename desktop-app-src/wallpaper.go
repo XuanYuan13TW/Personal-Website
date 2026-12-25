@@ -384,9 +384,10 @@ func runWallpaper() {
 	restart := func() {
 		once.Do(func() {
 			v.Dispatch(func() {
-				closing = true
-				restartSelf("--wallpaper", "--after-update")
-				v.Terminate()
+				if restartSelf("--wallpaper", "--after-update") {
+					closing = true
+					v.Terminate()
+				}
 			})
 		})
 	}
