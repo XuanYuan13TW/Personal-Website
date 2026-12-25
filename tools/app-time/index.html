@@ -149,7 +149,7 @@
     $("when").textContent = cur.w;
     $("total").textContent = time(sum);
     const show = all.filter(x => x[1] >= 60).slice(0, 30), rest = all.length - show.length;
-    $("list").innerHTML = !all.length ? '<p class="empty">這段時間沒有紀錄。</p>' :
+    $("list").innerHTML = !all.length ? '<p class="empty">' + (cur.k === String(d.boot) ? "剛開始記，過一兩分鐘再回來看。" : "這段時間沒有紀錄。") + "</p>" :
       "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([e, s]) => "<tr><td>" + esc(nameOf(e)) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
       (rest ? '<p class="small muted" style="margin-top:.7rem">另外 ' + rest + " 個程式" + (show.length < 30 ? "用不到 1 分鐘" : "沒有列出") + "。</p>" : "");
   }
@@ -202,8 +202,15 @@
       if (!d.on && window.zzUsageOn && await window.zzUsageOn(true)) d.on = true;   // 測試版 4.8 以前能停止記錄，停過的在這裡打開
     } catch (e) { $("st").textContent = "讀取失敗，請重新整理。"; return; }
     d.months = d.months || {}; d.boots = d.boots || [];   // 測試版 4.7 還沒有這兩項
-    // 剛開機還沒存到第一筆，先放一條 0，才不會看到上次開機的時間。讀不到登入時間時 boot 會是現在，就不放
-    if (d.boot && Date.now() / 1000 - d.boot > 5 && !d.boots.some(b => b.at === d.boot)) d.boots.push({ at: d.boot, end: d.boot, apps: {} });
+    // 這次開機。還沒存到第一筆就先放一條 0，才不會看到上次開機的時間。讀不到登入時間時 boot 會是現在，就不放
+    if (d.boot && Date.now() / 1000 - d.boot > 5) {
+      let b = d.boots.find(b => b.at === d.boot);
+      if (!b) d.boots.push(b = { at: d.boot, end: d.boot, apps: {} });
+      // 測試版 4.7 只分天記。登入之後的每一天都算這次開機，拿來補
+      const t = new Date(d.boot * 1000), from = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate()), sum = {};
+      Object.keys(d.days).forEach(k => { if (k > from) Object.entries(d.days[k]).forEach(([e, s]) => { sum[e] = (sum[e] || 0) + s; }); });
+      Object.keys(sum).forEach(e => { b.apps[e] = Math.max(b.apps[e] || 0, sum[e]); });
+    }
     draw();
   }
   await load();
