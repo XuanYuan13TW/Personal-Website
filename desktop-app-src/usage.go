@@ -1,7 +1,7 @@
 package main
 
 // 程式使用時間（cyrus 2026-12-25 要求「新增電腦紀錄程式使用時間」）
-// 背景跑一個沒有視窗的 --track 程序。第一次打開主視窗就開始記，登入後自動啟動，使用者能在頁面停止。
+// 背景跑一個沒有視窗的 --track 程序。第一次打開主視窗就開始記，登入後自動啟動。
 // 每 5 秒看一次最上面的視窗是哪個程式，每分鐘存一次。只記程式名稱和秒數，不記視窗標題和內容。
 
 import (
@@ -37,52 +37,35 @@ var (
 
 func usagePath() string { return filepath.Join(dataDir(""), "usage.json") }
 
-// set：使用者或程式有沒有設定過
-func trackSetting() (on, set bool) {
+func trackOn() bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER, settingsKey, registry.QUERY_VALUE)
 	if err != nil {
-		return false, false
+		return false
 	}
 	defer k.Close()
 	v, _, err := k.GetIntegerValue("Track")
-	return err == nil && v == 1, err == nil
+	return err == nil && v == 1
 }
 
-func trackOn() bool {
-	on, _ := trackSetting()
-	return on
-}
-
-// 打開主視窗時呼叫：預設自動記錄，使用者按過停止就不再打開。回傳 true 是第一次開始記
-func autoTrack() bool {
-	on, set := trackSetting()
-	if !set {
-		return setTrack(true)
-	}
-	if on && !marked(trackMutex) {
-		restartSelf("--track") // 背景程序被關掉了，補開
-	}
-	return false
-}
-
-func setTrack(on bool) bool {
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE)
-	if err != nil {
-		return trackOn()
-	}
-	v := uint32(0)
-	if on {
-		v = 1
-	}
-	err = k.SetDWordValue("Track", v)
-	k.Close()
-	if err == nil {
-		setRunKey(trackRunName, "--track", on)
-		if on && !marked(trackMutex) {
-			restartSelf("--track")
+// 打開主視窗時呼叫，一律自動記錄。回傳 true 是剛開始記
+func startTrack() bool {
+	first := !trackOn()
+	if first {
+		k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE)
+		if err != nil {
+			return false
 		}
+		err = k.SetDWordValue("Track", 1)
+		k.Close()
+		if err != nil {
+			return false
+		}
+		setRunKey(trackRunName, "--track", true)
 	}
-	return trackOn()
+	if !marked(trackMutex) {
+		restartSelf("--track")
+	}
+	return first
 }
 
 // 沒碰鍵盤滑鼠多久了（毫秒）
@@ -272,9 +255,4 @@ func readUsage() usagePage {
 		u = newUsage()
 	}
 	return usagePage{trackOn(), time.Now().Format(time.DateOnly), logonTime(), u}
-}
-
-func clearUsage() bool {
-	err := os.Remove(usagePath())
-	return err == nil || os.IsNotExist(err)
 }

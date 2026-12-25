@@ -306,8 +306,6 @@ func runMain() {
 	})
 	_ = v.Bind("zzReopen", func() { reopen() }) // 自動更新好的提示，點了馬上換成新版
 	_ = v.Bind("zzUsage", func() usagePage { return readUsage() })
-	_ = v.Bind("zzUsageOn", func(on bool) bool { return setTrack(on) })
-	_ = v.Bind("zzUsageClear", func() bool { return clearUsage() })
 	_ = v.Bind("zzOffGet", func() int64 { return offGet() })
 	_ = v.Bind("zzOffSet", func(sec int64) int64 { return offSet(sec) })
 	_ = v.Bind("zzOffCancel", func() { offCancel() })
@@ -330,11 +328,11 @@ func runMain() {
 	v.Init(widgetButtonScript)
 	load(v, siteURL)
 	opened := time.Now()
-	if autoTrack() {
+	if startTrack() {
 		go func() {
 			time.Sleep(6 * time.Second)
 			v.Dispatch(func() {
-				v.Eval(toastJS("開始自動記錄程式使用時間，只存在這台電腦。點這裡查看或停止", `location.href="`+siteURL+`tools/app-time/index.html"`))
+				v.Eval(toastJS("開始自動記錄程式使用時間，只存在這台電腦。點這裡查看", `location.href="`+siteURL+`tools/app-time/index.html"`))
 			})
 		}()
 	}
