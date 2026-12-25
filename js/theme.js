@@ -1,25 +1,48 @@
-// 全站 UI 風格：微像素＋幾何＋微科技感（cyrus 2026-12-24 要求少用圓角矩形）
-// 載入 css/geo.css，並把各頁 CSS 與行內樣式的圓角壓到 2px（50% 的圓形保留）。
+// 全站 UI 風格，配色按鈕旁邊可以切換（cyrus 2026-12-25 要求），存 localStorage zzStyle：
+//   pixel  像素（預設）：css/geo.css＋像素字體，圓角壓到 2px
+//   normal 一般：css/shape.css，系統字體、平滑線條加幾何圖形，圓角壓到 6px
+// 各頁 CSS 與行內樣式的圓角在這裡統一壓小（50% 的圓形保留）。
 (function () {
     var me = document.currentScript && document.currentScript.src;
+    var PIX = true, KEY = "zzStyle";
+    try { PIX = localStorage.getItem(KEY) !== "normal"; } catch (e) { }
+    var CAP = PIX ? 2 : 6;
+    document.documentElement.setAttribute("data-style", PIX ? "pixel" : "normal");
+    window.ZZStyle = {
+        current: PIX ? "pixel" : "normal",
+        toggle: function () { try { localStorage.setItem(KEY, PIX ? "normal" : "pixel"); } catch (e) { } location.reload(); }
+    };
+    // 換了風格再按上一頁：瀏覽器拿出的是舊畫面，重新載入
+    window.addEventListener("pageshow", function (e) {
+        if (!e.persisted) return;
+        try { if ((localStorage.getItem(KEY) !== "normal") !== PIX) location.reload(); } catch (er) { }
+    });
+    // 電腦版：在主視窗換配色或風格，桌布和桌面精靈跟著換。精靈的碼錶或倒數在跑就等停下來再換
+    window.addEventListener("storage", function (e) {
+        if ((e.key !== "zzTheme" && e.key !== KEY) || !(window.__zzWallpaper || window.zzWidgetBusy)) return;
+        (function go() { if (window.zzWidgetBusy && window.zzWidgetBusy()) setTimeout(go, 3000); else location.reload(); })();
+    });
+    // App 裡：手機桌面小工具跟著換風格
+    try { if (window.ZZ13App && window.ZZ13App.setStyle) window.ZZ13App.setStyle(window.ZZStyle.current); } catch (e) { }
     if (/ZhaiZhaiZai13App/.test(navigator.userAgent)) document.documentElement.classList.add("zz-app");
     if (me) {
         var l = document.createElement("link");
         l.rel = "stylesheet";
-        l.href = new URL("../css/geo.css?v=20261225a", me).href;
+        l.href = new URL(PIX ? "../css/geo.css?v=20261225b" : "../css/shape.css?v=20261225a", me).href;
         (document.head || document.documentElement).appendChild(l);
-        // 像素字體（Fusion Pixel 繁中，依字元切段，只下載用到的段）
-        var f = document.createElement("link");
-        f.rel = "stylesheet";
-        f.href = new URL("../fonts/zzpixel/zzpixel.css?v=1", me).href;
-        (document.head || document.documentElement).appendChild(f);
+        if (PIX) {   // 像素字體（Fusion Pixel 繁中，依字元切段，只下載用到的段）
+            var f = document.createElement("link");
+            f.rel = "stylesheet";
+            f.href = new URL("../fonts/zzpixel/zzpixel.css?v=1", me).href;
+            (document.head || document.documentElement).appendChild(f);
+        }
     }
     var RX = /(\d*\.?\d+)(px|rem|em)/g;
     function fix(v) {
         if (!v || v.indexOf("%") >= 0 && !/px|rem|em/.test(v)) return v;
         return v.replace(RX, function (m, n, u) {
             var px = u === "px" ? +n : +n * 16;
-            return px > 2 ? "2px" : m;
+            return px > CAP ? CAP + "px" : m;
         });
     }
     function doStyle(st) {
@@ -96,6 +119,8 @@
         blackred: { name: "黑紅", bgA: [0, 0, 0], bgB: [34, 12, 12], accent: [228, 46, 56], text: [255, 255, 255], shade: [0, 0, 0], canvas: "grayscale(1) sepia(1) hue-rotate(320deg) saturate(2.2) brightness(.6)" }
     };
     var KEY = "zzTheme";
+    // 色碼表、取色器、純色桌布：引用時加 data-keep，寫在元素上的顏色是工具內容，不換色
+    var KEEP = !!(document.currentScript && document.currentScript.hasAttribute("data-keep"));
     var id = "bluegold";
     try { id = localStorage.getItem(KEY) || "bluegold"; } catch (e) { }
     if (!THEMES[id]) id = "bluegold";
@@ -107,6 +132,8 @@
         var now; try { now = localStorage.getItem(KEY) || "bluegold"; } catch (er) { return; }
         if (THEMES[now] && now !== id) location.reload();
     });
+    // 電腦版主視窗：桌面精靈的資料夾是分開的，由程式把配色和風格傳過去
+    try { if (window.zzSetLook) window.zzSetLook(id, window.ZZStyle.current); } catch (e) { }
     // App 裡：手機桌面小工具跟著換色
     try { if (window.ZZ13App && window.ZZ13App.setTheme) window.ZZ13App.setTheme(id); } catch (e) { }
     if (id === "bluegold") { addPicker(); return; }
@@ -220,6 +247,7 @@
         }
     }
     function doTree(root) {
+        if (KEEP) return;
         doEl(root);
         if (root.querySelectorAll) root.querySelectorAll("[style]").forEach(doEl);
     }
@@ -240,7 +268,7 @@
     new MutationObserver(function (ms) {
         var sheets = false;
         ms.forEach(function (m) {
-            if (m.type === "attributes") doEl(m.target);
+            if (m.type === "attributes" && !KEEP) doEl(m.target);
             m.addedNodes && m.addedNodes.forEach(function (n) {
                 if (n.nodeType !== 1) return;
                 if (n.tagName === "STYLE" || n.tagName === "LINK") sheets = true;
@@ -268,7 +296,8 @@
             ".zz-theme-pop button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:1px solid transparent;border-radius:10px;padding:6px 8px;color:#fff;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}" +
             ".zz-theme-pop button:hover,.zz-theme-pop button.on{border-color:rgba(245,222,179,.6)}" +
             ".zz-theme-pop i{display:block;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.3)}" +
-            "@media (max-width:420px){.zz-theme>button{width:30px;height:30px}.zz-theme{margin-left:.3rem}}";
+            "@media (max-width:420px){.logo-container{gap:6px}.zz-theme>button{width:30px;height:30px}.zz-theme{margin-left:0}}" +
+            "@media (max-width:350px){.navbar{padding:0 .6rem}.logo{font-size:1.12rem}}";
         document.head.appendChild(css);
         var wrap = document.createElement("span");
         wrap.className = "zz-theme";
@@ -298,13 +327,21 @@
         wrap.firstChild.addEventListener("click", function (e) { e.stopPropagation(); wrap.classList.toggle("open"); if (wrap.classList.contains("open")) place(); });
         addEventListener("resize", function () { if (wrap.classList.contains("open")) place(); });
         document.addEventListener("click", function () { wrap.classList.remove("open"); });
+        // 風格切換：按一下就在像素和一般之間換。圖示是按下去會變成的樣子
+        var st = document.createElement("span"), PIX = window.ZZStyle.current === "pixel", tip = PIX ? "切換成一般風格" : "切換成像素風格";
+        st.className = "zz-theme zz-style";
+        st.innerHTML = '<button type="button" aria-label="' + tip + '" title="' + tip + '"><svg viewBox="0 0 24 24" aria-hidden="true" ' + (PIX
+            ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><path d="M12 8l4 7H8z" fill="currentColor"/>'
+            : 'fill="currentColor" shape-rendering="crispEdges"><path d="M3 3h6v6H3zM15 3h6v6h-6zM9 9h6v6H9zM3 15h6v6H3zM15 15h6v6h-6z"/>') + "</svg></button>";
+        st.firstChild.addEventListener("click", function (e) { e.stopPropagation(); window.ZZStyle.toggle(); });
         var after = box.querySelector(".dl-btns");
         box.appendChild(wrap);
-        if (after) box.insertBefore(wrap, after);
+        box.appendChild(st);
+        if (after) { box.insertBefore(wrap, after); box.insertBefore(st, after); }
     }
 })();
 
-// 動畫：首頁工具像素爆炸入場（cyrus 2026-12-24 要求）
+// 動畫：首頁工具像素爆炸入場（cyrus 2026-12-24 要求），一般風格換成三角碎片
 // 只在首頁載入時跑一次，跑完就移除，平常不佔效能。桌布模式、系統要求減少動態時不跑。
 (function () {
     if (window.__zzWallpaper || window.__zzFx) return;
@@ -346,7 +383,8 @@
         cv.width = innerWidth; cv.height = innerHeight;
         cv.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147482000;pointer-events:none";
         root.appendChild(cv);
-        var ctx = cv.getContext("2d"), P = 12, NEO = ["rgba(0,240,255,.9)", "rgba(255,0,110,.85)"];
+        var PIX = !window.ZZStyle || window.ZZStyle.current === "pixel";
+        var ctx = cv.getContext("2d"), P = PIX ? 12 : 34, NEO = PIX ? ["rgba(0,240,255,.9)", "rgba(255,0,110,.85)"] : ["rgba(" + ACC.join(",") + ",.55)", "rgba(" + ACC.join(",") + ",.3)"];
         cards.forEach(function (c, k) {
             var r = c.r, cx = r.left + r.width / 2, cy = r.top + r.height / 2, ps = [];
             for (var y = r.top; y < r.bottom; y += P) for (var x = r.left; x < r.right; x += P) {
@@ -354,7 +392,7 @@
                 ps.push({
                     tx: x, ty: y, w: Math.min(P, r.right - x), h: Math.min(P, r.bottom - y),
                     bx: x + Math.cos(ang) * dist, by: y + Math.sin(ang) * dist,
-                    col: Math.random() < .07 ? NEO[Math.random() < .5 ? 0 : 1] : (Math.random() < .55 ? acc : bg),
+                    col: Math.random() < (PIX ? .07 : .4) ? NEO[Math.random() < .5 ? 0 : 1] : (Math.random() < .55 ? acc : bg),
                     off: Math.random(), a: .55 + Math.random() * .45
                 });
             }
@@ -388,7 +426,14 @@
                         ctx.globalAlpha = p.a * (1 - f * .5);
                     }
                     ctx.fillStyle = p.col;
-                    ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(p.w * s), Math.ceil(p.h * s));
+                    if (PIX) { ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(p.w * s), Math.ceil(p.h * s)); continue; }
+                    // 一般風格：每格斜切成兩片三角形，邊飛邊轉，最後拼成一格
+                    var k = lt < BURST ? 1 - u : 0, w = p.w * s / 2, h = p.h * s / 2, gap = k * 14;
+                    ctx.save(); ctx.translate(x + w, y + h); ctx.rotate(k * (p.off * 6 - 3));
+                    ctx.beginPath();
+                    ctx.moveTo(-w - gap, -h - gap); ctx.lineTo(w - gap, -h - gap); ctx.lineTo(-w - gap, h - gap); ctx.closePath();
+                    ctx.moveTo(w + gap, h + gap); ctx.lineTo(w + gap, -h + gap); ctx.lineTo(-w + gap, h + gap); ctx.closePath();
+                    ctx.fill(); ctx.restore();
                 }
             });
             ctx.globalAlpha = 1;

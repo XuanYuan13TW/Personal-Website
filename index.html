@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>宅宅仔十三</title>
-    <link rel="stylesheet" href="styles.css?v=20261219j">
+    <link rel="stylesheet" href="styles.css?v=20261225a">
     <link rel="icon" href="images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="images/apple-touch-icon.png">
     <style>
         body {
@@ -462,7 +462,7 @@
         @media (max-width: 700px) { .slogan-space { height: 40px; } }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
-    <script src="js/theme.js?v=20261225c"></script>
+    <script src="js/theme.js?v=20261225d"></script>
     <script src="js/ask.js?v=20261225b"></script>
     <script>if (window.__zzWallpaper) document.documentElement.classList.add("zz-wall");</script>
     <style>
@@ -693,7 +693,8 @@
         if (ZZ_STILL) document.documentElement.classList.add("zz-still");
         if (ZZ_ANIM === "plain") document.documentElement.classList.add("zz-plain");
         // 霆霓一瞬、時海無涯改像素風（cyrus 2026-12-24 要求）：畫布用 1/4 解析度放大、大樓對齊格子、人影縮成小圖放大
-        const ZZ_PIX = ZZ_ANIM === "tingni" || ZZ_ANIM === "shihai";
+        const ZZ_PXS = !window.ZZStyle || ZZStyle.current === "pixel";   // 像素風格（一般風格用原本平滑的動畫）
+        const ZZ_PIX = ZZ_PXS && (ZZ_ANIM === "tingni" || ZZ_ANIM === "shihai");
         const ZZ_PX = 4;
         if (ZZ_PIX) document.documentElement.classList.add("zz-pix");
         let scrolling = false, scrollTimer = 0, zzPaused = 0, pauseAt = 0;   // zzPaused：暫停的總時間，動畫接著原本的進度播
@@ -1010,7 +1011,7 @@
             note.textContent = DATA_YEARS.includes(vy)
                 ? "國定假日依行政院人事行政總處公告的 " + vy + " 年辦公日曆表標示。"
                 : "國定假日目前收錄 " + DATA_YEARS[0] + "–" + DATA_YEARS[DATA_YEARS.length - 1] + " 年（已公告年份），其他年份只標示週末。"
-            note.textContent += "點日期可加備註，只存在這台裝置" + (window.ZZ13App && ZZ13App.setCalNotes ? "，當天早上 8 點會跳通知。" : "，手機 App 會在當天早上 8 點跳通知。");
+            if (!window.__zzWallpaper) note.textContent += "點日期可加備註，只存在這台裝置" + (window.ZZ13App && ZZ13App.setCalNotes ? "，當天早上 8 點會跳通知。" : "，手機 App 會在當天早上 8 點跳通知。");
         }
 
         daysEl.addEventListener("click", e => {
@@ -1931,7 +1932,7 @@
             const cy = sr.top - hr.top + sr.height / 2;
             let fs = W < 700 ? 24 : 48;   // cyrus 2026-12-24 要求標語小一點，下面的工具往上靠
             const off = document.createElement("canvas"), o = off.getContext("2d");
-            const font = s => s + 'px "ZZ Pixel", "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif';
+            const font = s => (ZZ_PXS ? "" : "900 ") + s + (ZZ_PXS ? 'px "ZZ Pixel", ' : "px ") + '"Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif';
             o.font = font(fs);
             const maxW = W * 0.92;
             if (o.measureText(TEXT).width > maxW) fs *= maxW / o.measureText(TEXT).width;
@@ -2045,7 +2046,7 @@
         window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { layout(); if (reduce) requestAnimationFrame(frame); }, 150); });
         // 標語用像素字，等字型下載好再開始；最多等 3 秒，晚到就重排一次
         // 字型的 CSS 由 theme.js 晚一點才掛上，還沒掛上時 load 會回空的，所以隔一下再試
-        const px = document.fonts && document.fonts.load ? (async () => {
+        const px = ZZ_PXS && document.fonts && document.fonts.load ? (async () => {
             for (let i = 0; i < 40; i++) {
                 const f = await document.fonts.load('48px "ZZ Pixel"', TEXT).catch(() => []);
                 if (f.length) return;
@@ -2142,7 +2143,7 @@
         (function () {
             const $ = id => document.getElementById(id), APP = window.ZZ13App;
             const SKIP = ["fx-twd"];   // 匯率快取，不用帶
-            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzAnim: "首頁動畫", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", bill: "分帳", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
+            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", bill: "分帳", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
             const p2 = n => String(n).padStart(2, "0");
             function collect() {
                 const data = {};
@@ -2252,6 +2253,9 @@
         // 首頁動畫選單：放在配色按鈕旁邊，選了存 localStorage zzAnim 後重新整理
         (function () {
             const LIST = [["plain", '<svg viewBox="0 0 10 10" width="20" height="20" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><rect x="0" y="0" width="1" height="1"/><rect x="1" y="0" width="1" height="1"/><rect x="2" y="0" width="1" height="1"/><rect x="3" y="0" width="1" height="1"/><rect x="4" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="6" y="0" width="1" height="1"/><rect x="7" y="0" width="1" height="1"/><rect x="8" y="0" width="1" height="1"/><rect x="9" y="0" width="1" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="9" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="7" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="9" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/><rect x="7" y="6" width="1" height="1"/><rect x="9" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="2" y="7" width="1" height="1"/><rect x="3" y="7" width="1" height="1"/><rect x="6" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/><rect x="9" y="7" width="1" height="1"/><rect x="0" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/><rect x="1" y="9" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="4" y="9" width="1" height="1"/><rect x="5" y="9" width="1" height="1"/><rect x="6" y="9" width="1" height="1"/><rect x="7" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/></svg>', "基本"], ["tingni", '<svg viewBox="0 0 10 10" width="20" height="20" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><rect x="5" y="0" width="1" height="1"/><rect x="6" y="0" width="1" height="1"/><rect x="7" y="0" width="1" height="1"/><rect x="8" y="0" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="5" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="4" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="4" y="6" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/><rect x="2" y="7" width="1" height="1"/><rect x="3" y="7" width="1" height="1"/><rect x="4" y="7" width="1" height="1"/><rect x="1" y="8" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/></svg>', "霆霓一瞬"], ["shihai", '<svg viewBox="0 0 10 10" width="20" height="20" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><rect x="2" y="1" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="3" y="5" width="1" height="1"/><rect x="4" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="9" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="6" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/><rect x="8" y="7" width="1" height="1"/></svg>', "時海無涯"]];   // cyrus 要求刪掉無動畫、圖示改像素風
+            // 一般風格：選單圖示用平滑線條
+            const ICO = { plain: "M12 3l9 5v8l-9 5-9-5V8zM12 12l9-4M12 12v9M12 12L3 8", tingni: "M13 2 4 14h7l-1 8 9-12h-7z", shihai: "M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" };
+            if (!ZZ_PXS) LIST.forEach(x => { if (ICO[x[0]]) x[1] = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICO[x[0]] + '"/></svg>'; });
             function add() {
                 const box = document.querySelector(".logo-container");
                 if (!box || document.querySelector(".zz-anim")) return;
@@ -2289,7 +2293,8 @@
                 });
                 document.addEventListener("click", () => wrap.classList.remove("open"));
                 const theme = box.querySelector(".zz-theme");
-                if (theme) theme.after(wrap); else box.appendChild(wrap);
+                const style = box.querySelector(".zz-style") || theme;   // 順序：配色、風格、動畫
+                if (style) style.after(wrap); else box.appendChild(wrap);
                 // 配色選單打開時把動畫選單關掉
                 if (theme) theme.firstChild.addEventListener("click", () => wrap.classList.remove("open"));
             }

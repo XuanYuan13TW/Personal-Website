@@ -1,0 +1,260 @@
+/* 一般風格＋幾何（cyrus 2026-12-25 要求：配色旁可以跟像素風切換，並且比以前多一點幾何元素）
+   js/theme.js 看 localStorage zzStyle = normal 才載入，像素風用的是 geo.css，兩個檔不會同時出現。
+   字體用系統黑體，線條平滑。圓角由 theme.js 壓到 6px 以下。
+   顏色只用原本的 #F5DEB3、深藍、白、黑，配色切換會自動換。 */
+
+/* ===== 背景：等距三角格線＋幾何圖形 ===== */
+body, .animated-bg {
+    background-image:
+        linear-gradient(to top right, transparent calc(50% - 0.7px), rgba(245, 222, 179, 0.05), transparent calc(50% + 0.7px)),
+        linear-gradient(to bottom right, transparent calc(50% - 0.7px), rgba(245, 222, 179, 0.05), transparent calc(50% + 0.7px));
+    background-size: 48px 84px;
+}
+html::before {
+    content: "";
+    position: fixed;
+    inset: -12%;
+    z-index: 1;
+    pointer-events: none;
+    background: #F5DEB3;
+    opacity: 0.13;
+    will-change: transform;
+    animation: zzFloat 40s steps(400) infinite alternate;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='235,120 192,194 108,194 65,120 107,46 192,46' fill='black' fill-opacity='0.3' stroke='none'/%3E%3Cpolygon points='373,200 330,273 246,273 203,200 245,126 330,126'/%3E%3Cpolygon points='235,279 192,353 108,353 65,279 107,206 192,206' fill='black' fill-opacity='0.14'/%3E%3Cpolygon points='373,40 330,114 246,114 203,40 245,-33 330,-33'/%3E%3Cpolygon points='511,120 468,194 384,194 341,120 383,46 468,46' fill='black' fill-opacity='0.2' stroke='none'/%3E%3Cpolygon points='1600,620 1600,1000 1430,870' fill='black' fill-opacity='0.34'/%3E%3Cpolygon points='1430,870 1600,1000 1150,1000' fill='black' fill-opacity='0.18'/%3E%3Cpolygon points='1600,620 1430,870 1330,690' fill='black' fill-opacity='0.12'/%3E%3Cpolygon points='1330,690 1430,870 1150,1000' fill='black' fill-opacity='0.26'/%3E%3Cpolygon points='1600,620 1330,690 1470,520' fill='black' fill-opacity='0.07'/%3E%3Ccircle cx='1400' cy='190' r='90'/%3E%3Ccircle cx='1400' cy='190' r='130' stroke-dasharray='3 9'/%3E%3Ccircle cx='1400' cy='190' r='190'/%3E%3Cpolygon points='1400,60 1513,255 1287,255'/%3E%3Cpath d='M1210 190H1590M1400 0V380'/%3E%3Cpath d='M0 640 340 1000M0 700 285 1000M0 760 228 1000'/%3E%3Cpolygon points='430,820 490,900 430,980 370,900' fill='black' fill-opacity='0.22' stroke='none'/%3E%3Cpolygon points='430,790 512,900 430,1010 348,900'/%3E%3Cpolygon points='800,60 826,104 774,104'/%3E%3Cpolygon points='905,930 925,950 905,970 885,950' fill='black' fill-opacity='0.5' stroke='none'/%3E%3Ccircle cx='690' cy='930' r='12'/%3E%3Cpolygon points='1076,470 1068,484 1052,484 1044,470 1052,456 1068,456'/%3E%3C/svg%3E") center / cover no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpolygon points='235,120 192,194 108,194 65,120 107,46 192,46' fill='black' fill-opacity='0.3' stroke='none'/%3E%3Cpolygon points='373,200 330,273 246,273 203,200 245,126 330,126'/%3E%3Cpolygon points='235,279 192,353 108,353 65,279 107,206 192,206' fill='black' fill-opacity='0.14'/%3E%3Cpolygon points='373,40 330,114 246,114 203,40 245,-33 330,-33'/%3E%3Cpolygon points='511,120 468,194 384,194 341,120 383,46 468,46' fill='black' fill-opacity='0.2' stroke='none'/%3E%3Cpolygon points='1600,620 1600,1000 1430,870' fill='black' fill-opacity='0.34'/%3E%3Cpolygon points='1430,870 1600,1000 1150,1000' fill='black' fill-opacity='0.18'/%3E%3Cpolygon points='1600,620 1430,870 1330,690' fill='black' fill-opacity='0.12'/%3E%3Cpolygon points='1330,690 1430,870 1150,1000' fill='black' fill-opacity='0.26'/%3E%3Cpolygon points='1600,620 1330,690 1470,520' fill='black' fill-opacity='0.07'/%3E%3Ccircle cx='1400' cy='190' r='90'/%3E%3Ccircle cx='1400' cy='190' r='130' stroke-dasharray='3 9'/%3E%3Ccircle cx='1400' cy='190' r='190'/%3E%3Cpolygon points='1400,60 1513,255 1287,255'/%3E%3Cpath d='M1210 190H1590M1400 0V380'/%3E%3Cpath d='M0 640 340 1000M0 700 285 1000M0 760 228 1000'/%3E%3Cpolygon points='430,820 490,900 430,980 370,900' fill='black' fill-opacity='0.22' stroke='none'/%3E%3Cpolygon points='430,790 512,900 430,1010 348,900'/%3E%3Cpolygon points='800,60 826,104 774,104'/%3E%3Cpolygon points='905,930 925,950 905,970 885,950' fill='black' fill-opacity='0.5' stroke='none'/%3E%3Ccircle cx='690' cy='930' r='12'/%3E%3Cpolygon points='1076,470 1068,484 1052,484 1044,470 1052,456 1068,456'/%3E%3C/svg%3E") center / cover no-repeat;
+}
+@keyframes zzFloat {
+    from { transform: translate(-2%, -1.5%) rotate(-1.2deg) scale(1); }
+    to { transform: translate(2%, 1.5%) rotate(1.2deg) scale(1.06); }
+}
+html.zz-wall::before { animation: none; }
+html.zz-wallimg::before { display: none; }
+@media (prefers-reduced-motion: reduce) { html::before { animation: none; } }
+/* 手機、平板與 App：背景不飄移，捲動才順 */
+@media (pointer: coarse) {
+    html::before { animation: none; will-change: auto; inset: 0; }
+    .cyberpunk-text::before, .cyberpunk-text::after { animation: none; }
+}
+html.zz-app::before { animation: none; will-change: auto; inset: 0; }
+
+/* ===== 卡片：左上、右下斜切，斜角外一個小三角。底色畫在 z-index -1 的偽元素，內容不會被切掉 ===== */
+.live-clock, .stopwatch, .countdown, .weather, .mini-cal, .holiday-countdown, .hero-content, .tool-card, body > main:not(.wrap) {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid transparent !important;   /* 框線畫在這 1px 裡，底色的偽元素才不會蓋住 */
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background:
+        linear-gradient(135deg, rgba(245, 222, 179, 0.95) 7.7px, transparent 8.3px, transparent 13.4px, rgba(245, 222, 179, 0.42) 13.9px, rgba(245, 222, 179, 0.42) 14.9px, transparent 15.4px) left top / 23px 23px no-repeat border-box,
+        linear-gradient(-45deg, rgba(245, 222, 179, 0.95) 7.7px, transparent 8.3px, transparent 13.4px, rgba(245, 222, 179, 0.42) 13.9px, rgba(245, 222, 179, 0.42) 14.9px, transparent 15.4px) right bottom / 23px 23px no-repeat border-box,
+        linear-gradient(rgba(245, 222, 179, 0.42), rgba(245, 222, 179, 0.42)) right top / calc(100% - 20px) 1px no-repeat border-box,
+        linear-gradient(rgba(245, 222, 179, 0.42), rgba(245, 222, 179, 0.42)) left bottom / calc(100% - 20px) 1px no-repeat border-box,
+        linear-gradient(rgba(245, 222, 179, 0.42), rgba(245, 222, 179, 0.42)) left bottom / 1px calc(100% - 20px) no-repeat border-box,
+        linear-gradient(rgba(245, 222, 179, 0.42), rgba(245, 222, 179, 0.42)) right top / 1px calc(100% - 20px) no-repeat border-box !important;
+}
+.hero-content, .tool-card, body > main:not(.wrap) { z-index: 2; }   /* 蓋過背景圖形，線條不壓在字上 */
+.live-clock::before, .stopwatch::before, .countdown::before, .weather::before, .mini-cal::before, .holiday-countdown::before, .hero-content::after, .tool-card::after, body > main:not(.wrap)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        linear-gradient(135deg, rgba(245, 222, 179, 0.055) 0 38%, transparent 38.2%),
+        linear-gradient(-45deg, rgba(245, 222, 179, 0.035) 0 22%, transparent 22.2%),
+        rgba(9, 20, 33, 0.9);
+    clip-path: polygon(19px 0, 100% 0, 100% calc(100% - 19px), calc(100% - 19px) 100%, 0 100%, 0 19px);
+}
+body > main:not(.wrap)::after, .hero-content::after {
+    background:
+        linear-gradient(135deg, rgba(245, 222, 179, 0.05) 0 170px, transparent 170.7px),
+        linear-gradient(-45deg, rgba(245, 222, 179, 0.04) 0 120px, transparent 120.7px),
+        rgba(9, 20, 33, 0.86);
+}
+.tool-card:hover {
+    background:
+        linear-gradient(135deg, rgba(245, 222, 179, 0.95) 7.7px, transparent 8.3px, transparent 13.4px, #F5DEB3 13.9px, #F5DEB3 14.9px, transparent 15.4px) left top / 23px 23px no-repeat border-box,
+        linear-gradient(-45deg, rgba(245, 222, 179, 0.95) 7.7px, transparent 8.3px, transparent 13.4px, #F5DEB3 13.9px, #F5DEB3 14.9px, transparent 15.4px) right bottom / 23px 23px no-repeat border-box,
+        linear-gradient(#F5DEB3, #F5DEB3) right top / calc(100% - 20px) 1px no-repeat border-box,
+        linear-gradient(#F5DEB3, #F5DEB3) left bottom / calc(100% - 20px) 1px no-repeat border-box,
+        linear-gradient(#F5DEB3, #F5DEB3) left bottom / 1px calc(100% - 20px) no-repeat border-box,
+        linear-gradient(#F5DEB3, #F5DEB3) right top / 1px calc(100% - 20px) no-repeat border-box !important;
+}
+/* 每張卡片右下角淡淡一個大圖形，跟標題的小圖形同一種 */
+.live-clock::after, .stopwatch::after, .countdown::after, .weather::after, .mini-cal::after, .holiday-countdown::after {
+    content: "";
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
+    z-index: -1;
+    width: min(46%, 150px);
+    aspect-ratio: 1;
+    pointer-events: none;
+    background: rgba(245, 222, 179, 0.045);
+    clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%);
+}
+.stopwatch::after { clip-path: polygon(50% 6%, 100% 94%, 0 94%); }
+.countdown::after { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.holiday-countdown::after { clip-path: polygon(50% 2%, 100% 38%, 81% 97%, 19% 97%, 0 38%); }
+.weather::after { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+
+/* 會捲動的視窗、有大圖的影片卡：直接切掉兩個角，斜邊補一條線 */
+.video-card, .cfg-box, .wp-box, .fb-form, .zz-ask > div, .sheet .box, .wrap .panel, .sidebar {
+    border-radius: 0 !important;
+    clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+    background-image:
+        linear-gradient(135deg, transparent 12px, rgba(245, 222, 179, 0.42) 12.4px 13.8px, transparent 14.2px),
+        linear-gradient(-45deg, transparent 12px, rgba(245, 222, 179, 0.42) 12.4px 13.8px, transparent 14.2px) !important;
+    background-origin: border-box !important;
+    background-position: left top, right bottom !important;
+    background-size: 24px 24px !important;
+    background-repeat: no-repeat !important;
+}
+
+/* ===== 標題前的小圖形 ===== */
+.sw-title::before, .hc-label::before, .wx-hours-title::before, .hero-content > h2::before, body > main > h1::before, .toolkit-section-title::before {
+    content: "";
+    display: inline-block;
+    width: 0.72em;
+    height: 0.72em;
+    margin-right: 0.5em;
+    vertical-align: -0.04em;
+    background: #F5DEB3;
+    clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%);
+}
+.stopwatch .sw-title::before { clip-path: polygon(50% 6%, 100% 94%, 0 94%); }
+.countdown .sw-title::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.hc-label::before { clip-path: polygon(50% 2%, 100% 38%, 81% 97%, 19% 97%, 0 38%); }
+.weather .sw-title::before { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.wx-hours-title::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+body > main > h1::after, .page-title::after, .wrap > h1::after, header > h1::after {
+    content: "";
+    display: block;
+    width: 160px;
+    height: 14px;
+    margin: 0.55rem auto 0;
+    background: #F5DEB3;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 14'%3E%3Cpath d='M0 6.5h48v1H0zM112 6.5h48v1h-48zM63 1.5l6 11H57zM80 0l7 7-7 7-7-7zM93.5 1.5h7l3.5 5.5-3.5 5.5h-7L90 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 14'%3E%3Cpath d='M0 6.5h48v1H0zM112 6.5h48v1h-48zM63 1.5l6 11H57zM80 0l7 7-7 7-7-7zM93.5 1.5h7l3.5 5.5-3.5 5.5h-7L90 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+body > main > h1::after, header > h1::after { margin-left: 0; }   /* 標題靠左的頁面，花紋也靠左 */
+
+/* ===== 按鈕：長六角形、平行四邊形、六角形 ===== */
+.sw-btn, .fb-send, .cfg-btns button, .zz-ask button {
+    border: none !important;
+    border-radius: 0 !important;
+    background-color: rgba(245, 222, 179, 0.13);
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+}
+.cfg-btns button:not(.main), .zz-ask button:not(.ok) { background-color: rgba(245, 222, 179, 0.13) !important; }   /* 沒有外框線，要靠底色看出是按鈕 */
+.sw-btn { padding: calc(0.55rem + 1px) 14px; }
+.sw-btn:hover:not(:disabled), .cfg-btns button:hover { background-color: rgba(245, 222, 179, 0.26); }
+.sw-primary, .fb-send, .cfg-btns button.main { background-color: #F5DEB3; }
+.sw-primary:hover:not(:disabled) { background-color: #fff0cf; }
+.cal-btns button, .cd-set-btn, .clock-alarm, .tool-card-tag, .top-nav a, .wp-btn, .wp-tabs button, .video-filter button {
+    border-color: transparent !important;
+    border-radius: 0 !important;
+    background-color: rgba(245, 222, 179, 0.12);
+    clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.cal-btns button, .clock-alarm, .cd-set-btn, .tool-card-tag { padding-left: 1.05rem; padding-right: 1.05rem; }
+.cal-btns button:hover, .cd-set-btn:hover, .clock-alarm:hover, .top-nav a:hover { background-color: rgba(245, 222, 179, 0.24); }
+.fab-main, .fab-reload, .zz-theme > button, .desktop-download {
+    border: none !important;
+    border-radius: 0 !important;
+    clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+}
+.zz-theme > button, .desktop-download { background-color: rgba(245, 222, 179, 0.16); width: 36px; height: 36px; }
+@media (max-width: 420px) { .zz-theme > button { width: 32px; height: 32px; } }
+.zz-theme > button:hover { background-color: rgba(245, 222, 179, 0.3); }
+.desktop-download:hover { background-color: #F5DEB3; }
+.fab-main { width: 62px; height: 66px; }
+.sidebar { border-width: 1px; border-color: rgba(245, 222, 179, 0.42); }
+.sidebar h2::before, .panel-title::before {
+    content: "";
+    display: inline-block;
+    width: 0.62em;
+    height: 0.62em;
+    margin-right: 0.45em;
+    background: #F5DEB3;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.fab#add, .fab#newNote { border-radius: 0 !important; height: 64px; box-shadow: none; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+/* 電腦版左下兩顆按鈕：直角外框，兩個對角加三角形 */
+#openWidgetBtn, #wallBtn { border-radius: 0 !important; box-shadow: none !important; background-image: linear-gradient(135deg, #F5DEB3 8px, transparent 8.5px), linear-gradient(315deg, #F5DEB3 8px, transparent 8.5px) !important; }
+.wp-btn:not(.main), .wp-tabs button:not(.on) { background: rgba(245, 222, 179, .14) !important; }
+.note-fab {
+    border-radius: 0 !important;
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+
+/* ===== 天氣小格：右上角切掉 ===== */
+.wx-grid div, .wx-week div, .wx-hours div {
+    border-radius: 0 !important;
+    background-color: rgba(245, 222, 179, 0.075);
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+.wx-week .today, .wx-hours .now { background-image: linear-gradient(#F5DEB3, #F5DEB3); background-size: 100% 2px; background-repeat: no-repeat; }
+
+/* ===== 月曆：今天兩個角各一個三角 ===== */
+.cal-day { border-radius: 0 !important; }
+.cal-day.today {
+    background-image: linear-gradient(135deg, #F5DEB3 6.5px, transparent 7px), linear-gradient(-45deg, #F5DEB3 6.5px, transparent 7px);
+}
+.cal-nav { border-radius: 0 !important; clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%); }
+.cal-list { clip-path: polygon(19px 0, 100% 0, 100% calc(100% - 19px), calc(100% - 19px) 100%, 0 100%, 0 19px); }
+
+/* ===== 導覽列：目前頁面底線中間一個菱形 ===== */
+.navbar { box-shadow: 0 1px 0 rgba(245, 222, 179, 0.35); }
+.navbar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -7px;
+    width: 220px;
+    height: 7px;
+    background: linear-gradient(90deg, rgba(245, 222, 179, 0.75), rgba(245, 222, 179, 0.1));
+    clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+    pointer-events: none;
+}
+.nav-links a.active {
+    border-bottom-color: transparent;
+    background:
+        linear-gradient(135deg, transparent 50%, #F5DEB3 50%) calc(50% - 2px) calc(100% - 4px) / 4px 4px no-repeat border-box,
+        linear-gradient(225deg, transparent 50%, #F5DEB3 50%) calc(50% + 2px) calc(100% - 4px) / 4px 4px no-repeat border-box,
+        linear-gradient(45deg, transparent 50%, #F5DEB3 50%) calc(50% - 2px) 100% / 4px 4px no-repeat border-box,
+        linear-gradient(-45deg, transparent 50%, #F5DEB3 50%) calc(50% + 2px) 100% / 4px 4px no-repeat border-box,
+        linear-gradient(#F5DEB3, #F5DEB3) left calc(100% - 3.5px) / calc(50% - 8px) 1.5px no-repeat border-box,
+        linear-gradient(#F5DEB3, #F5DEB3) right calc(100% - 3.5px) / calc(50% - 8px) 1.5px no-repeat border-box;
+}
+.nav-links .nav-sub a.active { background: rgba(245, 222, 179, 0.12); }
+
+/* ===== 電腦版桌面精靈 widget.html ===== */
+#bar ~ .clock {
+    background:
+        linear-gradient(135deg, rgba(245, 222, 179, 0.07) 0 34%, transparent 34.5%),
+        linear-gradient(-45deg, rgba(245, 222, 179, 0.05) 0 22%, transparent 22.5%);
+}
+#bar ~ .hol { border: none; border-radius: 0; background: rgba(241, 196, 15, 0.13); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+#bar ~ .tabs { border: none; border-radius: 0; background: none; padding: 0; gap: 2px; }
+#bar ~ .tabs button { border-radius: 0; background: rgba(245, 222, 179, 0.09); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#bar ~ .tabs button.active { background: #F5DEB3; }
+#bar ~ .panel .btns button { border: none; border-radius: 0; padding: 8px 0; background-color: rgba(245, 222, 179, 0.13); clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); }
+#bar ~ .panel .btns .pri { background-color: #F5DEB3; }
+#bar ~ .panel .wx-st div { border-radius: 0; clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
+#bar ~ .panel .days button { border-radius: 0; clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%); }
+#bar ~ .panel .days button.today { box-shadow: none; background: #F5DEB3; color: #0D1B2A; }
+
+/* ===== 頁尾、輸入框、捲軸、反白 ===== */
+footer { border-top: 1px solid rgba(245, 222, 179, 0.3); }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):focus, select:focus, textarea:focus {
+    outline: 1px solid #F5DEB3;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 3px rgba(245, 222, 179, 0.15);
+}
+* { scrollbar-width: thin; scrollbar-color: rgba(245, 222, 179, 0.4) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(245, 222, 179, 0.4); }
+::-webkit-scrollbar-track { background: transparent; }
+::selection { background: #F5DEB3; color: #0D1B2A; }

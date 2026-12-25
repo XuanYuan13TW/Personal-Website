@@ -156,6 +156,8 @@ public class CalendarWidget extends AppWidgetProvider {
                 // 今天整格填滿主色，字改用深色才看得清楚
                 for (ForegroundColorSpan f : s.getSpans(0, s.length(), ForegroundColorSpan.class)) s.removeSpan(f);
                 s.setSpan(new ForegroundColorSpan(T.col(c, 0xFF1B1B1B)), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                // 「公」「農」淡一點，才不會跟節日名稱連成一個詞
+                if (fest != null && !fest[0].isEmpty()) s.setSpan(new ForegroundColorSpan(T.col(c, 0x8C1B1B1B)), lnEnd + 1, lnEnd + 1 + fest[0].length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             v.setTextViewText(cell, s);
             v.setInt(cell, "setBackgroundResource", isToday ? T.drawable(c, R.drawable.cal_today) : 0);

@@ -92,7 +92,7 @@
   .wx-week .p { color: #8ecae6; font-size: 11px; text-align: right; }
   .wx-foot { margin-top: 4px; color: var(--muted); font-size: 10px; }
 </style>
-    <script src="js/theme.js?v=20261225c"></script>
+    <script src="js/theme.js?v=20261225d"></script>
 </head>
 <body>
   <div class="bar" id="bar">
@@ -189,6 +189,7 @@
 
   // 碼錶或倒數在用時告訴電腦版程式，自動更新先不要重開
   const busy = {};
+  window.zzWidgetBusy = () => !!(busy.sw || busy.cd);
   function setBusy(k, on) { busy[k] = on; if (typeof window.widgetBusy === "function") window.widgetBusy(!!(busy.sw || busy.cd)); }
 
   // 時鐘

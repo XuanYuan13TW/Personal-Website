@@ -113,12 +113,13 @@ html, body {
 .nav-links .nav-sub a.active { background: rgba(245, 222, 179, 0.12); color: #F5DEB3; }
 .nav-drop.open .nav-sub { display: block; }
 .nav-drop.open .caret { transform: rotate(180deg); }
-@media (hover: hover) and (min-width: 769px) {
+@media (hover: hover) and (min-width: 1201px) {
     .nav-drop:hover .nav-sub, .nav-drop:focus-within .nav-sub { display: block; }
     .nav-drop:hover .caret { transform: rotate(180deg); }
     .nav-drop::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; }
 }
-@media (max-width: 768px) {
+/* 導覽列在 1200px 以下放不下全部連結，改用 ☰ 選單 */
+@media (max-width: 1200px) {
     .nav-sub { position: static; display: none; background: none; border: none; box-shadow: none; padding: 0 0 0 0.9rem; min-width: 0; }
     .nav-drop.open-active .nav-sub { display: block; }
     .nav-drop.open-active.open .nav-sub { display: block; }
@@ -133,7 +134,7 @@ html, body {
     color: white;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1200px) {
     .nav-links {
         display: none;
         flex-direction: column;
@@ -153,6 +154,8 @@ html, body {
     .menu-toggle {
         display: block;
     }
+}
+@media (max-width: 768px) {
     .sidebar-toggle {
         display: block !important;
         position: fixed; /* 改為固定定位 */

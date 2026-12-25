@@ -44,13 +44,14 @@ public class AlarmActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setBackgroundColor(bg);
+        if (T.normal(this)) root.setBackground(new AlarmBanner.Geo(bg, gold, dp)); else root.setBackgroundColor(bg);
         root.setPadding((int) (24 * dp), (int) (90 * dp), (int) (24 * dp), (int) (48 * dp));
 
         TextView title = new TextView(this);
         title.setText("cd".equals(al.optString("kind")) ? "⏳ 倒數計時" : "⏰ 鬧鐘");
         title.setTextColor(gold);
         title.setTextSize(20);
+        title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextClock clock = new TextClock(this);
@@ -59,6 +60,7 @@ public class AlarmActivity extends Activity {
         clock.setTextColor(text);
         clock.setTextSize(88);
         clock.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        clock.setGravity(Gravity.CENTER);
         root.addView(clock);
 
         TextView label = new TextView(this);
@@ -101,7 +103,7 @@ public class AlarmActivity extends Activity {
         b.setTextColor(fg);
         b.setTextSize(22);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setBackground(new AlarmBanner.Panel(fill, stroke, 0, dp));
+        b.setBackground(AlarmBanner.panel(this, fill, stroke, 0, dp));
         return b;
     }
 

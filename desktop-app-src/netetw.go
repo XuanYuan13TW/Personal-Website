@@ -226,6 +226,14 @@ func (t *netTracer) start() bool {
 
 func nowSec() uint64 { return uint64(time.Now().Unix()) }
 
+// 距離 t 過了幾秒。兩個程式各看各的時鐘，t 剛好比 now 晚一點時算 0 秒，不能直接相減變成超大的數
+func secSince(now, t uint64) uint64 {
+	if t > now && t-now < 60 {
+		return 0
+	}
+	return now - t
+}
+
 // --net-enable=主程式編號：系統管理員身分執行，直到主程式關閉
 func runNetEnable(parent uint32) {
 	m, err := windows.CreateMutex(nil, false, utf16(`Local\ZhaiZhaiZai13NetHelper`))
@@ -256,7 +264,7 @@ func runNetEnable(parent uint32) {
 		now := nowSec()
 		active := true
 		if shm != nil {
-			active = now-atomic.LoadUint64(&shm.want) < netIdle
+			active = secSince(now, atomic.LoadUint64(&shm.want)) < netIdle
 			atomic.StoreUint64(&shm.alive, now)
 			if active && !t.running.Load() && now >= retry {
 				if !t.start() {
@@ -296,7 +304,7 @@ func readNetShm() (map[uint32][4]uint64, bool) {
 	}
 	now := nowSec()
 	atomic.StoreUint64(&netView.want, now)
-	if atomic.LoadUint64(&netView.etw) == 0 || now-atomic.LoadUint64(&netView.alive) > 5 {
+	if atomic.LoadUint64(&netView.etw) == 0 || secSince(now, atomic.LoadUint64(&netView.alive)) > 5 {
 		return nil, false
 	}
 	n := min(atomic.LoadUint64(&netView.count), netMaxPids)
@@ -313,7 +321,7 @@ func netHelperState() (running bool, fail uint64) {
 	if netView == nil {
 		return false, 0
 	}
-	if nowSec()-atomic.LoadUint64(&netView.alive) > 5 {
+	if secSince(nowSec(), atomic.LoadUint64(&netView.alive)) > 5 {
 		return false, 0
 	}
 	return true, atomic.LoadUint64(&netView.fail)

@@ -31,11 +31,22 @@ final class T {
         return false;
     }
 
-    /** 依配色挑版面或背景資源，找不到就用原本的。 */
+    /** 一般風格（平滑斜角、系統字體）還是像素風格。網站切換後由 ZZ13App.setStyle 存進來。 */
+    static boolean normal(Context c) { return "normal".equals(W.prefs(c).getString("style", "pixel")); }
+
+    static boolean setStyle(Context c, String k) {
+        boolean n = "normal".equals(k);
+        if (n == normal(c)) return false;
+        W.prefs(c).edit().putString("style", n ? "normal" : "pixel").apply();
+        return true;
+    }
+
+    /** 依配色和風格挑版面或背景資源（配色在前，一般風格結尾加 _n），找不到就用原本的。 */
     static int res(Context c, int base, String type) {
         int i = idx(c);
-        if (i == 0) return base;
-        String name = c.getResources().getResourceEntryName(base) + "_" + IDS[i];
+        boolean n = normal(c);
+        if (i == 0 && !n) return base;
+        String name = c.getResources().getResourceEntryName(base) + (i == 0 ? "" : "_" + IDS[i]) + (n ? "_n" : "");
         int r = c.getResources().getIdentifier(name, type, c.getPackageName());
         return r != 0 ? r : base;
     }

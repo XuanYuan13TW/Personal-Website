@@ -359,10 +359,11 @@ func runWallpaper() {
 	go func() {
 		paused := false
 		loaded := time.Now()
-		for {
+		for i := 0; ; i++ {
 			time.Sleep(2 * time.Second)
 			c := desktopCovered()
-			if c != paused {
+			// 被蓋住時每 20 秒再說一次：在主視窗換配色會讓桌布重新整理，暫停狀態會不見
+			if c != paused || c && i%10 == 0 {
 				paused = c
 				v.Dispatch(func() {
 					if c {
