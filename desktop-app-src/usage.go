@@ -18,6 +18,7 @@ import (
 const (
 	trackRunName = "ZhaiZhaiZai13Track"
 	trackMutex   = "ZhaiZhaiZai13TrackMutex"
+	trackAsk     = "ZhaiZhaiZai13TrackAsk" // 頁面開著，請背景程序馬上存檔
 	trackStep    = 5 * time.Second
 	trackIdle    = 5 * 60 * 1000 // 沒碰鍵盤滑鼠超過 5 分鐘就當成離開（毫秒）
 )
@@ -221,6 +222,7 @@ func runTrack() {
 	}
 	defer windows.CloseHandle(m)
 	setTrackNum("TrackVer", appVersion)
+	ask, _ := windows.CreateEvent(nil, 0, 0, utf16(trackAsk))
 
 	boot := logonTime()
 	add, titles := newUsage(), map[string]string{}
@@ -246,7 +248,8 @@ func runTrack() {
 				add.add(boot, time.Now(), exe, title, int(trackStep/time.Second))
 			}
 		}
-		if i%12 == 1 { // 一開始先存一次，之後每分鐘
+		// 一開始先存一次，之後每分鐘。頁面開著時每次都存，時間才會跟著走
+		if asked, _ := windows.WaitForSingleObject(ask, 0); i%12 == 1 || asked == windows.WAIT_OBJECT_0 {
 			flush()
 			if exeSwapped() && restartSelf("--track", "--after-update") {
 				return
@@ -264,6 +267,10 @@ type usagePage struct {
 }
 
 func readUsage() usagePage {
+	if h, err := windows.OpenEvent(windows.EVENT_MODIFY_STATE, false, utf16(trackAsk)); err == nil {
+		_ = windows.SetEvent(h)
+		windows.CloseHandle(h)
+	}
 	u, err := loadUsage(usagePath())
 	if err != nil {
 		u = newUsage()

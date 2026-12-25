@@ -92,7 +92,7 @@
   }
   // 執行 Java 的程式只看得到執行環境的名稱
   const SAME = { "javaw.exe": "Java（例如 Minecraft）", "explorer.exe": "檔案總管" };
-  const nameOf = exe => SAME[exe] || d.names[exe] || exe.replace(/\.exe$/, "");
+  const nameOf = exe => SAME[exe] || d.names[exe] || exe.replace(/\.exe(\.old)?$/, "");
   // 把某個月、某一年或全部加起來。太舊的日子只留每月合計，兩邊都要算
   function use(prefix) {
     const o = {};
@@ -129,7 +129,7 @@
     const any = Object.keys(d.days).length + Object.keys(d.months).length > 0;
     $("data").hidden = !any;
     $("empty").hidden = any || !d.on;
-    $("empty").textContent = "開始記錄了，每分鐘更新一次。先去用你的電腦，等一下再回來看。";
+    $("empty").textContent = "開始記錄了。先去用你的電腦，等一下再回來看。";
     if (!any) return;
     document.querySelectorAll(".seg button").forEach(b => { const on = b.dataset.m === mode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
 
@@ -145,12 +145,15 @@
     $("pick").hidden = mode === "all" || !cur;
     if (!cur) { $("when").textContent = "每次開機"; $("total").textContent = "還沒有紀錄"; $("list").innerHTML = '<p class="empty">' + ("boot" in d ? "幾分鐘後再回來看。" : "請更新電腦版，更新後才會分開記每次開機。") + "</p>"; return; }
 
-    const all = Object.entries(cur.a).sort((a, b) => b[1] - a[1]), sum = secs(cur.a);
+    // 同一個程式更新後檔名會變，名稱一樣的合成一列
+    const by = {};
+    Object.entries(cur.a).forEach(([e, s]) => { const n = nameOf(e); by[n] = (by[n] || 0) + s; });
+    const all = Object.entries(by).sort((a, b) => b[1] - a[1]), sum = secs(cur.a);
     $("when").textContent = cur.w;
     $("total").textContent = time(sum);
     const show = all.slice(0, 30), rest = all.length - show.length;
     $("list").innerHTML = !all.length ? '<p class="empty">' + (cur.k === String(d.boot) ? "剛開始記，過一兩分鐘再回來看。" : "這段時間沒有紀錄。") + "</p>" :
-      "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([e, s]) => "<tr><td>" + esc(nameOf(e)) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
+      "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([n, s]) => "<tr><td>" + esc(n) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
       (rest ? '<p class="small muted" style="margin-top:.7rem">另外 ' + rest + " 個程式沒有列出。</p>" : "");
   }
 
@@ -196,11 +199,12 @@
   $("older").addEventListener("click", () => { page++; sel = null; draw(); });
   $("newer").addEventListener("click", () => { page--; sel = null; draw(); });
 
+  let last = "";
   async function load() {
     try {
       d = await window.zzUsage();
       if (!d.on && window.zzUsageOn && await window.zzUsageOn(true)) d.on = true;   // 測試版 4.8 以前能停止記錄，停過的在這裡打開
-    } catch (e) { $("st").textContent = "讀取失敗，請重新整理。"; return; }
+    } catch (e) { last = ""; $("st").textContent = "讀取失敗，請重新整理。"; return; }
     d.months = d.months || {}; d.boots = d.boots || [];   // 測試版 4.7 還沒有這兩項
     // 這次開機。還沒存到第一筆就先放一條 0，才不會看到上次開機的時間。讀不到登入時間時 boot 會是現在，就不放
     if (d.boot && Date.now() / 1000 - d.boot > 5) {
@@ -211,10 +215,16 @@
       Object.keys(d.days).forEach(k => { if (k > from) Object.entries(d.days[k]).forEach(([e, s]) => { sum[e] = (sum[e] || 0) + s; }); });
       Object.keys(sum).forEach(e => { b.apps[e] = Math.max(b.apps[e] || 0, sum[e]); });
     }
+    const now = JSON.stringify(d);
+    if (now === last) return;   // 沒變就不重畫
+    last = now;
+    const f = plot.contains(document.activeElement) && document.activeElement.dataset.k;
     draw();
+    const c = f && plot.querySelector('[data-k="' + f + '"]');   // 重畫後把鍵盤停留的位置放回去
+    if (c) c.focus({ preventScroll: true });
   }
   await load();
-  setInterval(() => { if (!document.hidden && !tip) load(); }, 60000);
+  setInterval(() => { if (!document.hidden && !tip) load(); }, 5000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 })();
 </script>
