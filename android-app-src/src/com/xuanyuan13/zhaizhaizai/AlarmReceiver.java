@@ -64,7 +64,8 @@ public class AlarmReceiver extends BroadcastReceiver {
             CountdownWidget.render(c);
             StopwatchWidget.render(c);
         } catch (Throwable ignored) { }
-        try { CalNotes.schedule(c); } catch (Throwable ignored) { }
-        try { PeriodRemind.schedule(c); } catch (Throwable ignored) { }
+        // 該提醒的時候手機關著：先補跳，再排下一個
+        try { CalNotes.missed(c); CalNotes.schedule(c); } catch (Throwable ignored) { }
+        try { PeriodRemind.missed(c); PeriodRemind.schedule(c); } catch (Throwable ignored) { }
     }
 }

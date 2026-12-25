@@ -214,7 +214,7 @@
         if (cfg.img === "custom") {
             const b = document.createElement("button");
             b.type = "button"; b.className = "on"; b.innerHTML = '<img alt=""><span>自訂圖片</span>';
-            imgUrl(cfg).then(u => { if (u) b.firstChild.src = u; });
+            imgUrl(cfg).then(u => { if (u) b.firstChild.src = u; else b.remove(); });   // 設定檔從別台帶來，這台沒有那張圖
             g.appendChild(b);
         }
         LIB[tab][1].forEach(([k, name]) => {

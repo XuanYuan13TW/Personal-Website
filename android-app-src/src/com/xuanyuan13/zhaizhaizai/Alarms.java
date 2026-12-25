@@ -97,6 +97,7 @@ final class Alarms {
             if (o.has("cdSound")) e.putString("cd_sound", o.optString("cdSound", "notify"));
             if (o.has("cdVol")) e.putInt("cd_vol", Math.max(10, Math.min(200, o.optInt("cdVol", 100))));
             if (o.has("cdMute")) e.putBoolean("cd_mute", o.optBoolean("cdMute", false));
+            if (o.has("banner")) e.putBoolean("banner", o.optBoolean("banner", true));
             if (o.has("pin")) e.putBoolean("pin", o.optBoolean("pin", true));
             if (o.has("vol")) e.putInt("vol", Math.max(10, Math.min(200, o.optInt("vol", 80))));
             e.apply();

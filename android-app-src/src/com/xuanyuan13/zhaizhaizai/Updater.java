@@ -191,7 +191,13 @@ public class Updater extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) return;
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            // 使用者自己按取消不用說，其他原因（空間不夠、檔案有問題）要講，不然看起來像沒反應
+            if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED)
+                android.widget.Toast.makeText(c.getApplicationContext(), status == PackageInstaller.STATUS_FAILURE_STORAGE
+                        ? "手機空間不夠，更新沒有裝成功" : "更新沒有裝成功，請稍後再試", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
         if (confirm == null) return;
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

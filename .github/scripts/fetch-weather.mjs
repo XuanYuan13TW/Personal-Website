@@ -1,6 +1,6 @@
 // 每小時從中央氣象署開放資料抓全臺各鄉鎮市區天氣，存成 data/weather.json 給首頁讀
 // 來源：氣象署放在 AWS S3 的官方開放資料檔，不需要 API 授權碼
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
 
 const S3 = "https://cwaopendata.s3.ap-northeast-1.amazonaws.com/";
 
@@ -49,6 +49,11 @@ const dist = (a, b) => {   // 公里
 };
 const localTime = t => t ? new Date(t.replace(" ", "T") + (/[+Z]/.test(t.slice(10)) ? "" : "+08:00")).getTime() : NaN;
 
+const twDay = ms => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(new Date(ms));
+const TODAY = twDay(Date.now());
+// 測站今天到目前為止的最高或最低溫，不是今天發生的不算
+const extreme = x => { const i = x?.TemperatureInfo; return (i?.Occurred_at?.DateTime || "").slice(0, 10) === TODAY ? num(i.AirTemperature) : null; };
+
 // 觀測資料
 const [syn, auto, fc36] = await Promise.all([get("O-A0003-001"), get("O-A0001-001"), get("F-C0032-001")]);
 const stations = [];
@@ -63,8 +68,7 @@ for (const [list, kind] of [[syn?.Station || [], "syn"], [auto?.Station || [], "
             time: s.ObsTime?.DateTime || "",
             temp: num(we.AirTemperature), hum: num(we.RelativeHumidity), rain: num(we.Now?.Precipitation),
             uv: num(we.UVIndex), weather: we.Weather && !/^-?99/.test(we.Weather) ? we.Weather : "",
-            high: num(we.DailyExtreme?.DailyHigh?.TemperatureInfo?.AirTemperature),
-            low: num(we.DailyExtreme?.DailyLow?.TemperatureInfo?.AirTemperature)
+            high: extreme(we.DailyExtreme?.DailyHigh), low: extreme(we.DailyExtreme?.DailyLow)
         });
     }
 }
@@ -140,6 +144,8 @@ function weekOf(rec) {
     return res;
 }
 
+let old = {};
+try { old = JSON.parse(readFileSync("data/weather.json", "utf8")); } catch { }
 const out = { updated: new Date().toISOString(), source: "中央氣象署開放資料", counties: {} };
 for (const [county, code] of Object.entries(COUNTIES)) {
     const rec = await get("F-D0047-" + code);
@@ -159,18 +165,18 @@ for (const [county, code] of Object.entries(COUNTIES)) {
         const fW = pickNow(el("天氣現象", "Wx"), "Weather") || "";
         const fCI = pickNow(el("舒適度指數", "CI"), "ComfortIndexDescription") || "";
 
-        // 逐 3 小時：從目前時段起 8 格（24 小時），[時 HH, 溫度, 降雨機率, 天氣代碼]
+        // 逐 3 小時：從目前時段起 12 格，[時 HH, 溫度, 降雨機率, 天氣代碼, 天氣]。頁面顯示還沒過去的前 8 格，多的留給排程晚跑時用
         const hours = [];
         {
             const popT = el("3小時降雨機率") || [], tT = el("溫度", "T") || [], wxT = el("天氣現象", "Wx") || [];
             const v = (t, k) => { let e = t?.ElementValue || {}; if (Array.isArray(e)) e = e[0] || {}; return e[k]; };
             const hh = ms => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", hour12: false }).format(new Date(ms));
             const now = Date.now();
-            for (const p of popT.filter(t => localTime(t.EndTime) > now).slice(0, 8)) {
+            for (const p of popT.filter(t => localTime(t.EndTime) > now).slice(0, 12)) {
                 const st = localTime(p.StartTime);
                 const tp = tT.reduce((b, t) => Math.abs(localTime(t.DataTime) - st) < Math.abs(localTime(b?.DataTime) - st) || !b ? t : b, null);
                 const w = wxT.find(t => localTime(t.StartTime) === st);
-                hours.push([hh(st), num(v(tp, "Temperature")), num(v(p, "ProbabilityOfPrecipitation")), Number(v(w, "WeatherCode")) || 0]);
+                hours.push([hh(st), num(v(tp, "Temperature")), num(v(p, "ProbabilityOfPrecipitation")), Number(v(w, "WeatherCode")) || 0, v(w, "Weather") || ""]);
             }
         }
 
@@ -199,14 +205,17 @@ for (const [county, code] of Object.entries(COUNTIES)) {
         const obs = nearest(pos, county, name, "temp", 8);           // 8 公里內有測站就用實測
         const rainSt = nearest(pos, county, name, "rain", 15);
         const uvSt = nearest(pos, county, name, "uv", 60);
+        // 今天的高低溫：這一區的一週預報，加上測站今天實際量到的，一定包含現在的溫度
+        const td = wk.find(d => d[0] === TODAY.slice(5).replace("-", "/")), temp = r1(obs ? obs.temp : fT);
+        const pick = (f, fc, c, o) => { const a = [fc ?? c, o, temp].filter(x => x !== null && x !== undefined); return a.length ? Math.round(f(...a)) : null; };
         towns[name] = {
             weather: fW || obs?.weather || c36.wx || "",
-            temp: r1(obs ? obs.temp : fT),
+            temp,
             humidity: obs && obs.hum !== null ? obs.hum : fH,
             pop: fP !== null ? fP : (c36.pop ?? null),
             rain: rainSt ? rainSt.rain : null,
             uv: uvSt ? uvSt.uv : null,
-            minT: c36.minT ?? null, maxT: c36.maxT ?? null,
+            minT: pick(Math.min, td?.[4], c36.minT, obs?.low), maxT: pick(Math.max, td?.[3], c36.maxT, obs?.high),
             ci: fCI || c36.ci || "",
             station: obs ? obs.name : "", sid: obs?.id || "", rid: rainSt?.id || "", uid: uvSt?.id || "", obsTime: (obs || rainSt)?.time || "",
             src: obs ? "觀測" : "預報",
@@ -214,10 +223,21 @@ for (const [county, code] of Object.entries(COUNTIES)) {
             hours
         };
     }
+    // 這個縣市這次沒抓到：沿用上一份，並記下那份的時間，不要讓整個縣市從選單消失
+    const last = old.counties?.[county];
+    if (last && Object.keys(towns).length < Object.keys(last).length) {
+        out.counties[county] = last;
+        (out.stale = out.stale || {})[county] = old.stale?.[county] || old.updated;
+        console.log(county, "沒抓到，沿用", out.stale[county]);
+        continue;
+    }
+    for (const n in towns) if (!towns[n].week.length && last?.[n]?.week) towns[n].week = last[n].week;
     out.counties[county] = towns;
     console.log(county, Object.keys(towns).length, "區");
 }
 
+const fresh = Object.keys(COUNTIES).length - Object.keys(out.stale || {}).length;
+if (!fresh) { console.error("全部縣市都沒抓到，保留舊檔"); process.exit(1); }
 const total = Object.values(out.counties).reduce((n, t) => n + Object.keys(t).length, 0);
 if (total < (Number(process.env.MIN_TOWNS) || 50)) { console.error("鄉鎮資料太少（" + total + "），保留舊檔"); process.exit(1); }
 mkdirSync("data", { recursive: true });

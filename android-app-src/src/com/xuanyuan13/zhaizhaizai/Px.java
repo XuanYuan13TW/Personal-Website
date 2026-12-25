@@ -103,6 +103,9 @@ final class Px extends RemoteViews {
 
     // ---- 畫字 ----
 
+    /** 單獨畫一行像素字，給鬧鐘提示框用。 */
+    Bitmap text(String t, int color, float sp, int maxDp) { return image(t, color, sp, false, maxDp, 0); }
+
     /** 一小段同樣顏色、同樣倍率的字。 */
     private static final class Run { String t; int color, k, w; Icon icon; boolean shrunk; }
 

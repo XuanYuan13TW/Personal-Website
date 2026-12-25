@@ -90,10 +90,14 @@ public class WeatherWidget extends AppWidgetProvider {
                         county = "臺北市"; town = "中正區"; cj = counties.getJSONObject(county);
                     }
                     JSONObject tj = cj.getJSONObject(town);
+                    // 這個縣市上次沒抓到、沿用舊資料時，stale 記著那份的時間
+                    JSONObject stale = all.optJSONObject("stale");
+                    String upd = stale == null ? "" : stale.optString(county);
+                    if (upd.isEmpty()) upd = all.optString("updated");
                     liveObs(tj);
                     p.edit().putString("wx_data", tj.toString())
                             .putString("wx_place", county + " " + town)
-                            .putString("wx_updated", all.optString("updated"))
+                            .putString("wx_updated", upd)
                             .putString("wx_status", "").putString("wx_err", "").apply();
                     ok = true;
                 } catch (Throwable e) {
@@ -119,29 +123,82 @@ public class WeatherWidget extends AppWidgetProvider {
             if (sid.isEmpty()) return;
             long obs = parseTime(t.optString("obsTime", ""));
             if (obs > 0 && System.currentTimeMillis() - obs < 40 * 60 * 1000L) return;
-            String file = Character.isDigit(sid.charAt(0)) ? "O-A0003-001" : "O-A0001-001";
-            JSONObject j = new JSONObject(read("https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/" + file + ".json"));
-            JSONArray st = j.getJSONObject("cwaopendata").getJSONObject("dataset").getJSONArray("Station");
-            for (int i = 0; i < st.length(); i++) {
-                JSONObject s = st.getJSONObject(i);
-                if (!sid.equals(s.optString("StationId"))) continue;
-                String time = s.getJSONObject("ObsTime").optString("DateTime");
-                if (parseTime(time) <= obs) return;
-                JSONObject we = s.getJSONObject("WeatherElement");
-                double temp = we.optDouble("AirTemperature", -99), hum = we.optDouble("RelativeHumidity", -99);
-                if (temp > -90) t.put("temp", temp);
-                if (hum > -90) t.put("humidity", hum);
-                if (sid.equals(t.optString("rid"))) {
-                    JSONObject now = we.optJSONObject("Now");
-                    double rain = now == null ? -99 : now.optDouble("Precipitation", -99);
-                    if (rain > -90) t.put("rain", rain);
+            // O-A0003 比較小、每 10 分鐘更新，找不到這個測站才讀 O-A0001（每小時）
+            for (String file : new String[]{"O-A0003-001", "O-A0001-001"}) {
+                JSONObject j = new JSONObject(read("https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/" + file + ".json"));
+                JSONArray st = j.getJSONObject("cwaopendata").getJSONObject("dataset").getJSONArray("Station");
+                for (int i = 0; i < st.length(); i++) {
+                    JSONObject s = st.getJSONObject(i);
+                    if (sid.equals(s.optString("StationId"))) { takeObs(t, s, sid, obs); return; }
                 }
-                t.put("obsTime", time);
-                return;
             }
         } catch (Throwable ignored) {
             // 讀不到就用原本的資料
         }
+    }
+
+    /** 把測站這筆觀測寫進 t（比原本舊就不寫） */
+    static void takeObs(JSONObject t, JSONObject s, String sid, long obs) throws Exception {
+        String time = s.getJSONObject("ObsTime").optString("DateTime");
+        if (parseTime(time) <= obs) return;
+        JSONObject we = s.getJSONObject("WeatherElement");
+        double temp = we.optDouble("AirTemperature", -99), hum = we.optDouble("RelativeHumidity", -99);
+        if (temp > -90) t.put("temp", temp);
+        if (hum > -90) t.put("humidity", hum);
+        if (sid.equals(t.optString("rid"))) {
+            JSONObject now = we.optJSONObject("Now");
+            double rain = now == null ? -99 : now.optDouble("Precipitation", -99);
+            if (rain > -90) t.put("rain", rain);
+        }
+        double uv = sid.equals(t.optString("uid")) ? we.optDouble("UVIndex", -99) : -99;
+        if (uv > -90) t.put("uv", uv);
+        t.put("obsTime", time);
+        // 測站今天到目前為止的最高、最低溫
+        JSONObject ex = we.optJSONObject("DailyExtreme");
+        for (String[] k : new String[][]{{"DailyHigh", "obsHi"}, {"DailyLow", "obsLo"}}) {
+            JSONObject x = ex == null ? null : ex.optJSONObject(k[0]);
+            x = x == null ? null : x.optJSONObject("TemperatureInfo");
+            JSONObject at = x == null ? null : x.optJSONObject("Occurred_at");
+            double v = x == null ? -99 : x.optDouble("AirTemperature", -99);
+            String when = at == null ? "" : at.optString("DateTime");
+            if (v > -90 && when.length() > 10 && time.startsWith(when.substring(0, 10))) t.put(k[1], v);
+        }
+    }
+
+    static final long HOUR = 3600000L;
+
+    /** 臺灣時間的第幾天，不受手機時區影響 */
+    static long dayNo(long ms) { return Math.floorDiv(ms + 8 * HOUR, 24 * HOUR); }
+
+    /** 逐 3 小時預報裡目前這個時段（檔案只寫幾點，日期用資料更新時間推），沒有就回傳 null。算法同 js/weather.js */
+    static JSONArray slot(JSONObject t, long updated, long now) {
+        JSONArray list = t.optJSONArray("hours");
+        if (list == null || list.length() == 0 || updated <= 0) return null;
+        long at = dayNo(updated) * 24 * HOUR - 8 * HOUR + list.optJSONArray(0).optInt(0) * HOUR;
+        while (at <= updated - 3 * HOUR) at += 24 * HOUR;
+        while (at - 24 * HOUR > updated - 3 * HOUR) at -= 24 * HOUR;
+        int prev = -1;
+        for (int i = 0; i < list.length(); i++) {
+            JSONArray h = list.optJSONArray(i);
+            int hr = h.optInt(0);
+            if (prev >= 0) at += ((hr - prev + 24) % 24 == 0 ? 24 : (hr - prev + 24) % 24) * HOUR;
+            prev = hr;
+            if (at <= now && now < at + 3 * HOUR) return h;
+        }
+        return null;
+    }
+
+    /** 今天的 {低, 高} 溫，一定包含現在的溫度；資料不夠回傳 null。算法同 js/weather.js */
+    static double[] range(JSONObject t, JSONArray today, long updated, long now) {
+        boolean same = dayNo(updated) == dayNo(now) || today == null;
+        boolean obsToday = dayNo(parseTime(t.optString("obsTime"))) == dayNo(now);
+        double[] lo = {today == null || today.isNull(4) ? Double.NaN : today.optDouble(4), same ? t.optDouble("minT") : Double.NaN, obsToday ? t.optDouble("obsLo") : Double.NaN, t.optDouble("temp")};
+        double[] hi = {today == null || today.isNull(3) ? Double.NaN : today.optDouble(3), same ? t.optDouble("maxT") : Double.NaN, obsToday ? t.optDouble("obsHi") : Double.NaN, t.optDouble("temp")};
+        double a = Double.NaN, b = Double.NaN;
+        int na = 0, nb = 0;
+        for (double v : lo) if (!Double.isNaN(v)) { a = na++ == 0 ? v : Math.min(a, v); }
+        for (double v : hi) if (!Double.isNaN(v)) { b = nb++ == 0 ? v : Math.max(b, v); }
+        return na < 2 || nb < 2 ? null : new double[]{a, b};
     }
 
     static long parseTime(String iso) {
@@ -226,19 +283,24 @@ public class WeatherWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.wx_range, p.getString("wx_err", ""));
         } else {
             v.setTextViewText(R.id.wx_temp, n(t, "temp", "°"));
-            String wx = t.optString("weather");
-            JSONArray week = t.optJSONArray("week");
-            int code = week != null && week.length() > 0 ? week.optJSONArray(0).optInt(1) : 0;
-            v.setTextViewText(R.id.wx_text, (code > 0 ? icon(code) + " " : "") + wx);
-            String range = t.isNull("minT") || t.isNull("maxT") ? "" : n(t, "minT", "°") + " ～ " + n(t, "maxT", "°");
-            v.setTextViewText(R.id.wx_range, range + (t.optString("ci").isEmpty() ? "" : "  " + t.optString("ci")));
-            v.setTextViewText(R.id.wx_hum, stat(c, "濕度", n(t, "humidity", "%")));
-            v.setTextViewText(R.id.wx_pop, stat(c, "降雨機率", n(t, "pop", "%")));
-            v.setTextViewText(R.id.wx_uv, stat(c, "紫外線", t.isNull("uv") ? "--" : Math.round(t.optDouble("uv")) + " " + uvLevel(t.optDouble("uv"))));
-            String[] names = {"週日", "週一", "週二", "週三", "週四", "週五", "週六"};
+            JSONArray week = t.optJSONArray("week"), todayW = null;
             SimpleDateFormat key = new SimpleDateFormat("MM/dd", Locale.US);
             key.setTimeZone(TimeZone.getTimeZone("Asia/Taipei"));
-            String today = key.format(new Date());
+            long now = System.currentTimeMillis(), updated = parseTime(p.getString("wx_updated", ""));
+            String today = key.format(new Date(now));
+            for (int i = 0; week != null && i < week.length(); i++)
+                if (week.optJSONArray(i) != null && today.equals(week.optJSONArray(i).optString(0))) todayW = week.optJSONArray(i);
+            JSONArray cur = slot(t, updated, now);
+            String wx = cur != null && !cur.optString(4).isEmpty() ? cur.optString(4) : t.optString("weather");
+            int code = todayW != null ? todayW.optInt(1) : week != null && week.length() > 0 ? week.optJSONArray(0).optInt(1) : 0;
+            v.setTextViewText(R.id.wx_text, (code > 0 ? icon(code) + " " : "") + wx);
+            double[] lh = range(t, todayW, updated, now);
+            String range = lh == null ? "" : Math.round(lh[0]) + "° ～ " + Math.round(lh[1]) + "°";
+            v.setTextViewText(R.id.wx_range, range + (t.optString("ci").isEmpty() ? "" : "  " + t.optString("ci")));
+            v.setTextViewText(R.id.wx_hum, stat(c, "濕度", n(t, "humidity", "%")));
+            v.setTextViewText(R.id.wx_pop, stat(c, "降雨機率", cur != null && !cur.isNull(2) ? cur.optInt(2) + "%" : n(t, "pop", "%")));
+            v.setTextViewText(R.id.wx_uv, stat(c, "紫外線", t.isNull("uv") ? "--" : Math.round(t.optDouble("uv")) + " " + uvLevel(t.optDouble("uv"))));
+            String[] names = {"週日", "週一", "週二", "週三", "週四", "週五", "週六"};
             int shown = 0;
             for (int i = 0; week != null && i < week.length() && shown < 7; i++) {
                 JSONArray w = week.optJSONArray(i);
@@ -257,8 +319,9 @@ public class WeatherWidget extends AppWidgetProvider {
                     cal.set(y, m - 1, d);
                     label = names[cal.get(Calendar.DAY_OF_WEEK) - 1];
                 }
-                String hi = w.isNull(3) ? "--" : Math.round(w.optDouble(3)) + "°";
-                String lo = w.isNull(4) ? "" : Math.round(w.optDouble(4)) + "°";
+                boolean isToday = w == todayW && lh != null;
+                String hi = isToday ? Math.round(lh[1]) + "°" : w.isNull(3) ? "--" : Math.round(w.optDouble(3)) + "°";
+                String lo = isToday ? Math.round(lh[0]) + "°" : w.isNull(4) ? "" : Math.round(w.optDouble(4)) + "°";
                 int cell = c.getResources().getIdentifier("wx_d" + shown, "id", c.getPackageName());
                 // 降雨機率分白天（6～18 點）和晚上，用小一號的藍字，最高最低溫併成一行省空間
                 String pop = "";

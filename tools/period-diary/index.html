@@ -531,7 +531,7 @@
     syncRemind();
   }
   D = fix(D);
-  if (!D.periods.length) showSetup(); else start();
+  if (!D.periods.length) { showSetup(); syncRemind(); } else start();   // 沒紀錄時也通知 App，把之前排的提醒取消
 })();
 </script>
 </body>

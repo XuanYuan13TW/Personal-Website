@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -35,6 +34,7 @@ public class AlarmActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         JSONObject al = AlarmService.current;
         if (al == null) { finish(); return; }
+        AlarmBanner.hide();   // 從通知點進來：這裡有一樣的按鈕，上方提示框收掉
 
         float dp = getResources().getDisplayMetrics().density;
         int bg = T.bg(this), text = T.col(this, 0xFFFFFFFF), gold = T.col(this, 0xFFF5DEB3), shade = T.col(this, 0xFF1B1B1B);
@@ -74,7 +74,7 @@ public class AlarmActivity extends Activity {
 
         int snooze = al.optInt("snooze", 5);
         if (snooze > 0) {
-            Button s = btn("貪睡 " + snooze + " 分鐘", gold, 0x00000000, gold, dp);
+            Button s = btn("貪睡 " + snooze + " 分鐘", gold, bg, gold, dp);
             s.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { AlarmService.snoozeNow(); finish(); } });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int) (64 * dp));
             lp.bottomMargin = (int) (16 * dp);
@@ -101,11 +101,7 @@ public class AlarmActivity extends Activity {
         b.setTextColor(fg);
         b.setTextSize(22);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
-        g.setCornerRadius(36 * dp);
-        g.setStroke((int) (2 * dp), stroke);
-        b.setBackground(g);
+        b.setBackground(new AlarmBanner.Panel(fill, stroke, 0, dp));
         return b;
     }
 

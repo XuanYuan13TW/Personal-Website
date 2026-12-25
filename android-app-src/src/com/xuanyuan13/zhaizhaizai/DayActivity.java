@@ -13,9 +13,34 @@ import java.util.Calendar;
 public class DayActivity extends Activity {
     static final String[] WEEK = {"日", "一", "二", "三", "四", "五", "六"};
 
+    AlertDialog dlg;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        show();
+    }
+
+    // 上一個日期的視窗還開著（按了主畫面鍵沒關）又點另一天：換成新點的那天
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        close();
+        show();
+    }
+
+    @Override
+    protected void onDestroy() { close(); super.onDestroy(); }
+
+    void close() {
+        if (dlg == null) return;
+        dlg.setOnDismissListener(null);
+        dlg.dismiss();
+        dlg = null;
+    }
+
+    void show() {
         Uri u = getIntent().getData();
         final String key = u == null ? "" : u.getHost();
         int y, m, d;
@@ -38,7 +63,7 @@ public class DayActivity extends Activity {
             s.append("\n\n📝 ").append(note[0]);
             if (!note[1].isEmpty()) s.append('\n').append(note[1]);
         }
-        AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(m + "月" + d + "日（" + WEEK[wd - 1] + "）")
                 .setMessage(s.toString())
                 .setPositiveButton(note != null ? "編輯備註" : "新增備註", new DialogInterface.OnClickListener() {
