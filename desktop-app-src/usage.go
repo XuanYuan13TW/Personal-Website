@@ -37,32 +37,36 @@ var (
 
 func usagePath() string { return filepath.Join(dataDir(""), "usage.json") }
 
-func trackOn() bool {
+// 登錄檔裡的 Track（1 是要記錄）和 TrackVer（正在記錄的是哪一版）
+func trackNum(name string) uint64 {
 	k, err := registry.OpenKey(registry.CURRENT_USER, settingsKey, registry.QUERY_VALUE)
+	if err != nil {
+		return 0
+	}
+	defer k.Close()
+	v, _, _ := k.GetIntegerValue(name)
+	return v
+}
+
+func setTrackNum(name string, v uint32) bool {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE)
 	if err != nil {
 		return false
 	}
 	defer k.Close()
-	v, _, err := k.GetIntegerValue("Track")
-	return err == nil && v == 1
+	return k.SetDWordValue(name, v) == nil
 }
 
-// 打開主視窗時呼叫，一律自動記錄。回傳 true 是剛開始記
+func trackOn() bool { return trackNum("Track") == 1 }
+
+// 打開主視窗時呼叫，一律自動記錄。回傳 true 是第一次開始記
 func startTrack() bool {
 	first := !trackOn()
-	if first {
-		k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE)
-		if err != nil {
-			return false
-		}
-		err = k.SetDWordValue("Track", 1)
-		k.Close()
-		if err != nil {
-			return false
-		}
-		setRunKey(trackRunName, "--track", true)
+	if first && !setTrackNum("Track", 1) {
+		return false
 	}
-	if !marked(trackMutex) {
+	setRunKey(trackRunName, "--track", true)
+	if !marked(trackMutex) || trackNum("TrackVer") < appVersion {
 		restartSelf("--track")
 	}
 	return first
@@ -198,15 +202,25 @@ func runTrack() {
 		}
 	}
 	m, err := windows.CreateMutex(nil, false, utf16(trackMutex))
+	// 舊版還在記（檔案被改名或另外放一份時，舊版不知道有新版）：請舊版存檔結束，換這一版。舊版每 5 秒看一次 Track
+	replace := err == windows.ERROR_ALREADY_EXISTS && wait == 0 && trackNum("TrackVer") < appVersion
+	if replace {
+		wait = 75
+		setTrackNum("Track", 0)
+	}
 	for ; err == windows.ERROR_ALREADY_EXISTS && wait > 0; wait-- {
 		windows.CloseHandle(m)
 		time.Sleep(200 * time.Millisecond)
 		m, err = windows.CreateMutex(nil, false, utf16(trackMutex))
 	}
+	if replace {
+		setTrackNum("Track", 1)
+	}
 	if err == windows.ERROR_ALREADY_EXISTS {
 		return
 	}
 	defer windows.CloseHandle(m)
+	setTrackNum("TrackVer", appVersion)
 
 	boot := logonTime()
 	add, titles := newUsage(), map[string]string{}
@@ -232,7 +246,7 @@ func runTrack() {
 				add.add(boot, time.Now(), exe, title, int(trackStep/time.Second))
 			}
 		}
-		if i%12 == 0 {
+		if i%12 == 1 { // 一開始先存一次，之後每分鐘
 			flush()
 			if exeSwapped() && restartSelf("--track", "--after-update") {
 				return
@@ -254,5 +268,5 @@ func readUsage() usagePage {
 	if err != nil {
 		u = newUsage()
 	}
-	return usagePage{trackOn(), time.Now().Format(time.DateOnly), logonTime(), u}
+	return usagePage{trackOn() || marked(trackMutex), time.Now().Format(time.DateOnly), logonTime(), u}
 }
