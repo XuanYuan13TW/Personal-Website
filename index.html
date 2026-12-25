@@ -2087,7 +2087,7 @@
             <button type="button" class="note-fab" id="cfgFab" aria-label="匯出／匯入設定檔"><span aria-hidden="true">💾</span>匯出設定</button>
             <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
         </div>
-        <button type="button" class="fab-reload" id="reloadFab" hidden aria-label="重新整理頁面" title="重新整理頁面"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        <button type="button" class="fab-reload" id="reloadFab" hidden aria-label="重新整理並檢查更新" title="重新整理並檢查更新"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
         <button type="button" class="fab-main" id="fabMain" aria-label="展開十三工具" aria-expanded="false" aria-controls="fabItems"><span class="fab-txt" aria-hidden="true">十三<br>工具</span><span class="fab-x" aria-hidden="true">✕</span></button>
     </div>
     <style>
@@ -2323,7 +2323,20 @@
         if (window.zzWallToggle || window.openWidget) {
             const rb = document.getElementById("reloadFab");
             rb.hidden = false;
-            rb.addEventListener("click", () => location.reload());
+            // 先檢查更新：有新版程式會自己重新開啟，沒有就重新整理頁面
+            rb.addEventListener("click", () => {
+                if (!window.zzCheckUpdate || !window.onZZUpdate) return location.reload();
+                rb.disabled = true;
+                const show = window.onZZUpdate;
+                window.onZZUpdate = msg => {
+                    show(msg);
+                    if (/中…$/.test(msg)) return;
+                    window.onZZUpdate = show;
+                    if (/重新開啟/.test(msg)) rb.disabled = false;
+                    else setTimeout(() => location.reload(), /最新/.test(msg) ? 1200 : 3500);   // 沒更新成功時留久一點，看得完原因
+                };
+                window.zzCheckUpdate();
+            });
             if (window.zzUsage) document.querySelectorAll(".exe-fab").forEach(a => { a.hidden = false; });   // 僅限電腦版的工具
         }
         // 月經日記只在手機 App 裡顯示（私人健康資料只存在手機）
