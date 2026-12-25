@@ -62,7 +62,7 @@
   const WD = "日一二三四五六";
   app.innerHTML = `
     <p class="st" id="st" role="status"></p>
-    <p class="say small muted">開機後自動在背景記錄你正在用的程式，每 5 秒看一次最上面的視窗。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
+    <p class="say small muted">開機後自動在背景記錄你正在用的程式，每 5 秒看一次。只算你點著的那個視窗，旁邊開著沒點的不算。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
     <div id="data" hidden>
       <div class="seg" role="group" aria-label="查看方式"><button type="button" data-m="all">總共</button><button type="button" data-m="year">每年</button><button type="button" data-m="month">每月</button><button type="button" data-m="day">每天</button><button type="button" data-m="boot">每次開機</button></div>
       <div class="sum"><span class="muted" id="when"></span><b id="total"></b></div>
@@ -87,7 +87,7 @@
   function time(s) {
     const m = Math.round(s / 60), h = Math.floor(m / 60);
     if (!s) return "0 分";
-    if (m < 1) return "不到 1 分";
+    if (s < 60) return s + " 秒";
     return h ? h + " 小時" + (m % 60 ? " " + m % 60 + " 分" : "") : m + " 分";
   }
   // 執行 Java 的程式只看得到執行環境的名稱
@@ -148,10 +148,10 @@
     const all = Object.entries(cur.a).sort((a, b) => b[1] - a[1]), sum = secs(cur.a);
     $("when").textContent = cur.w;
     $("total").textContent = time(sum);
-    const show = all.filter(x => x[1] >= 60).slice(0, 30), rest = all.length - show.length;
+    const show = all.slice(0, 30), rest = all.length - show.length;
     $("list").innerHTML = !all.length ? '<p class="empty">' + (cur.k === String(d.boot) ? "剛開始記，過一兩分鐘再回來看。" : "這段時間沒有紀錄。") + "</p>" :
       "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([e, s]) => "<tr><td>" + esc(nameOf(e)) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
-      (rest ? '<p class="small muted" style="margin-top:.7rem">另外 ' + rest + " 個程式" + (show.length < 30 ? "用不到 1 分鐘" : "沒有列出") + "。</p>" : "");
+      (rest ? '<p class="small muted" style="margin-top:.7rem">另外 ' + rest + " 個程式沒有列出。</p>" : "");
   }
 
   // 長條圖：刻度取好讀的整數
