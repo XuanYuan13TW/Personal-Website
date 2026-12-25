@@ -987,6 +987,9 @@ func updatedToast() string {
 
 func main() {
 	for _, a := range os.Args[1:] {
+		if a == "--ok" { // 更新前試開新版：開得起來就好
+			return
+		}
 		if v, ok := strings.CutPrefix(a, "--net-enable="); ok { // 網路檢測：系統管理員身分收流量事件
 			if pid, err := strconv.ParseUint(v, 10, 32); err == nil {
 				runNetEnable(uint32(pid))
