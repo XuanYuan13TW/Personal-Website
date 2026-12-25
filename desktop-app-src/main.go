@@ -302,6 +302,12 @@ func runMain() {
 		reopen("--look")
 	})
 	_ = v.Bind("zzReopen", func() { reopen() }) // 自動更新好的提示，點了馬上換成新版
+	_ = v.Bind("zzUsage", func() usagePage { return readUsage() })
+	_ = v.Bind("zzUsageOn", func(on bool) bool { return setTrack(on) })
+	_ = v.Bind("zzUsageClear", func() bool { return clearUsage() })
+	_ = v.Bind("zzOffGet", func() int64 { return offGet() })
+	_ = v.Bind("zzOffSet", func(sec int64) int64 { return offSet(sec) })
+	_ = v.Bind("zzOffCancel", func() { offCancel() })
 	_ = v.Bind("zzNetProcs", func() NetSnap { return netSnapshot() })
 	_ = v.Bind("zzNetElevate", func() bool { return netElevate() })
 	_ = v.Bind("zzCheckUpdate", func() {
@@ -320,6 +326,9 @@ func runMain() {
 	v.Init(linkScript)
 	v.Init(widgetButtonScript)
 	load(v, siteURL)
+	if trackOn() && !marked(trackMutex) {
+		restartSelf("--track") // 記錄程式使用時間的背景程序被關掉了，補開
+	}
 	opened := time.Now()
 	autoUpdate(func() {
 		time.Sleep(time.Until(opened.Add(8 * time.Second))) // 剛開啟就更新好時，等網頁載入完再提示
@@ -394,7 +403,7 @@ func fixAutoStart() {
 	if err != nil {
 		return
 	}
-	for name, arg := range map[string]string{runName: "--widget", wallRunName: "--wallpaper"} {
+	for name, arg := range map[string]string{runName: "--widget", wallRunName: "--wallpaper", trackRunName: "--track"} {
 		old, _, err := k.GetStringValue(name)
 		if err != nil {
 			continue
@@ -409,7 +418,10 @@ func fixAutoStart() {
 	}
 }
 
-func setAutoStart(on bool) {
+func setAutoStart(on bool) { setRunKey(runName, "--widget", on) }
+
+// 登入 Windows 後自動啟動：開或關
+func setRunKey(name, arg string, on bool) {
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
 		return
@@ -417,9 +429,9 @@ func setAutoStart(on bool) {
 	defer k.Close()
 	if on {
 		exe, _ := os.Executable()
-		_ = k.SetStringValue(runName, `"`+exe+`" --widget`)
+		_ = k.SetStringValue(name, `"`+exe+`" `+arg)
 	} else {
-		_ = k.DeleteValue(runName)
+		_ = k.DeleteValue(name)
 	}
 }
 
@@ -560,8 +572,11 @@ func markWidgetBusy(on bool) {
 	}
 }
 
-func widgetIsBusy() bool {
-	h, err := windows.OpenMutex(windows.SYNCHRONIZE, false, utf16(widgetBusyName))
+func widgetIsBusy() bool { return marked(widgetBusyName) }
+
+// 有沒有哪個程序正拿著這個系統記號
+func marked(name string) bool {
+	h, err := windows.OpenMutex(windows.SYNCHRONIZE, false, utf16(name))
 	if err != nil {
 		return false
 	}
@@ -984,6 +999,14 @@ func main() {
 		}
 		if a == "--wallpaper" {
 			runWallpaper()
+			return
+		}
+		if a == "--track" {
+			runTrack()
+			return
+		}
+		if a == "--off-timer" {
+			runOffTimer()
 			return
 		}
 	}

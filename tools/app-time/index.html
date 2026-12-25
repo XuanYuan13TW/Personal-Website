@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>程式使用時間 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <script src="../../js/theme.js?v=20261225f"></script>
+  <script src="../../js/ask.js?v=20261225b"></script>
+  <script src="../../js/exe-only.js?v=20261225a"></script>
+  <style>
+    main { max-width: 720px; }
+    #openWidgetBtn { display: none !important; }   /* 電腦版左下的按鈕會蓋住清單 */
+    .bar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
+    .bar .st { flex: 1; min-width: 12em; }
+    .dot { display: inline-block; width: 9px; height: 9px; margin-right: .45rem; background: #3fa35b; }
+    .dot.off { background: #d9534f; }
+    .say { margin-top: 1rem; line-height: 1.8; }
+    .seg { display: flex; gap: .4rem; margin-top: 1.4rem; }
+    .seg button { font: inherit; font-size: .95rem; padding: .4rem 1rem; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+    .seg button.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+    .sum { margin-top: 1.1rem; }
+    .sum b { display: block; font-size: clamp(1.7rem, 7vw, 2.3rem); line-height: 1.3; color: var(--accent); }
+    .chart { position: relative; margin-top: 1rem; padding-left: 3.2rem; }
+    .plot { position: relative; height: 150px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--muted); }
+    .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); pointer-events: none; }
+    .grid span { position: absolute; right: 100%; top: -.75em; margin-right: .5rem; font-size: .78rem; line-height: 1.5; color: var(--muted); white-space: nowrap; }
+    .col { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+    .col i { display: block; width: min(24px, 100% - 2px); background: var(--accent); opacity: .5; }
+    .col:hover i, .col:focus-visible i { opacity: .8; }
+    .col.on i { opacity: 1; }
+    .days { display: flex; padding-top: .3rem; }
+    .days span { flex: 1; min-width: 0; text-align: center; font-size: .8rem; line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: visible; display: flex; flex-direction: column; align-items: center; }
+    .days span.on { color: var(--accent); font-weight: 700; }
+    .tip { position: absolute; z-index: 5; transform: translate(-50%, -100%); background: var(--card2); border: 1px solid var(--accent); color: var(--text); font-size: .85rem; line-height: 1.4; padding: .3rem .6rem; white-space: nowrap; pointer-events: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1.2rem; }
+    th { text-align: right; font-weight: 400; font-size: .85rem; color: var(--muted); padding: .3rem .4rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td { padding: .55rem .4rem; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    th:first-child, td:first-child { text-align: left; white-space: normal; word-break: break-word; width: 100%; }
+    .meter { display: block; height: 5px; margin-top: .35rem; background: var(--accent); }
+    .empty { margin-top: 1.4rem; line-height: 1.8; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>程式使用時間</h1>
+    <p class="muted">看你每天在哪些程式花了多久。紀錄只存在這台電腦，不會上傳。</p>
+    <div id="app"></div>
+  </main>
+
+<script>
+(async function () {
+  "use strict";
+  const app = document.getElementById("app");
+  if (!zzExeOnly(app, "zzUsage", "程式使用時間")) return;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const WD = "日一二三四五六";
+  app.innerHTML = `
+    <div class="bar"><span class="st" id="st" role="status"></span><button type="button" class="btn" id="sw"></button><button type="button" class="btn" id="clr" hidden>清除紀錄</button></div>
+    <p class="say small muted" id="how">開機後會在背景記錄你正在用的程式，每 5 秒看一次最上面的視窗。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
+    <div id="data" hidden>
+      <div class="seg" role="group" aria-label="時間範圍"><button type="button" data-n="0">今天</button><button type="button" data-n="7">近 7 天</button><button type="button" data-n="30">近 30 天</button></div>
+      <div class="sum"><span class="muted" id="when"></span><b id="total"></b></div>
+      <div class="chart"><div class="plot" id="plot"></div><div class="days" id="days"></div></div>
+      <div id="list"></div>
+    </div>
+    <p class="empty" id="empty" hidden></p>`;
+  const $ = id => document.getElementById(id);
+
+  let d = null, n = 7, sel = null;   // n：圖上幾天。sel：選了哪一天，空字串是看整段
+  // 「2026-12-25」前後幾天
+  const shift = (key, n) => { const t = new Date(key + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const label = key => +key.slice(5, 7) + "/" + +key.slice(8);
+  const week = key => WD[new Date(key + "T12:00:00Z").getUTCDay()];
+  const sumDay = key => Object.values(d.days[key] || {}).reduce((a, b) => a + b, 0);
+  function time(s) {
+    const m = Math.round(s / 60), h = Math.floor(m / 60);
+    if (!s) return "0 分";
+    if (m < 1) return "不到 1 分";
+    return h ? h + " 小時" + (m % 60 ? " " + m % 60 + " 分" : "") : m + " 分";
+  }
+  // 執行 Java、Python 的程式只看得到執行環境的名稱
+  const SAME = { "javaw.exe": "Java（例如 Minecraft）", "explorer.exe": "檔案總管" };
+  const nameOf = exe => SAME[exe] || d.names[exe] || exe.replace(/\.exe$/, "");
+
+  function draw() {
+    $("st").innerHTML = d.on ? '<span class="dot"></span>記錄中' : '<span class="dot off"></span>沒有在記錄';
+    $("sw").textContent = d.on ? "■ 停止記錄" : "▶ 開始記錄";
+    $("sw").classList.toggle("primary", !d.on);
+    const any = Object.keys(d.days).length > 0;
+    $("clr").hidden = $("data").hidden = !any;
+    $("empty").hidden = any || !d.on;
+    $("empty").textContent = "開始記錄了，每分鐘更新一次。先去用你的電腦，等一下再回來看。";
+    if (!any) return;
+
+    const keys = Array.from({ length: n }, (_, i) => shift(d.today, i - n + 1));
+    if (sel !== "" && !keys.includes(sel)) sel = d.today;
+    const now = sel === d.today ? 0 : sel ? -1 : n;
+    document.querySelectorAll(".seg button").forEach(b => { const on = +b.dataset.n === now; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+
+    // 長條圖：每天總時間。刻度取整數小時
+    const vals = keys.map(sumDay), topH = Math.max(...vals) / 3600;
+    const step = [0.5, 1, 2, 3, 4, 6, 12].find(s => s * 2 >= topH) || 12, max = step * 2 * 3600;
+    const hot = key => !sel || key === sel;
+    $("plot").innerHTML = [2, 1].map(i => '<div class="grid" style="bottom:' + i * 50 + '%"><span>' + (step * i < 1 ? step * i * 60 + " 分" : step * i + " 小時") + "</span></div>").join("") +
+      keys.map((k, i) => '<button type="button" class="col' + (hot(k) ? " on" : "") + '" data-k="' + k + '" aria-label="' + label(k) + " 星期" + week(k) + "，" + time(vals[i]) + '"><i style="height:' + (vals[i] ? Math.max(1.5, vals[i] / max * 100) : 0) + '%"></i></button>').join("");
+    $("days").innerHTML = keys.map((k, i) => '<span class="' + (k === sel ? "on" : "") + '">' + (n === 7 ? label(k) + "<small>" + (k === d.today ? "今天" : "週" + week(k)) + "</small>" : (n - 1 - i) % 5 === 0 ? label(k) : "") + "</span>").join("");
+
+    // 排行
+    const use = {};
+    (sel ? [sel] : keys).forEach(k => Object.entries(d.days[k] || {}).forEach(([e, s]) => { use[e] = (use[e] || 0) + s; }));
+    const all = Object.entries(use).sort((a, b) => b[1] - a[1]), sum = all.reduce((a, x) => a + x[1], 0);
+    $("when").textContent = sel ? (sel === d.today ? "今天" : label(sel) + "（" + week(sel) + "）") : "近 " + n + " 天，平均每天 " + time(sum / (keys.filter(k => d.days[k]).length || 1));
+    $("total").textContent = time(sum);
+    const show = all.filter(x => x[1] >= 60).slice(0, 30), rest = all.length - show.length;
+    $("list").innerHTML = !all.length ? '<p class="empty">這天沒有紀錄。</p>' :
+      "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([e, s]) => "<tr><td>" + esc(nameOf(e)) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
+      (rest ? '<p class="small muted" style="margin-top:.7rem">另外 ' + rest + " 個程式" + (show.length < 30 ? "用不到 1 分鐘" : "沒有列出") + "。</p>" : "");
+  }
+
+  // 滑到長條上顯示那天的時間
+  let tip = null;
+  const hideTip = () => { if (tip) { tip.remove(); tip = null; } };
+  function showTip(col) {
+    hideTip();
+    const k = col.dataset.k, box = document.querySelector(".chart"), bar = col.firstChild;
+    tip = document.createElement("div"); tip.className = "tip";
+    tip.textContent = label(k) + "（" + week(k) + "）" + time(sumDay(k));
+    box.appendChild(tip);
+    const b = box.getBoundingClientRect(), r = bar.getBoundingClientRect(), w = tip.offsetWidth / 2;
+    tip.style.left = Math.min(b.width - w, Math.max(w, r.left + r.width / 2 - b.left)) + "px";
+    tip.style.top = r.top - b.top - 6 + "px";
+  }
+  const plot = $("plot"), colOf = e => e.target.closest(".col");
+  plot.addEventListener("mouseover", e => { const c = colOf(e); if (c) showTip(c); });
+  plot.addEventListener("mouseleave", hideTip);
+  plot.addEventListener("focusin", e => { const c = colOf(e); if (c && c.matches(":focus-visible")) showTip(c); });
+  plot.addEventListener("focusout", hideTip);
+  // 點長條看那一天，再點一次回到整段
+  plot.addEventListener("click", e => {
+    const c = colOf(e); if (!c) return;
+    const k = c.dataset.k;
+    sel = sel === k ? "" : k;
+    hideTip(); draw();
+    plot.querySelector('[data-k="' + k + '"]').focus({ preventScroll: true });
+  });
+  document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { n = +b.dataset.n || 7; sel = +b.dataset.n ? "" : d.today; draw(); }));
+
+  async function load() {
+    try { d = await window.zzUsage(); } catch (e) { $("st").textContent = "讀取失敗，請重新整理。"; return; }
+    draw();
+  }
+  $("sw").addEventListener("click", async () => {
+    $("sw").disabled = true;
+    try { await window.zzUsageOn(!d.on); await load(); } finally { $("sw").disabled = false; }
+  });
+  $("clr").addEventListener("click", async () => {
+    if (!await zzAsk("清除全部使用紀錄嗎？", "清掉後救不回來。", "清除")) return;
+    if (!await window.zzUsageClear()) { $("st").textContent = "沒有清掉，請再按一次。"; return; }
+    load();
+  });
+  await load();
+  setInterval(() => { if (!document.hidden && !tip) load(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>

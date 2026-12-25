@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 26,
-    "name": "測試版 4.4",
+    "version": 27,
+    "name": "測試版 4.5",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "87d1d515b2efc32390befc9200e9885363645f226f9d1e504cff77bb0b56c22e",
-    "notes": "每次開啟都檢查更新，更新好可以點提示馬上重新開啟"
+    "sha256": "eb10f3a3bafa8aeb2505fbf4dd5697a1e66411c1eb8410838d21fe9a23781988",
+    "notes": "十三工具新增程式使用時間、倒數關機"
   },
   "android": {
     "versionCode": 67,
