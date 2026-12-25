@@ -462,7 +462,7 @@
         @media (max-width: 700px) { .slogan-space { height: 40px; } }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
-    <script src="js/theme.js?v=20261225e"></script>
+    <script src="js/theme.js?v=20261225f"></script>
     <script src="js/ask.js?v=20261225b"></script>
     <script>if (window.__zzWallpaper) document.documentElement.classList.add("zz-wall");</script>
     <style>
@@ -1087,7 +1087,12 @@
             }
             showMemo();
         });
-        document.addEventListener("click", e => { if (!e.target.closest(".cal-day") && !e.target.closest(".cal-tip")) hideTip(); });
+        let late = false;
+        document.addEventListener("click", e => {
+            if (e.target.closest(".cal-day") || e.target.closest(".cal-tip")) return;
+            hideTip();
+            if (late) { late = false; render(); }
+        });
         document.getElementById("calPrev").addEventListener("click", () => { if (--vm < 1) { vm = 12; vy--; } if (vy < 1900) { vy = 1900; vm = 1; } render(); });
         document.getElementById("calNext").addEventListener("click", () => { if (++vm > 12) { vm = 1; vy++; } if (vy > 2100) { vy = 2100; vm = 12; } render(); });
         document.getElementById("calToday").addEventListener("click", () => { [vy, vm] = todayKey().split("-").map(Number); render(); });
@@ -1107,7 +1112,7 @@
         window.addEventListener("storage", e => {
             if (e.key !== "zzCalNotes") return;
             try { notes = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; }
-            if (tip.hidden) render();
+            if (tip.hidden) render(); else late = true;   // 提示框開著，等關掉再換
         });
         // 網址 #cal=YYYY-MM-DD（手機小工具「編輯備註」）：跳到那個月並打開那天的提示框
         function openFromHash() {

@@ -68,6 +68,19 @@
   .days span { height: 32px; }
   .info { margin-top: 6px; min-height: 20px; text-align: center; font-size: 12px; }
   .info .off { color: var(--gold); font-weight: 700; }
+  /* 備註：有寫的日期上方有藍點，點日期打開 */
+  .days button.memo::before { content: ""; position: absolute; left: 50%; top: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #8ecae6; }
+  html[data-style="normal"] .days button.today.memo::before { background: #0D1B2A; }
+  .info .memo { color: #8ecae6; }
+  .info { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .memo-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+  .memo-h b { color: var(--accent); font-size: 14px; white-space: nowrap; }
+  .memo-h span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .memo-h .off { color: var(--gold); }
+  #memo input, #memo textarea { display: block; width: 100%; margin: 0 0 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(245,222,179,.3); background: rgba(0,0,0,.35); color: #fff; font: inherit; }
+  #memo textarea { height: 104px; resize: none; user-select: text; }
+  #memo input { user-select: text; }
+  #memo input.bad { border-color: #ff8a7a; }
   .set-row { margin-bottom: 12px; }
   .set-lab { font-size: 13px; margin-bottom: 4px; display: flex; justify-content: space-between; }
   .set-lab b { color: var(--accent); }
@@ -94,7 +107,7 @@
 
   /* ===== 像素風格（一般風格的在 css/shape.css）：像素字、直角、三角角塊、L 角框，跟主視窗同一套 ===== */
   html[data-style="pixel"] .mono, html[data-style="pixel"] .bar .ttl, html[data-style="pixel"] .clock .d, html[data-style="pixel"] .hol, html[data-style="pixel"] .hol .n, html[data-style="pixel"] .tabs button, html[data-style="pixel"] .btns button, html[data-style="pixel"] .cal-h b, html[data-style="pixel"] .cal-h button, html[data-style="pixel"] .wk span,
-  html[data-style="pixel"] .cd-in label, html[data-style="pixel"] .cd-in input, html[data-style="pixel"] .info, html[data-style="pixel"] .set-lab, html[data-style="pixel"] .set-check, html[data-style="pixel"] .wx-pick select, html[data-style="pixel"] #wxText, html[data-style="pixel"] .wx-st b, html[data-style="pixel"] .hol b, html[data-style="pixel"] .set-lab b { font-family: var(--px-font); font-weight: 400 !important; }
+  html[data-style="pixel"] .cd-in label, html[data-style="pixel"] .cd-in input, html[data-style="pixel"] .info, html[data-style="pixel"] .memo-h, html[data-style="pixel"] #memo input, html[data-style="pixel"] .set-lab, html[data-style="pixel"] .set-check, html[data-style="pixel"] .wx-pick select, html[data-style="pixel"] #wxText, html[data-style="pixel"] .wx-st b, html[data-style="pixel"] .hol b, html[data-style="pixel"] .set-lab b { font-family: var(--px-font); font-weight: 400 !important; }
   html[data-style="pixel"] body { background-size: 12px 12px; }
   html[data-style="pixel"] .bar { position: relative; height: 36px; border-bottom: 1px solid rgba(245,222,179,.45); }
   html[data-style="pixel"] .bar::after { content: ""; position: absolute; left: 0; bottom: -4px; width: 96px; height: 3px; background: repeating-linear-gradient(90deg, #F5DEB3 0 6px, transparent 6px 9px); }
@@ -139,6 +152,12 @@
   html[data-style="pixel"] .days button.named::after { width: 4px; height: 4px; margin-left: -2px; bottom: 2px; border-radius: 0; }
   html[data-style="pixel"] .info { font-size: 14px; margin-top: 1px; line-height: 20px; }
   html[data-style="pixel"] .cal-h { margin-bottom: 0; }
+  html[data-style="pixel"] .memo-h { font-size: 14px; }
+  html[data-style="pixel"] .memo-h b { font-size: 16px; font-weight: 400; }
+  html[data-style="pixel"] #memo input, html[data-style="pixel"] #memo textarea { border-radius: 0; }
+  html[data-style="pixel"] #memo input { font-size: 16px; padding: 4px 8px; }
+  html[data-style="pixel"] #memo textarea { height: 94px; }
+  html[data-style="pixel"] .days button.memo::before { border-radius: 0; left: auto; right: 3px; top: 3px; }
   html[data-style="pixel"] .wk span { line-height: 16px; }
   html[data-style="pixel"] .wx-pick select { font-size: 14px; border-radius: 0; }
   html[data-style="pixel"] .wx-now .mono { font-size: 36px; }
@@ -150,7 +169,7 @@
   html[data-style="pixel"] .wx-st div { border-radius: 0; }
   html[data-style="pixel"] .wx-st b { font-size: 14px; }
 </style>
-    <script src="js/theme.js?v=20261225e"></script>
+    <script src="js/theme.js?v=20261225f"></script>
 </head>
 <body>
   <div class="bar" id="bar">
@@ -199,10 +218,22 @@
   </div>
 
   <div class="panel" id="p-cal" hidden>
+    <div id="calView">
     <div class="cal-h"><button type="button" id="calPrev" aria-label="上個月">‹</button><b id="calTitle"></b><button type="button" id="calNext" aria-label="下個月">›</button></div>
     <div class="wk"><span class="we">日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span></div>
     <div class="days" id="calDays"></div>
-    <div class="info" id="calInfo">點日期看是什麼日子</div>
+    <div class="info" id="calInfo"></div>
+    </div>
+    <div id="memo" hidden>
+      <div class="memo-h"><b id="memoDate"></b><span id="memoDay"></span></div>
+      <input type="text" id="memoT" maxlength="20" placeholder="標題（必填）" aria-label="備註標題">
+      <textarea id="memoB" maxlength="500" placeholder="內容（可不填）" aria-label="備註內容"></textarea>
+      <div class="btns">
+        <button type="button" class="pri" id="memoSave">儲存</button>
+        <button type="button" id="memoBack">取消</button>
+        <button type="button" id="memoDel">刪除</button>
+      </div>
+    </div>
   </div>
 
   <div class="panel" id="p-wx" hidden>
@@ -227,6 +258,7 @@
   </div>
 
 <script src="js/tw-holidays.js"></script>
+<script src="js/ask.js?v=20261225b"></script>
 <script src="js/weather.js?v=20261225a"></script>
 <script>
   const $ = id => document.getElementById(id);
@@ -245,10 +277,10 @@
     if (inApp) window.widgetFold(c);
   };
 
-  // 碼錶或倒數在用時告訴電腦版程式，自動更新先不要重開
+  // 碼錶、倒數在用或備註還沒存時告訴電腦版程式，先不要重開
   const busy = {};
-  window.zzWidgetBusy = () => !!(busy.sw || busy.cd);
-  function setBusy(k, on) { busy[k] = on; if (typeof window.widgetBusy === "function") window.widgetBusy(!!(busy.sw || busy.cd)); }
+  window.zzWidgetBusy = () => !!(busy.sw || busy.cd || busy.memo);
+  function setBusy(k, on) { busy[k] = on; if (typeof window.widgetBusy === "function") window.widgetBusy(window.zzWidgetBusy()); }
   setBusy("sw", false);   // 重新整理後碼錶已經歸零，清掉上次留下的記號
 
   // 時鐘
@@ -320,30 +352,70 @@
     const H = window.TW_HOLIDAYS || {}, W = ["日", "一", "二", "三", "四", "五", "六"];
     const tk = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     let [y, m] = tk().split("-").map(Number), shown = tk();
+    // 備註跟首頁月曆同一份：localStorage zzCalNotes {日期: {t: 標題, b: 內容}}，舊版只有文字的第一行當標題。
+    // 每次都重讀，主視窗剛寫的才不會被蓋掉
+    function load() {
+      let o = {};
+      try { o = JSON.parse(localStorage.getItem("zzCalNotes") || "{}") || {}; } catch (e) { }
+      for (const k in o) if (typeof o[k] === "string") { const l = o[k].split("\n"), t = l.shift().trim().slice(0, 20); o[k] = { t: t || "備註", b: l.join("\n").trim() }; }
+      return o;
+    }
+    let editing = "";
+    const old = inApp && !window.__zzShared;   // 測試版 4.1 以前的精靈有自己的資料夾，在那裡寫的備註更新後會看不到，所以先不讓寫
     function render() {
-      $("calTitle").textContent = y + " 年 " + m + " 月"; $("calInfo").textContent = "點日期看是什麼日子";
+      const notes = load(), mine = notes[tk()];
+      $("calTitle").textContent = y + " 年 " + m + " 月"; $("calInfo").textContent = mine ? "今天：" : old ? "點日期看是什麼日子" : "點日期寫備註";
+      if (mine) $("calInfo").append(Object.assign(document.createElement("span"), { className: "memo", textContent: mine.t }));
       const box = $("calDays"); box.innerHTML = "";
       const first = new Date(y, m - 1, 1).getDay(), total = new Date(y, m, 0).getDate(), today = tk();
       for (let i = 0; i < first; i++) box.append(document.createElement("span"));
       for (let d = 1; d <= total; d++) {
         const k = y + "-" + p2(m) + "-" + p2(d), wd = new Date(y, m - 1, d).getDay(), nm = H[k], off = !!nm || wd === 0 || wd === 6;
         const b = document.createElement("button"); b.type = "button"; b.textContent = d;
-        b.className = (off ? "off" : "") + (nm ? " named" : "") + (k === today ? " today" : "");
+        b.className = (off ? "off" : "") + (nm ? " named" : "") + (k === today ? " today" : "") + (notes[k] ? " memo" : "");
+        const day = nm || (off ? "週末假日" : "平日");
+        b.title = day + (notes[k] ? "\n備註：" + notes[k].t : "");
         b.onclick = () => {
-          box.querySelectorAll(".pick").forEach(x => x.classList.remove("pick")); b.classList.add("pick");
-          const s = document.createElement("span"); s.className = off ? "off" : ""; s.textContent = nm || (off ? "週末假日" : "平日");
-          $("calInfo").textContent = m + "/" + d + "（" + W[wd] + "）　"; $("calInfo").append(s);
+          if (old) { $("calInfo").textContent = m + "/" + d + " " + day + "　更新電腦版後能寫備註"; return; }
+          const n = load()[k];
+          editing = k;
+          $("memoDate").textContent = m + "/" + d + "（" + W[wd] + "）"; $("memoDay").textContent = day; $("memoDay").className = off ? "off" : "";
+          $("memoT").value = n ? n.t : ""; $("memoB").value = n ? n.b : ""; $("memoT").classList.remove("bad"); $("memoT").placeholder = "標題（必填）";
+          $("memoDel").hidden = !n;
+          $("calView").hidden = true; $("memo").hidden = false; $("memoT").focus();
         };
         box.append(b);
       }
     }
+    function close() { editing = ""; setBusy("memo", false); $("memo").hidden = true; $("calView").hidden = false; render(); }
+    function put(title, body) {
+      const n = load();
+      if (title) n[editing] = { t: title, b: body }; else delete n[editing];
+      return zzStore("zzCalNotes", n);
+    }
+    $("memoSave").onclick = () => {
+      const t = $("memoT").value.trim();
+      if (!t) { $("memoT").value = ""; $("memoT").placeholder = "請先輸入標題"; $("memoT").classList.add("bad"); $("memoT").focus(); return; }
+      if (put(t, $("memoB").value.trim())) close();   // 存不進去時留在這裡，字才不會不見
+    };
+    $("memoBack").onclick = close;
+    $("memoDel").onclick = () => { if (put("")) close(); };
+    $("memo").addEventListener("input", () => { $("memoT").classList.remove("bad"); setBusy("memo", true); });
+    $("memo").addEventListener("keydown", e => {
+      if (e.isComposing || e.keyCode === 229) return;   // 注音、拼音選字中的 Enter 和 Esc 不算
+      if (e.key === "Escape") close();
+      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("memoSave").click(); }
+      else if (e.key === "Enter" && e.target === $("memoT")) { e.preventDefault(); $("memoB").focus(); }
+    });
+    // 主視窗改了備註，這裡跟著換（正在寫就等關掉再換）
+    window.addEventListener("storage", e => { if ((e.key === "zzCalNotes" || e.key === null) && !editing) render(); });
     $("calPrev").onclick = () => { if (--m < 1) { m = 12; y--; } render(); };
     $("calNext").onclick = () => { if (++m > 12) { m = 1; y++; } render(); };
     render();
     // 開著過了午夜：今天的框換到新的一天，原本停在當月的話也跟著換月
     setInterval(() => {
       const t = tk();
-      if (t === shown) return;
+      if (t === shown || editing) return;
       const [oy, om] = shown.split("-").map(Number);
       if (y === oy && m === om) [y, m] = t.split("-").map(Number);
       shown = t; render();
