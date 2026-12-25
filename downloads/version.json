@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 27,
-    "name": "測試版 4.5",
+    "version": 28,
+    "name": "測試版 4.6",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "eb10f3a3bafa8aeb2505fbf4dd5697a1e66411c1eb8410838d21fe9a23781988",
-    "notes": "十三工具新增程式使用時間、倒數關機"
+    "sha256": "12f31305b6be391f85a4bc4200b38c358672075bddcbd9a1cdc745e204ab4cd3",
+    "notes": "更新時換下來的舊檔改成隱藏，新檔被移走時自動換回舊版"
   },
   "android": {
     "versionCode": 67,

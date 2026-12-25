@@ -1,5 +1,5 @@
 // 自動更新：每次開啟時和之後每 6 小時讀網站上的 downloads/version.json，
-// 有新版就在背景下載、核對 SHA-256，換掉目前的 exe（舊檔改名 .old，下次啟動刪掉）。
+// 有新版就在背景下載、核對 SHA-256，換掉目前的 exe（舊檔改名 .old 並隱藏，下次啟動刪掉）。
 // 主程式會提示點一下重新開啟，不點的話下次開啟就是新版。桌面精靈和桌布發現 exe 被換掉，一分鐘內會自己重新啟動成新版。
 package main
 
@@ -18,8 +18,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = 27 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
-const appVersionName = "測試版 4.5"
+const appVersion = 28 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
+const appVersionName = "測試版 4.6"
 
 // checkUpdate 的結果
 const (
@@ -96,6 +96,7 @@ func swapExe(exe, tmp string) bool {
 			continue
 		}
 		if os.Rename(tmp, exe) == nil {
+			_ = windows.SetFileAttributes(utf16(old), windows.FILE_ATTRIBUTE_HIDDEN) // 不讓人看到一個怪檔案
 			return true
 		}
 		_ = os.Rename(old, exe)
@@ -103,6 +104,22 @@ func swapExe(exe, tmp string) bool {
 	}
 	_ = os.Remove(tmp)
 	return false
+}
+
+// 新的 exe 不見了（例如被防毒軟體移走）：把最近換下來的舊檔放回去，才不會沒有程式開
+func restoreExe() {
+	if _, err := os.Stat(exePath); !os.IsNotExist(err) {
+		return
+	}
+	last, at := "", time.Time{}
+	for _, old := range oldNames(exePath) {
+		if st, err := os.Stat(old); err == nil && st.ModTime().After(at) {
+			last, at = old, st.ModTime()
+		}
+	}
+	if last != "" && os.Rename(last, exePath) == nil {
+		_ = windows.SetFileAttributes(utf16(exePath), windows.FILE_ATTRIBUTE_NORMAL)
+	}
 }
 
 func fileSHA256(path string) string {
@@ -198,6 +215,7 @@ func autoUpdate(onUpdated func()) {
 	go func() {
 		next, fails := 0, 0
 		for m := 0; ; m++ {
+			restoreExe()
 			done := exeSwapped()
 			if !done && m >= next {
 				switch checkUpdate() {
@@ -219,10 +237,13 @@ func autoUpdate(onUpdated func()) {
 	}()
 }
 
-func restartSelf(args ...string) {
-	if exe, err := os.Executable(); err == nil {
-		_ = exec.Command(exe, args...).Start()
+// 再開一個自己。開不起來回傳 false，這時目前的程式不要關
+func restartSelf(args ...string) bool {
+	if exec.Command(exePath, args...).Start() == nil {
+		return true
 	}
+	restoreExe()
+	return false
 }
 
 // 「一鍵更新軟體」：馬上檢查，有新版就換檔並重新開啟
