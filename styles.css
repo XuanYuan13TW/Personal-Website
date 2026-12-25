@@ -739,8 +739,7 @@ width: 100%;    /* 讓標題占滿整行 */
     .container > .sidebar ~ .main-content { margin-top: 0 !important; }
 }
 
-/* App 內「一鍵更新軟體」 */
-.nav-update { color: #F5DEB3; }
+/* 檢查更新時的提示 */
 .zz-toast {
     position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 50%); transform: translate(-50%, -40%) scale(.96); opacity: 0; pointer-events: none;
     padding: 1rem 1.5rem; border-radius: 16px; background: #0D1B2A; color: #F5DEB3;
