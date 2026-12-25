@@ -8,20 +8,54 @@
     try { PIX = localStorage.getItem(KEY) !== "normal"; } catch (e) { }
     var CAP = PIX ? 2 : 6;
     document.documentElement.setAttribute("data-style", PIX ? "pixel" : "normal");
+    // 切換配色或風格會重新載入，所以鬧鐘在響、碼錶或倒數在用時不能切換，並說明原因（cyrus 2026-12-25 要求）。
+    // 各頁用 ZZSwitch.busy(函式) 登記，在用就回傳要顯示的句子。手機和電腦版程式另外自己檢查
+    var checks = [], going = false;
+    function tip(msg, stay) {
+        var d = document.createElement("div");
+        d.className = "zz-toast"; d.setAttribute("role", "status"); d.textContent = msg;
+        function end() { d.classList.remove("show"); setTimeout(function () { d.remove(); }, 300); }
+        d.addEventListener("click", end);
+        document.body.appendChild(d);
+        void d.offsetWidth;
+        d.classList.add("show");
+        if (!stay) setTimeout(end, 4000);
+    }
+    window.ZZSwitch = {
+        busy: function (fn) { checks.push(fn); },
+        go: function (done) {
+            if (going) return;
+            going = true;
+            var why = "", app = window.ZZ13App;
+            checks.forEach(function (f) { if (!why) why = f() || ""; });
+            try { if (!why && app && app.busyWhy) why = app.busyWhy(); } catch (e) { }
+            Promise.resolve(!why && window.zzBusy ? window.zzBusy() : false).catch(function () { return false; }).then(function (w) {
+                if (w) why = "桌面精靈的碼錶或倒數還在用，按停止或重設後才能切換";
+                if (why) { going = false; tip(why); } else done();
+            });
+        }
+    };
+    var app = window.ZZ13App, REBOOT = !!(window.zzRestart || (app && app.restart));   // 手機 App 和電腦版換風格後自己重新啟動
     window.ZZStyle = {
-        current: PIX ? "pixel" : "normal",
-        toggle: function () { try { localStorage.setItem(KEY, PIX ? "normal" : "pixel"); } catch (e) { } location.reload(); }
+        current: PIX ? "pixel" : "normal", restarts: REBOOT,
+        toggle: function () {
+            var next = PIX ? "normal" : "pixel";
+            window.ZZSwitch.go(function () {
+                try { localStorage.setItem(KEY, next); } catch (e) { }
+                if (!REBOOT) { location.reload(); return; }
+                tip("正在切換風格，馬上重新啟動", true);
+                setTimeout(function () { location.reload(); }, 6000);   // 沒有重新啟動成功時，至少這個畫面會換
+                setTimeout(function () { if (window.zzRestart) window.zzRestart(window.ZZTheme.current, next); else app.restart(next); }, 700);
+            });
+        }
     };
     // 換了風格再按上一頁：瀏覽器拿出的是舊畫面，重新載入
     window.addEventListener("pageshow", function (e) {
         if (!e.persisted) return;
         try { if ((localStorage.getItem(KEY) !== "normal") !== PIX) location.reload(); } catch (er) { }
     });
-    // 電腦版：在主視窗換配色或風格，桌布和桌面精靈跟著換。精靈的碼錶或倒數在跑就等停下來再換
-    window.addEventListener("storage", function (e) {
-        if ((e.key !== "zzTheme" && e.key !== KEY) || !(window.__zzWallpaper || window.zzWidgetBusy)) return;
-        (function go() { if (window.zzWidgetBusy && window.zzWidgetBusy()) setTimeout(go, 3000); else location.reload(); })();
-    });
+    // 電腦版：在主視窗換配色，桌布跟著換。換風格時桌布和桌面精靈由程式重新啟動
+    window.addEventListener("storage", function (e) { if (e.key === "zzTheme" && window.__zzWallpaper) location.reload(); });
     // App 裡：手機桌面小工具跟著換風格
     try { if (window.ZZ13App && window.ZZ13App.setStyle) window.ZZ13App.setStyle(window.ZZStyle.current); } catch (e) { }
     if (/ZhaiZhaiZai13App/.test(navigator.userAgent)) document.documentElement.classList.add("zz-app");
@@ -125,7 +159,7 @@
     try { id = localStorage.getItem(KEY) || "bluegold"; } catch (e) { }
     if (!THEMES[id]) id = "bluegold";
     var T = THEMES[id];
-    window.ZZTheme = { themes: THEMES, current: id, set: function (k) { try { localStorage.setItem(KEY, k); } catch (e) { } location.reload(); } };
+    window.ZZTheme = { themes: THEMES, current: id, set: function (k) { window.ZZSwitch.go(function () { try { localStorage.setItem(KEY, k); } catch (e) { } location.reload(); }); } };
     // 換了配色再按上一頁：瀏覽器拿出的是舊畫面，配色不同就重新載入
     window.addEventListener("pageshow", function (e) {
         if (!e.persisted) return;
@@ -328,7 +362,7 @@
         addEventListener("resize", function () { if (wrap.classList.contains("open")) place(); });
         document.addEventListener("click", function () { wrap.classList.remove("open"); });
         // 風格切換：按一下就在像素和一般之間換。圖示是按下去會變成的樣子
-        var st = document.createElement("span"), PIX = window.ZZStyle.current === "pixel", tip = PIX ? "切換成一般風格" : "切換成像素風格";
+        var st = document.createElement("span"), PIX = window.ZZStyle.current === "pixel", tip = (PIX ? "切換成一般風格" : "切換成像素風格") + (window.ZZStyle.restarts ? "，切換後會自己重新啟動" : "");
         st.className = "zz-theme zz-style";
         st.innerHTML = '<button type="button" aria-label="' + tip + '" title="' + tip + '"><svg viewBox="0 0 24 24" aria-hidden="true" ' + (PIX
             ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><path d="M12 8l4 7H8z" fill="currentColor"/>'

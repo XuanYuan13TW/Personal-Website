@@ -462,7 +462,7 @@
         @media (max-width: 700px) { .slogan-space { height: 40px; } }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
-    <script src="js/theme.js?v=20261225d"></script>
+    <script src="js/theme.js?v=20261225e"></script>
     <script src="js/ask.js?v=20261225b"></script>
     <script>if (window.__zzWallpaper) document.documentElement.classList.add("zz-wall");</script>
     <style>
@@ -668,9 +668,7 @@
                     <a href="videos.html">影音專區</a><span class="footer-map-sep">·</span>
                     <a href="toolkit.html">十三工具包</a><span class="footer-map-sep">·</span>
                     <a href="game-guides.html">遊戲攻略專區</a><span class="footer-map-sep">·</span>
-                    <a href="recommend-sites.html">大推網站</a><span class="footer-map-sep">·</span>
-                    <a href="recommend-software.html">大推軟體</a><span class="footer-map-sep">·</span>
-                    <a href="top-shopping-picks.html">大推購物</a><span class="footer-map-sep">·</span>
+                    <a href="recommend.html">大推專區</a><span class="footer-map-sep">·</span>
                     <a href="https://xuanyuan13tw.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a><span class="footer-map-sep">·</span>
                     <a href="design-service.html">找我設計</a><span class="footer-map-sep">·</span>
                     <a href="feedback.html">意見回饋</a>
@@ -903,6 +901,7 @@
             display.textContent = fmt(0); lapList.innerHTML = "";
             startBtn.textContent = "開始"; lapBtn.disabled = true; stopBtn.disabled = true;
         });
+        window.ZZSwitch && ZZSwitch.busy(() => stopBtn.disabled ? "" : "碼錶還在用，按「停止」後才能切換");
     })();
 
     // 行事曆：無格線月曆，點日期顯示節日或平日
@@ -1304,6 +1303,7 @@
             startBtn.textContent = "開始"; startBtn.disabled = false; resetBtn.disabled = true; document.title = baseTitle;
         });
         inputs.addEventListener("keydown", e => { if (e.key === "Enter") startBtn.click(); });
+        window.ZZSwitch && ZZSwitch.busy(() => total && !box.classList.contains("is-done") ? "倒數計時還在用，按「重設」後才能切換" : "");
     })();
 
     // 判官死神：側視角人影站在高樓上單手轉鐮刀，一躍而起，停在月前俯瞰地面眾生

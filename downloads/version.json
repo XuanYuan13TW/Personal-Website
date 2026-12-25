@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 22,
-    "name": "測試版 4.0",
+    "version": 23,
+    "name": "測試版 4.1",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "2efcf3dc9bc77b1d355ac536f60f2472ea0f4bf8002ed9bff0743cbbb5b2b94d",
-    "notes": "桌面精靈的配色和風格跟著主視窗換"
+    "sha256": "e709932400f352022cc73a821b2b2c76294e661a3bb7cac079d876bff8186b37",
+    "notes": "切換風格後自己重新啟動，碼錶或倒數在用時不能切換"
   },
   "android": {
-    "versionCode": 65,
-    "versionName": "測試版 7.2",
+    "versionCode": 66,
+    "versionName": "測試版 7.3",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "22b85914e8948a26b74c96d59f6074a19e771382f8f51922cfa7d50319c65898",
-    "notes": "新增像素風格和一般風格切換，桌面小工具和鬧鐘畫面跟著換"
+    "sha256": "02217760b2a40a4c87e240b4a8adb3845d52a11dda34600a2e5588f2bbe923c8",
+    "notes": "切換風格後自己重新啟動，鬧鐘在響、碼錶或倒數在用時不能切換"
   }
 }

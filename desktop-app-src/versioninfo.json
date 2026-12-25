@@ -1,18 +1,18 @@
 {
   "FixedFileInfo": {
-    "FileVersion": { "Major": 4, "Minor": 0, "Patch": 0, "Build": 22 },
-    "ProductVersion": { "Major": 4, "Minor": 0, "Patch": 0, "Build": 22 },
+    "FileVersion": { "Major": 4, "Minor": 1, "Patch": 0, "Build": 23 },
+    "ProductVersion": { "Major": 4, "Minor": 1, "Patch": 0, "Build": 23 },
     "FileFlagsMask": "3f", "FileFlags": "00", "FileOS": "040004", "FileType": "01", "FileSubType": "00"
   },
   "StringFileInfo": {
     "CompanyName": "XuanYuan13TW",
     "FileDescription": "宅十三助手",
-    "FileVersion": "4.0.0.22",
+    "FileVersion": "4.1.0.23",
     "InternalName": "ZhaiShiSan",
     "LegalCopyright": "© 2026 宅宅仔十三",
     "OriginalFilename": "宅十三助手.exe",
     "ProductName": "宅十三助手",
-    "ProductVersion": "測試版 4.0"
+    "ProductVersion": "測試版 4.1"
   },
   "VarFileInfo": { "Translation": { "LangID": "0404", "CharsetID": "04B0" } },
   "IconPath": "icon.ico",

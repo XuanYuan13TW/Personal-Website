@@ -92,7 +92,7 @@
   .wx-week .p { color: #8ecae6; font-size: 11px; text-align: right; }
   .wx-foot { margin-top: 4px; color: var(--muted); font-size: 10px; }
 </style>
-    <script src="js/theme.js?v=20261225d"></script>
+    <script src="js/theme.js?v=20261225e"></script>
 </head>
 <body>
   <div class="bar" id="bar">
@@ -191,6 +191,7 @@
   const busy = {};
   window.zzWidgetBusy = () => !!(busy.sw || busy.cd);
   function setBusy(k, on) { busy[k] = on; if (typeof window.widgetBusy === "function") window.widgetBusy(!!(busy.sw || busy.cd)); }
+  setBusy("sw", false);   // 重新整理後碼錶已經歸零，清掉上次留下的記號
 
   // 時鐘
   const tf = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
