@@ -203,6 +203,8 @@
   async function load() {
     try { d = await window.zzUsage(); } catch (e) { $("st").textContent = "讀取失敗，請重新整理。"; return; }
     d.months = d.months || {}; d.boots = d.boots || [];   // 測試版 4.7 還沒有這兩項
+    // 剛開機還沒存到第一筆，先放一條 0，才不會看到上次開機的時間。讀不到登入時間時 boot 會是現在，就不放
+    if (d.boot && Date.now() / 1000 - d.boot > 5 && !d.boots.some(b => b.at === d.boot)) d.boots.push({ at: d.boot, end: d.boot, apps: {} });
     draw();
   }
   $("sw").addEventListener("click", async () => {
