@@ -680,7 +680,7 @@
     <script src="js/tw-holidays.js"></script>
     <script src="js/lunar.js?v=20261225a"></script>
     <script src="js/weather.js?v=20261225a"></script>
-    <script src="js/site.js?v=20261225a"></script>
+    <script src="js/site.js?v=20261225b"></script>
     <script>
         // 動畫畫布捲出畫面就暫停，回到畫面再繼續，捲動時手機比較順
         // 手指捲動時也先暫停動畫，停下來 0.2 秒後再繼續，讓捲動優先
@@ -2319,23 +2319,24 @@
     </script>
     <script src="js/wall-panel.js?v=20261225a"></script>
     <script>
-        // 重新整理按鈕只在電腦版（exe 沒有網址列和 F5 提示），放在十三工具上面
-        if (window.zzWallToggle || window.openWidget) {
+        // 重新整理按鈕只在電腦版和手機 App（沒有網址列），放在十三工具上面
+        if (window.zzWallToggle || window.openWidget || window.ZZ13App) {
             const rb = document.getElementById("reloadFab");
             rb.hidden = false;
-            // 先檢查更新：有新版程式會自己重新開啟，沒有就重新整理頁面
+            // 先檢查更新：有新版時電腦版會自己重新開啟、手機會跳出安裝視窗，沒有就重新整理頁面
             rb.addEventListener("click", () => {
-                if (!window.zzCheckUpdate || !window.onZZUpdate) return location.reload();
+                const inApp = window.ZZ13App && window.ZZ13App.checkUpdate;
+                if (!(window.zzCheckUpdate || inApp) || !window.onZZUpdate) return location.reload();
                 rb.disabled = true;
                 const show = window.onZZUpdate;
                 window.onZZUpdate = msg => {
                     show(msg);
                     if (/中…$/.test(msg)) return;
                     window.onZZUpdate = show;
-                    if (/重新開啟/.test(msg)) rb.disabled = false;
+                    if (/重新開啟|有新內容/.test(msg)) rb.disabled = false;
                     else setTimeout(() => location.reload(), /最新/.test(msg) ? 1200 : 3500);   // 沒更新成功時留久一點，看得完原因
                 };
-                window.zzCheckUpdate();
+                if (inApp) window.ZZ13App.checkUpdate(); else window.zzCheckUpdate();
             });
             if (window.zzUsage) document.querySelectorAll(".exe-fab").forEach(a => { a.hidden = false; });   // 僅限電腦版的工具
         }

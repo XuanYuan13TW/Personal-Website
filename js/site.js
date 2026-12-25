@@ -21,17 +21,8 @@
     });
     if (drops.length) document.addEventListener("click", () => drops.forEach(o => o.classList.remove("open")));
 
-    // App 裡（宅十三助手）導覽列多一個「一鍵更新軟體」
-    function appUpdater() {
-        if (window.ZZ13App && typeof window.ZZ13App.checkUpdate === "function") return () => window.ZZ13App.checkUpdate();
-        if (typeof window.zzCheckUpdate === "function") return () => window.zzCheckUpdate();
-        return null;
-    }
-    const upd = appUpdater();
-    if (upd && navLinks && !document.querySelector(".nav-update")) {
-        const li = document.createElement("li");
-        li.innerHTML = '<button type="button" class="nav-parent nav-update">⟳ 一鍵更新軟體</button>';
-        navLinks.appendChild(li);
+    // App 和電腦版檢查更新時的提示（電腦版按重新整理按鈕會檢查，App 每次打開自己檢查）
+    if (window.zzCheckUpdate || (window.ZZ13App && window.ZZ13App.checkUpdate)) {
         const toast = document.createElement("div");
         toast.className = "zz-toast";
         document.body.appendChild(toast);
@@ -43,7 +34,6 @@
             if (!/中…$/.test(msg)) hide = setTimeout(() => toast.classList.remove("show"), 4000);
         };
         toast.addEventListener("click", () => toast.classList.remove("show"));   // 點一下就關掉
-        li.querySelector("button").addEventListener("click", e => { e.stopPropagation(); navLinks.classList.remove("active"); upd(); });
     }
 
     const sidebar = document.getElementById("sidebar");
