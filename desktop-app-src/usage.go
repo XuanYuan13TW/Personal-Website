@@ -2,7 +2,7 @@ package main
 
 // 程式使用時間（cyrus 2026-12-25 要求「新增電腦紀錄程式使用時間」）
 // 背景跑一個沒有視窗的 --track 程序。第一次打開主視窗就開始記，登入後自動啟動。
-// 每 5 秒看一次最上面的視窗是哪個程式，每分鐘存一次。只記程式名稱和秒數，不記視窗標題和內容。
+// 每 5 秒看一次有哪些程式開著視窗，每分鐘存一次。只記程式名稱和秒數，不記視窗標題和內容。
 
 import (
 	"os"
@@ -16,11 +16,12 @@ import (
 )
 
 const (
-	trackRunName = "ZhaiZhaiZai13Track"
-	trackMutex   = "ZhaiZhaiZai13TrackMutex"
-	trackAsk     = "ZhaiZhaiZai13TrackAsk" // 頁面開著，請背景程序馬上存檔
-	trackStep    = 5 * time.Second
-	trackIdle    = 5 * 60 * 1000 // 沒碰鍵盤滑鼠超過 5 分鐘就當成離開（毫秒）
+	trackRunName   = "ZhaiZhaiZai13Track"
+	trackMutex     = "ZhaiZhaiZai13TrackMutex"
+	trackAsk       = "ZhaiZhaiZai13TrackAsk" // 頁面開著，請背景程序馬上存檔
+	trackStep      = 5 * time.Second
+	wsExNoActivate = 0x08000000
+	trackIdle      = 5 * 60 * 1000 // 沒碰鍵盤滑鼠超過 5 分鐘就當成離開（毫秒）
 )
 
 var (
@@ -31,6 +32,9 @@ var (
 	procWTSFree          = wtsapi32.NewProc("WTSFreeMemory")
 	procGetLastInput     = user32.NewProc("GetLastInputInfo")
 	procGetWindowPid     = user32.NewProc("GetWindowThreadProcessId")
+	procGetWindow        = user32.NewProc("GetWindow")
+	procGetTextLength    = user32.NewProc("GetWindowTextLengthW")
+	procDwmGetWindowAttr = dwmapi.NewProc("DwmGetWindowAttribute")
 	procGetTickCount     = kernel32.NewProc("GetTickCount")
 	procNotifyState      = shell32.NewProc("SHQueryUserNotificationState")
 	procPowerInformation = powrprof.NewProc("CallNtPowerInformation")
@@ -102,24 +106,57 @@ func present() bool {
 	return r == 0 && es&2 != 0
 }
 
-// 最上面的視窗屬於哪個程式。桌面、工作列、鎖定畫面回傳空字串
-func foregroundExe() (exe, path string) {
-	fg, _, _ := procGetForeground.Call()
-	if fg == 0 {
-		return "", ""
+// 系統回呼的名額有限而且不會釋放，只建一次重複用（只有 --track 的迴圈會用到）
+var openCallback uintptr
+var openFound []uintptr
+
+// 工作列上會出現的視窗，縮小和被蓋住的也算。桌面精靈、桌布、遊戲內疊加畫面這類不算
+func openWindows() []uintptr {
+	if openCallback == 0 {
+		openCallback = windows.NewCallback(func(h, _ uintptr) uintptr {
+			if vis, _, _ := procIsWindowVisible.Call(h); vis == 0 {
+				return 1
+			}
+			ex, _, _ := procGetWindowLongPtr.Call(h, gwlExStyle)
+			owner, _, _ := procGetWindow.Call(h, 4) // GW_OWNER
+			if ex&(wsExToolWindow|wsExTransparent|wsExNoActivate) != 0 || owner != 0 && ex&wsExAppWindow == 0 {
+				return 1
+			}
+			if n, _, _ := procGetTextLength.Call(h); n == 0 {
+				return 1
+			}
+			var cloaked uint32 // 市集 App 關掉後還會留著看不見的視窗
+			procDwmGetWindowAttr.Call(h, 14, uintptr(unsafe.Pointer(&cloaked)), 4)
+			if cloaked == 0 {
+				openFound = append(openFound, h)
+			}
+			return 1
+		})
 	}
-	switch className(fg) {
+	openFound = openFound[:0]
+	procEnumWindows.Call(openCallback, 0)
+	if fg, _, _ := procGetForeground.Call(); fg != 0 { // 正在用的一定算
+		openFound = append(openFound, fg)
+	}
+	return openFound
+}
+
+// 視窗是哪個程式開的。was 是上一次看到的程序編號和程式檔名
+func windowExe(hwnd uintptr, was map[uint32]string) (exe, path string, pid uint32) {
+	switch className(hwnd) {
 	case "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd":
-		return "", ""
+		return "", "", 0
 	case "ApplicationFrameWindow": // 市集 App 的外框，裡面那層才是真正的程式
-		if in := findEx(fg, 0, "Windows.UI.Core.CoreWindow"); in != 0 {
-			fg = in
+		if in := findEx(hwnd, 0, "Windows.UI.Core.CoreWindow"); in != 0 {
+			hwnd = in
 		}
 	}
-	var pid uint32
-	procGetWindowPid.Call(fg, uintptr(unsafe.Pointer(&pid)))
+	procGetWindowPid.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
 	if pid == 0 {
-		return "", ""
+		return "", "", 0
+	}
+	if exe = was[pid]; exe != "" { // 上一次看過，不用再查
+		return exe, "", pid
 	}
 	if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid); err == nil {
 		buf := make([]uint16, 1024)
@@ -136,10 +173,10 @@ func foregroundExe() (exe, path string) {
 	}
 	exe = strings.ToLower(exe)
 	switch exe {
-	case "applicationframehost.exe", "lockapp.exe", "logonui.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "searchhost.exe", "searchapp.exe":
-		return "", ""
+	case "applicationframehost.exe", "lockapp.exe", "logonui.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "searchhost.exe", "searchapp.exe", "textinputhost.exe":
+		return "", "", 0
 	}
-	return exe, path
+	return exe, path, pid
 }
 
 // exe 檔案內容裡寫的程式名稱，例如 chrome.exe 是「Google Chrome」
@@ -233,6 +270,7 @@ func runTrack() {
 		}
 	}
 	prev, saved := time.Now(), time.Time{}
+	was := map[uint32]string{}
 	for {
 		// 頁面開著時每秒會叫一次，馬上記、馬上存。沒人叫就 5 秒看一次、一分鐘存一次
 		asked, _ := windows.WaitForSingleObject(ask, uint32(trackStep/time.Millisecond))
@@ -251,14 +289,19 @@ func runTrack() {
 			prev = prev.Add(time.Duration(sec) * time.Second)
 		}
 		if sec > 0 && present() {
-			if exe, path := foregroundExe(); exe != "" {
-				title, ok := titles[exe]
-				if !ok {
-					title = fileTitle(path)
-					titles[exe] = title
+			open, pids := map[string]string{}, map[uint32]string{}
+			for _, h := range openWindows() {
+				exe, path, pid := windowExe(h, was)
+				if exe == "" {
+					continue
 				}
-				add.add(boot, now, exe, title, sec)
+				if _, ok := titles[exe]; !ok {
+					titles[exe] = fileTitle(path)
+				}
+				open[exe], pids[pid] = titles[exe], exe
 			}
+			was = pids
+			add.add(boot, now, open, sec)
 		}
 		if asked == windows.WAIT_OBJECT_0 || now.Sub(saved) >= time.Minute {
 			saved = now

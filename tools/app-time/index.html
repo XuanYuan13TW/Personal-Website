@@ -63,7 +63,7 @@
   app.innerHTML = `
     <p class="st" id="st" role="status"></p>
     <p class="say small" id="old" hidden>你的電腦版還沒更新，時間一分鐘才會動一次。關掉宅十三助手再開，右下角跳出更新提示時點下去。</p>
-    <p class="say small muted">開機後自動在背景記錄你正在用的程式，每 5 秒看一次。只算你點著的那個視窗，旁邊開著沒點的不算。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
+    <p class="say small muted">開機後自動在背景記錄，每 5 秒看一次。程式只要開著視窗就累積時間，縮小或被蓋住也算。上面的大字是你用電腦的時間，占比是程式開著的比例。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
     <div id="data" hidden>
       <div class="seg" role="group" aria-label="查看方式"><button type="button" data-m="all">總共</button><button type="button" data-m="year">每年</button><button type="button" data-m="month">每月</button><button type="button" data-m="day">每天</button><button type="button" data-m="boot">每次開機</button></div>
       <div class="sum"><span class="muted" id="when"></span><b id="total"></b></div>
@@ -84,7 +84,9 @@
   const label = key => +key.slice(5, 7) + "/" + +key.slice(8);
   const week = key => WD[new Date(key + "T12:00:00Z").getUTCDay()];
   const clock = t => { const x = new Date(t * 1000); return { md: x.getMonth() + 1 + "/" + x.getDate(), hm: pad(x.getHours()) + ":" + pad(x.getMinutes()) }; };
-  const secs = apps => Object.values(apps).reduce((a, b) => a + b, 0);
+  // 好幾個程式同時累積，所以「*」另外記用電腦的時間。測試版 4.12 以前沒有這項，加起來就是總時間
+  const secs = apps => "*" in apps ? apps["*"] : Object.values(apps).reduce((a, b) => a + b, 0);
+  const merge = (o, apps) => { const n = secs(o) + secs(apps); Object.entries(apps).forEach(([e, s]) => { o[e] = (o[e] || 0) + s; }); o["*"] = n; };
   // exact：還在累積的時間顯示到秒，才看得出有在動
   function time(s, exact) {
     const m = Math.round(s / 60), h = Math.floor(m / 60);
@@ -99,7 +101,7 @@
   // 把某個月、某一年或全部加起來。太舊的日子只留每月合計，兩邊都要算
   function use(prefix) {
     const o = {};
-    [d.days, d.months].forEach(m => Object.keys(m).forEach(k => { if (k.startsWith(prefix)) Object.entries(m[k]).forEach(([e, s]) => { o[e] = (o[e] || 0) + s; }); }));
+    [d.days, d.months].forEach(m => Object.keys(m).forEach(k => { if (k.startsWith(prefix)) merge(o, m[k]); }));
     return o;
   }
 
@@ -152,14 +154,14 @@
 
     // 同一個程式更新後檔名會變，名稱一樣的合成一列
     const by = {};
-    Object.entries(cur.a).forEach(([e, s]) => { const n = nameOf(e); by[n] = (by[n] || 0) + s; });
+    Object.entries(cur.a).forEach(([e, s]) => { if (e === "*") return; const n = nameOf(e); by[n] = (by[n] || 0) + s; });
     const all = Object.entries(by).sort((a, b) => b[1] - a[1]), sum = secs(cur.a);
     const live = mode === "all" || cur.k === String(d.boot) || d.today.startsWith(cur.k);
     $("when").textContent = cur.w;
     $("total").textContent = time(sum, live);
     const show = all.slice(0, 30), rest = all.length - show.length;
     $("list").innerHTML = !all.length ? '<p class="empty">' + (cur.k === String(d.boot) ? "剛開始記，等一下就會出現。" : "這段時間沒有紀錄。") + "</p>" :
-      "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([n, s]) => "<tr><td>" + esc(n) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s, live) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
+      "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([n, s]) => "<tr><td>" + esc(n) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s, live) + "</td><td>" + (s / sum < .01 ? "<1" : Math.min(100, Math.round(s / sum * 100))) + "%</td></tr>").join("") + "</table>" +
       (rest ? '<p class="small muted" style="margin-top:.7rem">另外 ' + rest + " 個程式沒有列出。</p>" : "");
   }
 
@@ -221,7 +223,8 @@
       if (!b) d.boots.push(b = { at: d.boot, end: d.boot, apps: {} });
       // 測試版 4.7 只分天記。登入之後的每一天都算這次開機，拿來補
       const t = new Date(d.boot * 1000), from = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate()), sum = {};
-      Object.keys(d.days).forEach(k => { if (k > from) Object.entries(d.days[k]).forEach(([e, s]) => { sum[e] = (sum[e] || 0) + s; }); });
+      Object.keys(d.days).forEach(k => { if (k > from) merge(sum, d.days[k]); });
+      b.apps["*"] = secs(b.apps);
       Object.keys(sum).forEach(e => { b.apps[e] = Math.max(b.apps[e] || 0, sum[e]); });
     }
     const now = JSON.stringify(d);

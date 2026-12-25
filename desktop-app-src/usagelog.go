@@ -32,39 +32,60 @@ func newUsage() *usageLog {
 	return &usageLog{Days: map[string]appSecs{}, Months: map[string]appSecs{}, Boots: []bootUse{}, Names: map[string]string{}}
 }
 
+// 好幾個程式會同時累積，所以另外記用電腦的時間，不能直接相加。檔名不會有星號，不會撞名
+const usageTotal = "*"
+
+// 測試版 4.12 以前同一時間只記一個程式，沒有總計，加起來就是總時間
+func (a appSecs) total() int {
+	if n, ok := a[usageTotal]; ok {
+		return n
+	}
+	n := 0
+	for _, sec := range a {
+		n += sec
+	}
+	return n
+}
+
+func (a appSecs) merge(b appSecs) {
+	n := a.total() + b.total()
+	for exe, sec := range b {
+		a[exe] += sec
+	}
+	a[usageTotal] = n
+}
+
 func addSecs(m map[string]appSecs, key string, apps appSecs) {
 	if m[key] == nil {
 		m[key] = appSecs{}
 	}
-	for exe, sec := range apps {
-		m[key][exe] += sec
-	}
+	m[key].merge(apps)
 }
 
 func (u *usageLog) addBoot(b bootUse) {
 	for i := len(u.Boots) - 1; i >= 0; i-- {
 		if o := &u.Boots[i]; o.At == b.At {
 			o.End = max(o.End, b.End)
-			for exe, sec := range b.Apps {
-				o.Apps[exe] += sec
-			}
+			o.Apps.merge(b.Apps)
 			return
 		}
 	}
 	apps := appSecs{}
-	for exe, sec := range b.Apps {
-		apps[exe] = sec
-	}
+	apps.merge(b.Apps)
 	u.Boots = append(u.Boots, bootUse{b.At, b.End, apps})
 }
 
-// 記一筆：這次開機（boot）、現在（now）在用 exe，用了 sec 秒
-func (u *usageLog) add(boot int64, now time.Time, exe, name string, sec int) {
-	addSecs(u.Days, now.Format(time.DateOnly), appSecs{exe: sec})
-	u.addBoot(bootUse{boot, now.Unix(), appSecs{exe: sec}})
-	if name != "" {
-		u.Names[exe] = name
+// 記一筆：這次開機（boot）、現在（now）開著 open 這些程式（檔名 → 顯示名稱），過了 sec 秒
+func (u *usageLog) add(boot int64, now time.Time, open map[string]string, sec int) {
+	apps := appSecs{usageTotal: sec}
+	for exe, name := range open {
+		apps[exe] = sec
+		if name != "" {
+			u.Names[exe] = name
+		}
 	}
+	addSecs(u.Days, now.Format(time.DateOnly), apps)
+	u.addBoot(bootUse{boot, now.Unix(), apps})
 }
 
 // 檔案不存在回傳空的紀錄。內容壞掉就改名留著，重新開始記。讀不到（例如剛好被佔用）才回傳錯誤
