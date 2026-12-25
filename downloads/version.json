@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 25,
-    "name": "測試版 4.3",
+    "version": 26,
+    "name": "測試版 4.4",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "b16e3267ddd5f5aee3510371fde32c71935d7c95dc510ddeed1a66bce598aaf0",
-    "notes": "桌面精靈的月曆能寫備註，跟主視窗同步"
+    "sha256": "87d1d515b2efc32390befc9200e9885363645f226f9d1e504cff77bb0b56c22e",
+    "notes": "每次開啟都檢查更新，更新好可以點提示馬上重新開啟"
   },
   "android": {
-    "versionCode": 66,
-    "versionName": "測試版 7.3",
+    "versionCode": 67,
+    "versionName": "測試版 7.4",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "02217760b2a40a4c87e240b4a8adb3845d52a11dda34600a2e5588f2bbe923c8",
-    "notes": "切換風格後自己重新啟動，鬧鐘在響、碼錶或倒數在用時不能切換"
+    "sha256": "0a880b473ff5ab1546472f5c49e9e63f7b6dea30b70fee413e7bd2624bc0ca76",
+    "notes": "每次開啟 App 都檢查更新"
   }
 }

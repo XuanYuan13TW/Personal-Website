@@ -511,6 +511,13 @@
           const save = () => { try { localStorage.setItem("wxCounty", selC.value); localStorage.setItem("wxTown", selT.value); } catch (e) { } };
           selC.onchange = () => { fillTowns(); save(); show(); };
           selT.onchange = () => { save(); show(); };
+          // 主視窗換地點，這裡跟著換
+          addEventListener("storage", e => {
+            if (e.key !== "wxCounty" && e.key !== "wxTown") return;
+            const c = localStorage.getItem("wxCounty"), t = localStorage.getItem("wxTown");
+            if (!data.counties[c] || !data.counties[c][t]) return;   // 縣市和鄉鎮分兩次寫入，等兩個對得起來
+            selC.value = c; fillTowns(t); show();
+          });
         }
         show();
       }).catch(() => { if (!data) $("wxText").textContent = "連不上網路"; });

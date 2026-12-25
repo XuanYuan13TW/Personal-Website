@@ -286,29 +286,28 @@ func runMain() {
 	_ = v.Bind("zzWallToggle", func() bool { return toggleWallpaper() })
 	_ = v.Bind("zzSetLook", func(theme, style string) { saveLook(theme, style) })
 	_ = v.Bind("zzBusy", func() bool { return widgetIsBusy() })
-	// 換風格：存起來，主視窗重新啟動。桌面精靈和桌布看到風格變了也會自己重新啟動
-	_ = v.Bind("zzRestart", func(theme, style string) {
-		saveLook(theme, style)
-		args := []string{"--look"}
-		if z, _, _ := procIsZoomed.Call(uintptr(v.Window())); z != 0 {
-			args = append(args, "--max")
-		}
+	// 主視窗重新啟動，原本最大化就維持最大化
+	reopen := func(args ...string) {
 		v.Dispatch(func() {
+			if z, _, _ := procIsZoomed.Call(uintptr(v.Window())); z != 0 {
+				args = append(args, "--max")
+			}
 			restartSelf(args...)
 			v.Terminate()
 		})
+	}
+	// 換風格：存起來，主視窗重新啟動。桌面精靈和桌布看到風格變了也會自己重新啟動
+	_ = v.Bind("zzRestart", func(theme, style string) {
+		saveLook(theme, style)
+		reopen("--look")
 	})
+	_ = v.Bind("zzReopen", func() { reopen() }) // 自動更新好的提示，點了馬上換成新版
 	_ = v.Bind("zzNetProcs", func() NetSnap { return netSnapshot() })
 	_ = v.Bind("zzNetElevate", func() bool { return netElevate() })
 	_ = v.Bind("zzCheckUpdate", func() {
 		manualUpdate(func(msg string) {
 			v.Dispatch(func() { v.Eval("window.onZZUpdate&&window.onZZUpdate(" + fmt.Sprintf("%q", msg) + ")") })
-		}, func() {
-			v.Dispatch(func() {
-				restartSelf()
-				v.Terminate()
-			})
-		})
+		}, func() { reopen() })
 	})
 	for _, a := range os.Args[1:] {
 		switch a {
@@ -321,7 +320,9 @@ func runMain() {
 	v.Init(linkScript)
 	v.Init(widgetButtonScript)
 	load(v, siteURL)
+	opened := time.Now()
 	autoUpdate(func() {
+		time.Sleep(time.Until(opened.Add(8 * time.Second))) // 剛開啟就更新好時，等網頁載入完再提示
 		v.Dispatch(func() { v.Eval(updatedToast()) })
 	})
 	v.Run()
@@ -959,10 +960,10 @@ func runWidget() {
 
 // 主程式右下角的「已更新」提示
 func updatedToast() string {
-	msg := "宅十三助手測試版有新內容，已自動更新，下次開啟生效"
-	return `(function(){var d=document.createElement("div");d.textContent=` + fmt.Sprintf("%q", msg) + `;` +
-		`d.style.cssText="position:fixed;right:20px;bottom:24px;z-index:99999;padding:10px 16px;border-radius:12px;background:rgba(6,14,26,.92);color:#F5DEB3;border:1px solid rgba(245,222,179,.5);font:600 14px 'Microsoft JhengHei',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45)";` +
-		`document.body.appendChild(d);setTimeout(function(){d.remove()},8000)})()`
+	msg := "測試版有新內容，已更新好，點這裡重新開啟"
+	return `(function(){var d=document.createElement("button");d.type="button";d.onclick=function(){window.zzReopen()};d.textContent=` + fmt.Sprintf("%q", msg) + `;` +
+		`d.style.cssText="position:fixed;right:20px;bottom:24px;z-index:99999;padding:12px 18px;border-radius:0;cursor:pointer;background:rgba(6,14,26,.92);color:#F5DEB3;border:1px solid rgba(245,222,179,.5);font:600 15px 'Microsoft JhengHei',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45)";` +
+		`document.body.appendChild(d);setTimeout(function(){d.remove()},30000)})()`
 }
 
 func main() {

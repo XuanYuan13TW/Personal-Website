@@ -1,6 +1,6 @@
-// 自動更新：開啟時和之後每 6 小時讀網站上的 downloads/version.json，
+// 自動更新：每次開啟時和之後每 6 小時讀網站上的 downloads/version.json，
 // 有新版就在背景下載、核對 SHA-256，換掉目前的 exe（舊檔改名 .old，下次啟動刪掉）。
-// 主程式下次開啟就是新版。桌面精靈和桌布發現 exe 被換掉，一分鐘內會自己重新啟動成新版。
+// 主程式會提示點一下重新開啟，不點的話下次開啟就是新版。桌面精靈和桌布發現 exe 被換掉，一分鐘內會自己重新啟動成新版。
 package main
 
 import (
@@ -11,17 +11,39 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = 25 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
-const appVersionName = "測試版 4.3"
+const appVersion = 26 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
+const appVersionName = "測試版 4.4"
 
-// 最近一次檢查的結果是不是「已經是最新版」
-var updLatest bool
+// checkUpdate 的結果
+const (
+	updFail   = iota // 連不上，或換檔失敗
+	updLatest        // 已經是最新版
+	updDone          // exe 已換成新版，重新開啟就生效
+)
+
+// 程式啟動時 exe 的位置和樣子，用來看檔案後來有沒有被換過
+var exePath, _ = os.Executable()
+var startExe = statExe()
+
+func statExe() os.FileInfo {
+	st, err := os.Stat(exePath)
+	if err != nil {
+		return nil
+	}
+	return st
+}
+
+func exeSwapped() bool {
+	now := statExe()
+	return now != nil && startExe != nil && (now.Size() != startExe.Size() || !now.ModTime().Equal(startExe.ModTime()))
+}
 
 const versionURL = siteURL + "downloads/version.json"
 
@@ -96,39 +118,47 @@ func fileSHA256(path string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// 檢查並套用更新。回傳 true 代表 exe 已換成新版。
-func checkUpdate() (bool, string) {
+// 檢查並套用更新
+func checkUpdate() int {
 	c := &http.Client{Timeout: 20 * time.Second}
 	resp, err := c.Get(versionURL + "?t=" + time.Now().Format("20060102150405"))
 	if err != nil {
-		return false, ""
+		return updFail
 	}
 	var vi versionInfo
 	err = json.NewDecoder(resp.Body).Decode(&vi)
 	resp.Body.Close()
 	w := vi.Windows
-	updLatest = err == nil && w.Version <= appVersion
-	if err != nil || w.Version <= appVersion || w.URL == "" || len(w.SHA256) != 64 {
-		return false, ""
+	if err == nil && w.Version > 0 && w.Version <= appVersion {
+		return updLatest
+	}
+	if err != nil || w.URL == "" || len(w.SHA256) != 64 {
+		return updFail
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		return false, ""
+		return updFail
 	}
 	want := strings.ToLower(w.SHA256)
 
-	// 主程式和桌面精靈可能同時在跑，用系統互斥鎖讓同一時間只有一個在換檔
+	// 主程式和桌面精靈可能同時在跑，用系統互斥鎖讓同一時間只有一個在換檔。
+	// 互斥鎖認執行緒，下載途中換了執行緒會放不開鎖，別的程序就要等滿 10 分鐘，所以固定在同一條
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	m, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13UpdateMutex"))
 	if err != nil && err != windows.ERROR_ALREADY_EXISTS {
-		return false, ""
+		return updFail
 	}
 	defer windows.CloseHandle(m)
 	if ev, _ := windows.WaitForSingleObject(m, 10*60*1000); ev != windows.WAIT_OBJECT_0 && ev != windows.WAIT_ABANDONED {
-		return false, ""
+		return updFail
 	}
 	defer windows.ReleaseMutex(m)
-	if fileSHA256(exe) == want { // 另一個程序已經換好了
-		return true, w.Name
+	if fileSHA256(exe) == want {
+		if exeSwapped() { // 另一個程序已經換好了
+			return updDone
+		}
+		return updLatest // 正在跑的就是這個檔，不要一直重新開啟
 	}
 
 	url := w.URL
@@ -138,44 +168,49 @@ func checkUpdate() (bool, string) {
 	dl := &http.Client{Timeout: 10 * time.Minute}
 	r, err := dl.Get(url)
 	if err != nil {
-		return false, ""
+		return updFail
 	}
 	defer r.Body.Close()
 	if r.StatusCode != 200 {
-		return false, ""
+		return updFail
 	}
 	tmp := exe + ".new"
 	f, err := os.Create(tmp)
 	if err != nil {
-		return false, "" // 資料夾沒有寫入權限（例如放在 Program Files）
+		return updFail // 資料夾沒有寫入權限（例如放在 Program Files）
 	}
 	h := sha256.New()
 	_, err = io.Copy(io.MultiWriter(f, h), r.Body)
 	f.Close()
 	if err != nil || hex.EncodeToString(h.Sum(nil)) != want {
 		os.Remove(tmp)
-		return false, ""
+		return updFail
 	}
 	if !swapExe(exe, tmp) {
-		return false, ""
+		return updFail
 	}
-	return true, w.Name
+	return updDone
 }
 
-// 背景定期檢查，有更新時呼叫 onUpdated。
-// 每分鐘看一次 exe 的修改時間，別的程序（例如主程式的一鍵更新）換過檔也算更新
+// 每次開啟都馬上檢查一次，之後每 6 小時一次，有更新時呼叫 onUpdated。
+// 每分鐘看一次 exe 有沒有被換掉，別的程序（例如主程式的一鍵更新）換過檔也算更新
 func autoUpdate(onUpdated func()) {
-	exe, _ := os.Executable()
-	start, _ := os.Stat(exe)
 	go func() {
-		time.Sleep(15 * time.Second) // 不要拖慢啟動
-		for i := 0; ; i++ {
-			now, err := os.Stat(exe)
-			swapped := err == nil && start != nil && (now.Size() != start.Size() || !now.ModTime().Equal(start.ModTime()))
-			if !swapped && i%360 == 0 {
-				swapped, _ = checkUpdate()
+		next, fails := 0, 0
+		for m := 0; ; m++ {
+			done := exeSwapped()
+			if !done && m >= next {
+				switch checkUpdate() {
+				case updDone:
+					done = true
+				case updLatest:
+					next, fails = m+360, 0
+				default: // 例如剛開機網路還沒通：隔 1、2、4… 分鐘再試，最久一小時一次
+					next = m + min(1<<fails, 60)
+					fails = min(fails+1, 6)
+				}
 			}
-			if swapped {
+			if done {
 				onUpdated()
 				return
 			}
@@ -194,10 +229,8 @@ func restartSelf(args ...string) {
 func manualUpdate(say func(msg string), restart func()) {
 	say("檢查更新中…")
 	go func() {
-		updLatest = false
-		ok, _ := checkUpdate()
-		switch {
-		case ok:
+		switch checkUpdate() {
+		case updDone:
 			say("測試版有新內容，已更新，馬上重新開啟")
 			time.Sleep(1500 * time.Millisecond)
 			restart()
