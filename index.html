@@ -2324,7 +2324,7 @@
             const rb = document.getElementById("reloadFab");
             rb.hidden = false;
             rb.addEventListener("click", () => location.reload());
-            document.querySelectorAll(".exe-fab").forEach(a => { a.hidden = false; });   // 僅限電腦版的工具
+            if (window.zzUsage) document.querySelectorAll(".exe-fab").forEach(a => { a.hidden = false; });   // 僅限電腦版的工具
         }
         // 月經日記只在手機 App 裡顯示（私人健康資料只存在手機）
         if (window.ZZ13App) document.getElementById("periodFab").style.display = "inline-flex";
