@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 23,
-    "name": "測試版 4.1",
+    "version": 24,
+    "name": "測試版 4.2",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "e709932400f352022cc73a821b2b2c76294e661a3bb7cac079d876bff8186b37",
-    "notes": "切換風格後自己重新啟動，碼錶或倒數在用時不能切換"
+    "sha256": "6fd02b1843f95b6f09de6584eea0c7b7dee5e3a042445dfbf5e23f36a7e25a32",
+    "notes": "桌面精靈的月曆能寫備註，跟主視窗同步"
   },
   "android": {
     "versionCode": 66,

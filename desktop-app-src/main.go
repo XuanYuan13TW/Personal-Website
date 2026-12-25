@@ -202,8 +202,8 @@ func dataDir(sub string) string {
 	return d
 }
 
-func newView(title string, w, h uint, sub string) webview2.WebView {
-	v := webview2.NewWithOptions(webview2.WebViewOptions{
+func tryView(title string, w, h uint, sub string) webview2.WebView {
+	return webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		DataPath:  dataDir(sub),
 		WindowOptions: webview2.WindowOptions{
@@ -212,6 +212,10 @@ func newView(title string, w, h uint, sub string) webview2.WebView {
 			Center: true,
 		},
 	})
+}
+
+func newView(title string, w, h uint, sub string) webview2.WebView {
+	v := tryView(title, w, h, sub)
 	if v == nil {
 		r := messageBox("這台電腦缺少 Microsoft Edge WebView2 執行階段，所以無法開啟。\n\n按「確定」前往微軟官網下載安裝（免費），裝好後再開一次就可以了。",
 			appTitle, windows.MB_OKCANCEL|windows.MB_ICONWARNING)
@@ -464,7 +468,7 @@ func saveSettings(st widgetSettings) {
 }
 
 // ---------- 配色與風格 ----------
-// 桌面精靈的網頁資料夾跟主程式分開，讀不到主視窗選的配色和風格，所以用登錄檔傳過去
+// 主視窗選的配色和風格存進登錄檔，桌面精靈和桌布看到變了就跟著換
 
 func lookName(s string) bool {
 	for _, c := range s {
@@ -541,7 +545,7 @@ func followLook(v webview2.WebView, restart func()) {
 	}()
 }
 
-// 桌面精靈的碼錶或倒數在用時留一個系統記號，主視窗看到就不讓人切換風格。程式結束時系統會自動清掉
+// 桌面精靈的碼錶、倒數在用或備註還沒存時留一個系統記號，主視窗看到就不讓人切換風格。程式結束時系統會自動清掉
 const widgetBusyName = "ZhaiZhaiZai13WidgetBusy"
 
 var widgetBusyMark windows.Handle
@@ -711,7 +715,11 @@ func runWidget() {
 		}
 		return
 	}
-	v := newView(widgetTtl, widgetW, widgetH, "widget")
+	// 跟主視窗、桌布共用資料夾：月曆備註、天氣地點、配色都是同一份。開不起來才用自己的資料夾
+	v := tryView(widgetTtl, widgetW, widgetH, "")
+	if v == nil {
+		v = newView(widgetTtl, widgetW, widgetH, "widget")
+	}
 	if v == nil {
 		return
 	}
@@ -940,6 +948,7 @@ func runWidget() {
 	_ = v.Bind("widgetGetAutoStart", func() bool { return autoStartEnabled() })
 	_ = v.Bind("widgetSetAutoStart", func(on bool) { setAutoStart(on); st.Auto = autoStartEnabled() })
 	v.Init(linkScript)
+	v.Init("window.__zzShared=1") // 網頁看到這個才開放寫月曆備註
 	followLook(v, func() { restart("", "") })
 	load(v, widgetURL)
 	v.Run()

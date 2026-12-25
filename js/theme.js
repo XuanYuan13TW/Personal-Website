@@ -30,7 +30,7 @@
             checks.forEach(function (f) { if (!why) why = f() || ""; });
             try { if (!why && app && app.busyWhy) why = app.busyWhy(); } catch (e) { }
             Promise.resolve(!why && window.zzBusy ? window.zzBusy() : false).catch(function () { return false; }).then(function (w) {
-                if (w) why = "桌面精靈的碼錶或倒數還在用，按停止或重設後才能切換";
+                if (w) why = "桌面精靈還在用（碼錶、倒數，或備註還沒存），結束後才能切換";
                 if (why) { going = false; tip(why); } else done();
             });
         }
@@ -166,7 +166,7 @@
         var now; try { now = localStorage.getItem(KEY) || "bluegold"; } catch (er) { return; }
         if (THEMES[now] && now !== id) location.reload();
     });
-    // 電腦版主視窗：桌面精靈的資料夾是分開的，由程式把配色和風格傳過去
+    // 電腦版主視窗：告訴程式目前的配色和風格，桌面精靈和桌布才知道要換
     try { if (window.zzSetLook) window.zzSetLook(id, window.ZZStyle.current); } catch (e) { }
     // App 裡：手機桌面小工具跟著換色
     try { if (window.ZZ13App && window.ZZ13App.setTheme) window.ZZ13App.setTheme(id); } catch (e) { }
