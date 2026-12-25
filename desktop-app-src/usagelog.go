@@ -32,7 +32,7 @@ func newUsage() *usageLog {
 	return &usageLog{Days: map[string]appSecs{}, Months: map[string]appSecs{}, Boots: []bootUse{}, Names: map[string]string{}}
 }
 
-// 好幾個程式會同時累積，所以另外記用電腦的時間，不能直接相加。檔名不會有星號，不會撞名
+// 好幾個程式會同時累積，所以另外記電腦開著的時間，不能直接相加。檔名不會有星號，不會撞名
 const usageTotal = "*"
 
 // 測試版 4.12 以前同一時間只記一個程式，沒有總計，加起來就是總時間
