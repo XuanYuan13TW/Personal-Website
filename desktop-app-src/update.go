@@ -1,5 +1,5 @@
 // 自動更新：每次開啟時和之後每 6 小時讀網站上的 downloads/version.json，
-// 有新版就在背景下載、核對 SHA-256，換掉目前的 exe（舊檔改名 .old 並隱藏，下次啟動刪掉）。
+// 有新版就在背景下載、核對 SHA-256、試開一次，都沒問題才換掉目前的 exe（舊檔改名 .old，新版啟動後刪掉）。
 // 主程式會提示點一下重新開啟，不點的話下次開啟就是新版。桌面精靈和桌布發現 exe 被換掉，一分鐘內會自己重新啟動成新版。
 package main
 
@@ -18,15 +18,18 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = 28 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
-const appVersionName = "測試版 4.6"
+const appVersion = 29 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
+const appVersionName = "測試版 4.7"
 
 // checkUpdate 的結果
 const (
-	updFail   = iota // 連不上，或換檔失敗
-	updLatest        // 已經是最新版
-	updDone          // exe 已換成新版，重新開啟就生效
+	updFail    = iota // 連不上，或換檔失敗
+	updLatest         // 已經是最新版
+	updDone           // exe 已換成新版，重新開啟就生效
+	updBlocked        // 新版下載好了但開不起來，例如被防毒軟體攔下來
 )
+
+var tryWait = 5 * time.Second // 試開新版後，等防毒軟體反應的時間
 
 // 程式啟動時 exe 的位置和樣子，用來看檔案後來有沒有被換過
 var exePath, _ = os.Executable()
@@ -62,7 +65,12 @@ func cleanupOldExe() {
 	if err != nil {
 		return
 	}
-	_ = os.Remove(exe + ".new")
+	// 上次下載到一半留下的（.new 是 4.6 以前的檔名）。剛寫好的別動，可能是另一個程序正在更新
+	for _, tmp := range []string{newName(exe), exe + ".new"} {
+		if st, err := os.Stat(tmp); err == nil && time.Since(st.ModTime()) > 15*time.Minute {
+			_ = os.Remove(tmp)
+		}
+	}
 	go func() {
 		// 舊版可能還有程序沒關完（桌面精靈、桌布），刪不掉就晚點再試
 		for _, wait := range []time.Duration{0, 10 * time.Second, 2 * time.Minute, 10 * time.Minute, 30 * time.Minute} {
@@ -71,6 +79,8 @@ func cleanupOldExe() {
 			for _, old := range oldNames(exe) {
 				if err := os.Remove(old); err != nil && !os.IsNotExist(err) {
 					left = true
+					// 還刪不掉就先藏起來。新版已經開得起來才會跑到這裡，所以藏起來是安全的
+					_ = windows.SetFileAttributes(utf16(old), windows.FILE_ATTRIBUTE_HIDDEN)
 				}
 			}
 			if !left {
@@ -79,6 +89,9 @@ func cleanupOldExe() {
 		}
 	}()
 }
+
+// 新版下載時的暫時檔名。要試開，所以保留 .exe
+func newName(exe string) string { return strings.TrimSuffix(exe, ".exe") + "_更新中.exe" }
 
 // 換下來的舊檔可用的名稱。前一個還被舊版程序佔用時，改用下一個
 func oldNames(exe string) []string {
@@ -89,21 +102,57 @@ func oldNames(exe string) []string {
 	return names
 }
 
+// 改名。防毒軟體正在掃描時會暫時不能改，隔一下再試
+func renameRetry(from, to string, tries int) bool {
+	for i := 0; i < tries; i++ {
+		if i > 0 {
+			time.Sleep(200 * time.Millisecond)
+		}
+		if err := os.Rename(from, to); err == nil {
+			return true
+		} else if os.IsNotExist(err) {
+			return false
+		}
+	}
+	return false
+}
+
 // 用 tmp 換掉 exe。Windows 允許把執行中的 exe 改名，但不能直接覆蓋或刪除
 func swapExe(exe, tmp string) bool {
 	for _, old := range oldNames(exe) {
 		if os.Rename(exe, old) != nil {
 			continue
 		}
-		if os.Rename(tmp, exe) == nil {
-			_ = windows.SetFileAttributes(utf16(old), windows.FILE_ATTRIBUTE_HIDDEN) // 不讓人看到一個怪檔案
+		if renameRetry(tmp, exe, 25) {
 			return true
 		}
-		_ = os.Rename(old, exe)
+		renameRetry(old, exe, 150) // 一定要換回來，不然資料夾裡就沒有程式了
 		break
 	}
 	_ = os.Remove(tmp)
 	return false
+}
+
+// 換檔之前先試開新版（--ok 會馬上結束），再等幾秒看檔案還在不在。
+// 會被防毒軟體攔下來的，在這裡就會失敗，原本的程式完全不動
+func tryExe(tmp, want string) bool {
+	c := exec.Command(tmp, "--ok")
+	if c.Start() != nil {
+		return false
+	}
+	done := make(chan error, 1)
+	go func() { done <- c.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			return false
+		}
+	case <-time.After(30 * time.Second):
+		_ = c.Process.Kill()
+		return false
+	}
+	time.Sleep(tryWait)
+	return fileSHA256(tmp) == want
 }
 
 // 新的 exe 不見了（例如被防毒軟體移走）：把最近換下來的舊檔放回去，才不會沒有程式開
@@ -117,7 +166,7 @@ func restoreExe() {
 			last, at = old, st.ModTime()
 		}
 	}
-	if last != "" && os.Rename(last, exePath) == nil {
+	if last != "" && renameRetry(last, exePath, 25) {
 		_ = windows.SetFileAttributes(utf16(exePath), windows.FILE_ATTRIBUTE_NORMAL)
 	}
 }
@@ -191,7 +240,7 @@ func checkUpdate() int {
 	if r.StatusCode != 200 {
 		return updFail
 	}
-	tmp := exe + ".new"
+	tmp := newName(exe)
 	f, err := os.Create(tmp)
 	if err != nil {
 		return updFail // 資料夾沒有寫入權限（例如放在 Program Files）
@@ -202,6 +251,10 @@ func checkUpdate() int {
 	if err != nil || hex.EncodeToString(h.Sum(nil)) != want {
 		os.Remove(tmp)
 		return updFail
+	}
+	if !tryExe(tmp, want) {
+		_ = os.Remove(tmp)
+		return updBlocked
 	}
 	if !swapExe(exe, tmp) {
 		return updFail
@@ -221,7 +274,7 @@ func autoUpdate(onUpdated func()) {
 				switch checkUpdate() {
 				case updDone:
 					done = true
-				case updLatest:
+				case updLatest, updBlocked: // 被攔下來的，短時間再抓一次也一樣
 					next, fails = m+360, 0
 				default: // 例如剛開機網路還沒通：隔 1、2、4… 分鐘再試，最久一小時一次
 					next = m + min(1<<fails, 60)
@@ -257,6 +310,8 @@ func manualUpdate(say func(msg string), restart func()) {
 			restart()
 		case updLatest:
 			say("目前已是最新內容")
+		case updBlocked:
+			say("新版被擋下來，可能是防毒軟體。已保留原本的版本")
 		default:
 			say("更新失敗，請確認網路，或程式所在資料夾可以寫入")
 		}
