@@ -5,6 +5,7 @@ package main
 
 import (
 	"os"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -391,14 +392,19 @@ func runWallpaper() {
 
 	_ = v.Bind("openExternal", func(u string) {})
 	v.Init(wallScript)
-	load(v, siteURL)
-	autoUpdate(func() {
-		v.Dispatch(func() {
-			closing = true
-			restartSelf("--wallpaper", "--after-update")
-			v.Terminate()
+	var once sync.Once
+	restart := func() {
+		once.Do(func() {
+			v.Dispatch(func() {
+				closing = true
+				restartSelf("--wallpaper", "--after-update")
+				v.Terminate()
+			})
 		})
-	})
+	}
+	followLook(v, restart)
+	load(v, siteURL)
+	autoUpdate(restart)
 	v.Run()
 	if !closing && time.Since(started) > time.Minute {
 		time.Sleep(3 * time.Second) // 給檔案總管時間重建桌面，登出時也會在這段時間被系統結束

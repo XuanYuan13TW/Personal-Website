@@ -252,6 +252,20 @@ public class MainActivity extends Activity {
             @android.webkit.JavascriptInterface
             public void setStyle(String k) { if (T.setStyle(app, k)) refreshWidgets(app); }
 
+            /** 有東西在響或在跑就回傳原因，網頁會擋下配色和風格的切換。 */
+            @android.webkit.JavascriptInterface
+            public String busyWhy() { return MainActivity.busyWhy(app); }
+
+            /** 換風格：小工具先重畫，App 再重新開啟。 */
+            @android.webkit.JavascriptInterface
+            public void restart(String style) {
+                T.setStyle(app, style);
+                refreshWidgets(app);
+                runOnUiThread(new Runnable() { public void run() {
+                    app.startActivity(new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                } });
+            }
+
             @android.webkit.JavascriptInterface
             public void setCalNotes(String json) { CalNotes.save(app, json); }
 
@@ -656,6 +670,18 @@ public class MainActivity extends Activity {
             mp.start();
             previewPlayer = mp;
         } catch (Exception ignored) { }
+    }
+
+    static String busyWhy(android.content.Context c) {
+        if (AlarmService.current != null) return "鬧鐘正在響，關閉鬧鐘後才能切換";
+        try { if (previewPlayer != null && previewPlayer.isPlaying()) return "鈴聲正在響，停止後才能切換"; } catch (Exception ignored) { }
+        // 桌面上沒有放碼錶或倒數小工具時不算，不然會沒有地方可以停
+        android.content.SharedPreferences p = W.prefs(c);
+        boolean both = W.ids(c, TimerComboWidget.class).length > 0;
+        if (p.getBoolean("sw_run", false) && (both || W.ids(c, StopwatchWidget.class).length > 0)) return "手機桌面的碼錶正在跑，暫停後才能切換";
+        if (p.getBoolean("cd_run", false) && p.getLong("cd_end", 0) > android.os.SystemClock.elapsedRealtime()
+                && (both || W.ids(c, CountdownWidget.class).length > 0)) return "手機桌面的倒數計時正在跑，暫停後才能切換";
+        return "";
     }
 
     static String alarmState(android.content.Context c) {

@@ -1,0 +1,268 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>宅宅仔十三－大推專區</title>
+    <link rel="stylesheet" href="styles.css?v=20261225a">
+    <link rel="icon" href="images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+    <style>
+        body { margin: 0; padding: 0; min-height: 100vh; overflow-x: hidden; }
+        .recommend-hero {
+            position: relative;
+            min-height: 100vh;
+            padding: 2rem 1rem 4rem;
+            margin-top: 70px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .recommend-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .recommend-header h2 {
+            font-size: 1.95rem;
+            color: #F5DEB3;
+            letter-spacing: 0.1em;
+            margin: 0;
+            text-shadow: 0 0 20px rgba(245, 222, 179, 0.25);
+        }
+        .recommend-header p {
+            margin-top: 0.65rem;
+            color: rgba(255, 255, 255, 0.65);
+            letter-spacing: 0.06em;
+            font-size: 0.86rem;
+        }
+        .recommend-catalog {
+            width: 100%;
+            max-width: 720px;
+        }
+        .recommend-section {
+            margin-bottom: 2.1rem;
+        }
+        .recommend-section:last-of-type {
+            margin-bottom: 0;
+        }
+        .recommend-section-title {
+            font-size: 1.05rem;
+            color: #F5DEB3;
+            letter-spacing: 0.12em;
+            margin: 0 0 0.75rem;
+            padding-bottom: 0.4rem;
+            border-bottom: 1px solid rgba(245, 222, 179, 0.35);
+            font-weight: 600;
+        }
+        .recommend-tool-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .recommend-tool-list > li {
+            display: grid;
+            grid-template-columns: 18rem minmax(0, 1fr);
+            column-gap: 0.85rem;
+            row-gap: 0.2rem;
+            align-items: start;
+            padding: 0.62rem 0.88rem;
+            border-radius: 10px;
+            border: 1px solid rgba(245, 222, 179, 0.18);
+            background: linear-gradient(135deg, rgba(3, 11, 19, 0.88), rgba(22, 27, 34, 0.94));
+            font-size: 0.92rem;
+            line-height: 1.55;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .recommend-tool-list > li:hover {
+            border-color: rgba(245, 222, 179, 0.38);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+        }
+        .recommend-tool-list .tool-name {
+            min-width: 0;
+            color: rgba(245, 222, 179, 0.98);
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.35rem 0.5rem;
+        }
+        .recommend-tool-list .tool-name > a {
+            color: inherit;
+            text-decoration: none;
+            border-bottom: 1px dashed rgba(245, 222, 179, 0.45);
+            transition: all 0.2s ease;
+        }
+        .recommend-tool-list .tool-name > a:hover {
+            color: #F5DEB3;
+            border-bottom-color: #F5DEB3;
+        }
+        .tool-badge-free {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            padding: 0.18em 0.45em;
+            border-radius: 4px;
+            background: rgba(46, 160, 67, 0.28);
+            color: #a8ebc0;
+            line-height: 1.2;
+        }
+        .tool-badge-paid {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            padding: 0.18em 0.45em;
+            border-radius: 4px;
+            background: rgba(200, 150, 60, 0.3);
+            color: #e8c882;
+            line-height: 1.2;
+        }
+        .tool-badge-hosted {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            padding: 0.18em 0.45em;
+            border-radius: 4px;
+            background: rgba(120, 140, 200, 0.28);
+            color: #bcc8f0;
+            line-height: 1.2;
+        }
+        .recommend-tool-list .tool-links {
+            min-width: 0;
+            color: rgba(255, 255, 255, 0.9);
+        }
+        .back-link {
+            margin-top: 2rem;
+            color: rgba(255, 255, 255, 0.65);
+            text-decoration: none;
+            border: 1px solid rgba(245, 222, 179, 0.25);
+            border-radius: 999px;
+            padding: 0.55rem 1.2rem;
+            letter-spacing: 0.08em;
+            transition: all 0.25s;
+            background: rgba(3, 11, 19, 0.6);
+        }
+        .back-link:hover {
+            color: #F5DEB3;
+            border-color: #F5DEB3;
+            background: rgba(245, 222, 179, 0.08);
+            box-shadow: 0 0 18px rgba(245, 222, 179, 0.15);
+        }
+        .recommend-tools-cross {
+            margin-top: 1rem;
+            font-size: 0.86rem;
+            color: rgba(255, 255, 255, 0.58);
+        }
+        .recommend-tools-cross a {
+            color: rgba(245, 222, 179, 0.85);
+            text-decoration: none;
+            border-bottom: 1px dashed rgba(245, 222, 179, 0.4);
+        }
+        .recommend-tools-cross a:hover {
+            color: #F5DEB3;
+            border-bottom-color: #F5DEB3;
+        }
+        @media (max-width: 600px) {
+            .recommend-header h2 { font-size: 1.45rem; }
+            .recommend-tool-list > li {
+                font-size: 0.88rem;
+                grid-template-columns: 1fr;
+            }
+            .recommend-tool-list .tool-links {
+                padding-top: 0.1rem;
+            }
+        }
+    </style>
+    <script src="js/theme.js?v=20261225e"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo-container">
+            <a href="index.html"><img src="images/13.png" alt="網站Logo"></a>
+            <h1 class="logo cyberpunk-text">宅宅仔十三</h1>
+        </div>
+        <button class="menu-toggle">☰</button>
+        <ul class="nav-links">
+            <li><a href="index.html">首頁</a></li>
+            <li class="nav-drop">
+                <button type="button" class="nav-parent" aria-haspopup="true" aria-expanded="false">圖文專區<span class="caret">▾</span></button>
+                <ul class="nav-sub">
+                    <li><a href="writing.html">寫作專區</a></li>
+                    <li><a href="art.html">繪圖專區</a></li>
+                    <li><a href="videos.html">影音專區</a></li>
+                </ul>
+            </li>
+            <li><a href="toolkit.html">十三工具包</a></li>
+            <li><a href="game-guides.html">遊戲攻略專區</a></li>
+            <li class="nav-drop open-active">
+                <button type="button" class="nav-parent active" aria-haspopup="true" aria-expanded="false">大推專區<span class="caret">▾</span></button>
+                <ul class="nav-sub">
+                    <li><a href="recommend-sites.html">大推網站</a></li>
+                    <li><a href="recommend-software.html">大推軟體</a></li>
+                    <li><a href="top-shopping-picks.html">大推購物</a></li>
+                </ul>
+            </li>
+            <li><a href="https://xuanyuan13tw.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a></li>
+            <li><a href="design-service.html">找我設計</a></li>
+        </ul>
+    </nav>
+
+    <section class="recommend-hero">
+        <div class="recommend-header">
+            <h2>大推專區</h2>
+        </div>
+
+        <div class="recommend-catalog">
+            <section class="recommend-section" aria-label="大推專區">
+                <ul class="recommend-tool-list">
+                    <li>
+                        <span class="tool-name"><a href="recommend-sites.html">大推網站</a></span>
+                        <span class="tool-links">生成與影像、文字與翻譯、檔案與格式、設計與資源、音訊、AI 對話、生活與職涯</span>
+                    </li>
+                    <li>
+                        <span class="tool-name"><a href="recommend-software.html">大推軟體</a></span>
+                        <span class="tool-links">瀏覽與日常、安全、影音、繪圖與設計、文件與開發</span>
+                    </li>
+                    <li>
+                        <span class="tool-name"><a href="top-shopping-picks.html">大推購物</a></span>
+                        <span class="tool-links">網購平台、比價與優惠、在地好店、通勤、訂房、買機票、買門票</span>
+                    </li>
+                </ul>
+            </section>
+        </div>
+
+        <a class="back-link" href="index.html">← 返回首頁</a>
+    </section>
+
+    <footer class="footer">
+        <div class="footer-blocks">
+            <div class="footer-block" style="background: #3498db; width: 100px; height: 100px; left: 10%; top: 20%;"></div>
+            <div class="footer-block" style="background: #2ecc71; width: 80px; height: 80px; right: 15%; top: 10%;"></div>
+            <div class="footer-block" style="background: #e74c3c; width: 120px; height: 60px; left: 30%; bottom: 20%;"></div>
+            <div class="footer-block" style="background: #f1c40f; width: 70px; height: 70px; right: 25%; bottom: 30%;"></div>
+        </div>
+        <div class="footer-content">
+            <nav class="footer-site-map" aria-label="網站目錄">
+                <a href="index.html">首頁</a><span class="footer-map-sep">·</span>
+                <a href="writing.html">寫作專區</a><span class="footer-map-sep">·</span>
+                <a href="art.html">繪圖專區</a><span class="footer-map-sep">·</span>
+                <a href="videos.html">影音專區</a><span class="footer-map-sep">·</span>
+                <a href="toolkit.html">十三工具包</a><span class="footer-map-sep">·</span>
+                <a href="game-guides.html">遊戲攻略專區</a><span class="footer-map-sep">·</span>
+                <a href="recommend.html">大推專區</a><span class="footer-map-sep">·</span>
+                <a href="https://xuanyuan13tw.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a><span class="footer-map-sep">·</span>
+                <a href="design-service.html">找我設計</a>
+            </nav>
+            <p>版權所有：&copy; 2026 宅宅仔十三</p>
+        </div>
+    </footer>
+
+    <script src="js/site.js?v=20261225a"></script>
+    <script>
+    </script>
+<script src="js/desktop-download.js?v=20261219e"></script>
+<script src="js/back-to-top.js"></script>
+</body>
+</html>

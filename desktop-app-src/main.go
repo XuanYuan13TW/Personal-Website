@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -85,6 +86,7 @@ const (
 	swpNoActivate   = 0x0010
 	swpFrameChanged = 0x0020
 	swHide          = 0
+	swMaximize      = 3
 	swShowNoActive  = 4
 	swRestore       = 9
 	wmNcLButtonDown = 0x00A1
@@ -279,6 +281,19 @@ func runMain() {
 	_ = v.Bind("zzWallState", func() bool { return wallRunning() })
 	_ = v.Bind("zzWallToggle", func() bool { return toggleWallpaper() })
 	_ = v.Bind("zzSetLook", func(theme, style string) { saveLook(theme, style) })
+	_ = v.Bind("zzBusy", func() bool { return widgetIsBusy() })
+	// 換風格：存起來，主視窗重新啟動。桌面精靈和桌布看到風格變了也會自己重新啟動
+	_ = v.Bind("zzRestart", func(theme, style string) {
+		saveLook(theme, style)
+		args := []string{"--look"}
+		if z, _, _ := procIsZoomed.Call(uintptr(v.Window())); z != 0 {
+			args = append(args, "--max")
+		}
+		v.Dispatch(func() {
+			restartSelf(args...)
+			v.Terminate()
+		})
+	})
 	_ = v.Bind("zzNetProcs", func() NetSnap { return netSnapshot() })
 	_ = v.Bind("zzNetElevate", func() bool { return netElevate() })
 	_ = v.Bind("zzCheckUpdate", func() {
@@ -291,6 +306,14 @@ func runMain() {
 			})
 		})
 	})
+	for _, a := range os.Args[1:] {
+		switch a {
+		case "--look": // 換風格後重新啟動
+			initLook(v)
+		case "--max": // 重新啟動前是最大化
+			procShowWindow.Call(uintptr(v.Window()), swMaximize)
+		}
+	}
 	v.Init(linkScript)
 	v.Init(widgetButtonScript)
 	load(v, siteURL)
@@ -486,13 +509,18 @@ func lookJS(theme, style string) string {
 	return fmt.Sprintf(`localStorage.setItem("zzTheme",%q);localStorage.setItem("zzStyle",%q);`, theme, style)
 }
 
-// 桌面精靈：開啟時先套用主視窗的配色和風格，之後每 3 秒看一次有沒有換。碼錶或倒數在用就等用完再換
-func followLook(v webview2.WebView) {
+// 開啟時先套用存在登錄檔的配色和風格。sessionStorage 記號：只套用一次，之後重新整理不會蓋回舊的
+func initLook(v webview2.WebView) (string, string) {
 	theme, style := readLook()
 	if theme != "" {
-		// sessionStorage 記號：只在剛開啟時套用一次，之後重新整理不會蓋回舊的
 		v.Init(`try{if(location.origin==="` + siteOrigin + `"&&!sessionStorage.zzLook){sessionStorage.zzLook=1;` + lookJS(theme, style) + `}}catch(e){}`)
 	}
+	return theme, style
+}
+
+// 桌面精靈和桌布：跟著主視窗，每 3 秒看一次。換風格就重新啟動，只換配色就重新整理
+func followLook(v webview2.WebView, restart func()) {
+	theme, style := initLook(v)
 	go func() {
 		for {
 			time.Sleep(3 * time.Second)
@@ -500,12 +528,40 @@ func followLook(v webview2.WebView) {
 			if t == "" || t == theme && s == style {
 				continue
 			}
+			if style != "" && s != style {
+				restart()
+				return
+			}
 			theme, style = t, s
 			v.Dispatch(func() {
-				v.Eval(`try{sessionStorage.zzLook=1;` + lookJS(t, s) + `(function go(){if(window.zzWidgetBusy&&zzWidgetBusy())setTimeout(go,3000);else location.reload()})()}catch(e){}`)
+				// 桌布跟主視窗共用資料夾，通常已經自己換好了
+				v.Eval(`try{sessionStorage.zzLook=1;if(!(window.ZZTheme&&ZZTheme.current===` + fmt.Sprintf("%q", t) + `)){` + lookJS(t, s) + `(function go(){if(window.zzWidgetBusy&&zzWidgetBusy())setTimeout(go,3000);else location.reload()})()}}catch(e){}`)
 			})
 		}
 	}()
+}
+
+// 桌面精靈的碼錶或倒數在用時留一個系統記號，主視窗看到就不讓人切換風格。程式結束時系統會自動清掉
+const widgetBusyName = "ZhaiZhaiZai13WidgetBusy"
+
+var widgetBusyMark windows.Handle
+
+func markWidgetBusy(on bool) {
+	if on && widgetBusyMark == 0 {
+		widgetBusyMark, _ = windows.CreateMutex(nil, false, utf16(widgetBusyName))
+	} else if !on && widgetBusyMark != 0 {
+		windows.CloseHandle(widgetBusyMark)
+		widgetBusyMark = 0
+	}
+}
+
+func widgetIsBusy() bool {
+	h, err := windows.OpenMutex(windows.SYNCHRONIZE, false, utf16(widgetBusyName))
+	if err != nil {
+		return false
+	}
+	windows.CloseHandle(h)
+	return true
 }
 
 func savePos(hwnd uintptr) {
@@ -809,17 +865,25 @@ func runWidget() {
 	_ = v.Bind("widgetClose", func() { v.Dispatch(func() { v.Terminate() }) })
 	// 碼錶或倒數在用時，網頁會告訴程式先不要重開
 	var busy atomic.Bool
-	_ = v.Bind("widgetBusy", func(on bool) { busy.Store(on) })
-	// 自動更新完成：桌面精靈重新啟動成新版，碼錶或倒數在用就等用完（最多等一天）
-	autoUpdate(func() {
+	_ = v.Bind("widgetBusy", func(on bool) { busy.Store(on); markWidgetBusy(on) })
+	// 重新啟動桌面精靈，碼錶或倒數在用就等用完（最多等一天）
+	var once sync.Once
+	restart := func(title, text string) {
 		for i := 0; busy.Load() && i < 24*60*12; i++ {
 			time.Sleep(5 * time.Second)
 		}
-		v.Dispatch(func() {
-			t.balloon("宅十三助手已自動更新", "測試版有新內容，桌面精靈會重新開啟。")
-			restartSelf("--widget", "--after-update")
-			v.Terminate()
+		once.Do(func() {
+			v.Dispatch(func() {
+				if title != "" {
+					t.balloon(title, text)
+				}
+				restartSelf("--widget", "--after-update")
+				v.Terminate()
+			})
 		})
+	}
+	autoUpdate(func() {
+		restart("宅十三助手已自動更新", "測試版有新內容，桌面精靈會重新開啟。")
 	})
 	_ = v.Bind("widgetDrag", func() {
 		v.Dispatch(func() {
@@ -876,7 +940,7 @@ func runWidget() {
 	_ = v.Bind("widgetGetAutoStart", func() bool { return autoStartEnabled() })
 	_ = v.Bind("widgetSetAutoStart", func(on bool) { setAutoStart(on); st.Auto = autoStartEnabled() })
 	v.Init(linkScript)
-	followLook(v)
+	followLook(v, func() { restart("", "") })
 	load(v, widgetURL)
 	v.Run()
 }
