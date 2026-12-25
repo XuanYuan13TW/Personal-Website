@@ -717,6 +717,7 @@ func runWidget() {
 	}
 	// 跟主視窗、桌布共用資料夾：月曆備註、天氣地點、配色都是同一份。開不起來才用自己的資料夾
 	v := tryView(widgetTtl, widgetW, widgetH, "")
+	shared := v != nil
 	if v == nil {
 		v = newView(widgetTtl, widgetW, widgetH, "widget")
 	}
@@ -948,7 +949,9 @@ func runWidget() {
 	_ = v.Bind("widgetGetAutoStart", func() bool { return autoStartEnabled() })
 	_ = v.Bind("widgetSetAutoStart", func(on bool) { setAutoStart(on); st.Auto = autoStartEnabled() })
 	v.Init(linkScript)
-	v.Init("window.__zzShared=1") // 網頁看到這個才開放寫月曆備註
+	if shared {
+		v.Init("window.__zzShared=1") // 網頁看到這個才開放寫月曆備註，不然會存在主視窗看不到的地方
+	}
 	followLook(v, func() { restart("", "") })
 	load(v, widgetURL)
 	v.Run()
