@@ -62,6 +62,7 @@
   const WD = "日一二三四五六";
   app.innerHTML = `
     <p class="st" id="st" role="status"></p>
+    <p class="say small" id="old" hidden>你的電腦版還沒更新，時間一分鐘才會動一次。關掉宅十三助手再開，右下角跳出更新提示時點下去。</p>
     <p class="say small muted">開機後自動在背景記錄你正在用的程式，每 5 秒看一次。只算你點著的那個視窗，旁邊開著沒點的不算。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
     <div id="data" hidden>
       <div class="seg" role="group" aria-label="查看方式"><button type="button" data-m="all">總共</button><button type="button" data-m="year">每年</button><button type="button" data-m="month">每月</button><button type="button" data-m="day">每天</button><button type="button" data-m="boot">每次開機</button></div>
@@ -84,10 +85,12 @@
   const week = key => WD[new Date(key + "T12:00:00Z").getUTCDay()];
   const clock = t => { const x = new Date(t * 1000); return { md: x.getMonth() + 1 + "/" + x.getDate(), hm: pad(x.getHours()) + ":" + pad(x.getMinutes()) }; };
   const secs = apps => Object.values(apps).reduce((a, b) => a + b, 0);
-  function time(s) {
+  // exact：還在累積的時間顯示到秒，才看得出有在動
+  function time(s, exact) {
     const m = Math.round(s / 60), h = Math.floor(m / 60);
     if (!s) return "0 分";
     if (s < 60) return s + " 秒";
+    if (exact) { const H = Math.floor(s / 3600); return (H ? H + " 小時 " : "") + Math.floor(s % 3600 / 60) + " 分 " + s % 60 + " 秒"; }
     return h ? h + " 小時" + (m % 60 ? " " + m % 60 + " 分" : "") : m + " 分";
   }
   // 執行 Java 的程式只看得到執行環境的名稱
@@ -125,7 +128,9 @@
   }
 
   function draw() {
-    $("st").innerHTML = d.on ? '<span class="dot"></span>自動記錄中' : '<span class="dot off"></span>沒有在記錄，請重新開啟宅十三助手';
+    $("old").hidden = d.live;
+    const st = d.on ? '<span class="dot"></span>自動記錄中' : '<span class="dot off"></span>沒有在記錄，請重新開啟宅十三助手';
+    if ($("st").innerHTML !== st) $("st").innerHTML = st;
     const any = Object.keys(d.days).length + Object.keys(d.months).length > 0;
     $("data").hidden = !any;
     $("empty").hidden = any || !d.on;
@@ -149,11 +154,12 @@
     const by = {};
     Object.entries(cur.a).forEach(([e, s]) => { const n = nameOf(e); by[n] = (by[n] || 0) + s; });
     const all = Object.entries(by).sort((a, b) => b[1] - a[1]), sum = secs(cur.a);
+    const live = mode === "all" || cur.k === String(d.boot) || d.today.startsWith(cur.k);
     $("when").textContent = cur.w;
-    $("total").textContent = time(sum);
+    $("total").textContent = time(sum, live);
     const show = all.slice(0, 30), rest = all.length - show.length;
-    $("list").innerHTML = !all.length ? '<p class="empty">' + (cur.k === String(d.boot) ? "剛開始記，過一兩分鐘再回來看。" : "這段時間沒有紀錄。") + "</p>" :
-      "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([n, s]) => "<tr><td>" + esc(n) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
+    $("list").innerHTML = !all.length ? '<p class="empty">' + (cur.k === String(d.boot) ? "剛開始記，等一下就會出現。" : "這段時間沒有紀錄。") + "</p>" :
+      "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([n, s]) => "<tr><td>" + esc(n) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s, live) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
       (rest ? '<p class="small muted" style="margin-top:.7rem">另外 ' + rest + " 個程式沒有列出。</p>" : "");
   }
 
@@ -177,7 +183,7 @@
   function showTip(col) {
     hideTip();
     const x = shown.find(x => x.k === col.dataset.k), box = document.querySelector(".chart"), bar = col.firstChild;
-    tip = document.createElement("div"); tip.className = "tip";
+    tip = document.createElement("div"); tip.className = "tip"; tip.dataset.k = x.k;
     tip.textContent = x.w + "：" + time(secs(x.a));
     box.appendChild(tip);
     const b = box.getBoundingClientRect(), r = bar.getBoundingClientRect(), w = tip.offsetWidth / 2;
@@ -185,6 +191,9 @@
     tip.style.top = r.top - b.top - 6 + "px";
   }
   const plot = $("plot"), colOf = e => e.target.closest(".col");
+  let down = false;
+  addEventListener("pointerdown", () => { down = true; });
+  ["pointerup", "pointercancel", "blur"].forEach(n => addEventListener(n, () => { down = false; }));
   plot.addEventListener("mouseover", e => { const c = colOf(e); if (c) showTip(c); });
   plot.addEventListener("mouseleave", hideTip);
   plot.addEventListener("focusin", e => { const c = colOf(e); if (c && c.matches(":focus-visible")) showTip(c); });
@@ -216,15 +225,17 @@
       Object.keys(sum).forEach(e => { b.apps[e] = Math.max(b.apps[e] || 0, sum[e]); });
     }
     const now = JSON.stringify(d);
-    if (now === last) return;   // 沒變就不重畫
+    if (now === last || down) return;   // 沒變就不重畫。滑鼠按著時也不重畫，不然會點不到
     last = now;
-    const f = plot.contains(document.activeElement) && document.activeElement.dataset.k;
-    draw();
+    const t = tip && tip.dataset.k, f = plot.contains(document.activeElement) && document.activeElement.dataset.k;
+    hideTip(); draw();
+    const h = t && plot.querySelector('[data-k="' + t + '"]');
+    if (h) showTip(h);
     const c = f && plot.querySelector('[data-k="' + f + '"]');   // 重畫後把鍵盤停留的位置放回去
     if (c) c.focus({ preventScroll: true });
   }
   await load();
-  setInterval(() => { if (!document.hidden && !tip) load(); }, 5000);
+  setInterval(() => { if (!document.hidden) load(); }, 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 })();
 </script>
