@@ -7,7 +7,7 @@ Windows 桌面程式，開啟後直接載入 https://xuanyuan13tw.github.io/Pers
 - 沒網路時顯示「重新連線」畫面
 - 加上 `--widget` 參數會開「桌面精靈」（載入 widget.html），固定在螢幕右下角，可拖曳、置頂、收合，並能設定開機自動啟動
 - 桌面精靈設定：不透明度 30%～100%、鎖定（滑鼠穿透，點不到）、最上層、開機啟動；右下角通知區圖示也能切換，設定存在 HKCU\Software\ZhaiZhaiZai13
-- `--track`：背景記錄程式使用時間（usage.go、usagelog.go），沒有視窗，使用者在「程式使用時間」頁按開始記錄後才會跑，紀錄存在 %LOCALAPPDATA%\ZhaiZhaiZai13\usage.json
+- `--track`：背景記錄程式使用時間（usage.go、usagelog.go），沒有視窗，第一次打開主視窗就自動開始，使用者能在「程式使用時間」頁停止。每天、每月、每次開機分開記，紀錄存在 %LOCALAPPDATA%\ZhaiZhaiZai13\usage.json
 - `--off-timer`：倒數關機（shutdown.go、offstep.go），沒有視窗，倒數完或取消就結束
 
 建置（在 Linux 或 Windows 都行）：

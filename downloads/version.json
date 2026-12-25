@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 29,
-    "name": "測試版 4.7",
+    "version": 30,
+    "name": "測試版 4.8",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "1dd6597a4e9e9da0cd6330646fce1b3ffc6f6403dfcff737c45d6ed2fcc921c9",
-    "notes": "十三工具新增程式使用時間、倒數關機，更新前先試開新版"
+    "sha256": "9147a352690a6272a98e764787191c970317561e3e111d5aee13c975adfa5e35",
+    "notes": "程式使用時間自動記錄，分總共、每年、每月、每天、每次開機查看"
   },
   "android": {
     "versionCode": 67,

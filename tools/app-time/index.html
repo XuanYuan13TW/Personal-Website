@@ -17,12 +17,15 @@
     .dot { display: inline-block; width: 9px; height: 9px; margin-right: .45rem; background: #3fa35b; }
     .dot.off { background: #d9534f; }
     .say { margin-top: 1rem; line-height: 1.8; }
-    .seg { display: flex; gap: .4rem; margin-top: 1.4rem; }
+    .seg { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.4rem; }
     .seg button { font: inherit; font-size: .95rem; padding: .4rem 1rem; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
     .seg button.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
     .sum { margin-top: 1.1rem; }
     .sum b { display: block; font-size: clamp(1.7rem, 7vw, 2.3rem); line-height: 1.3; color: var(--accent); }
-    .chart { position: relative; margin-top: 1rem; padding-left: 3.2rem; }
+    .nav { display: flex; align-items: center; gap: .5rem; margin-top: 1rem; }
+    .nav .btn { padding: .25rem .8rem; font-size: 1.1rem; line-height: 1.4; }
+    .nav span { flex: 1; text-align: center; color: var(--muted); font-size: .9rem; }
+    .chart { position: relative; margin-top: 1rem; padding-left: 3.9rem; }
     .plot { position: relative; height: 150px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--muted); }
     .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); pointer-events: none; }
     .grid span { position: absolute; right: 100%; top: -.75em; margin-right: .5rem; font-size: .78rem; line-height: 1.5; color: var(--muted); white-space: nowrap; }
@@ -48,7 +51,7 @@
   </nav>
   <main>
     <h1>程式使用時間</h1>
-    <p class="muted">看你每天在哪些程式花了多久。紀錄只存在這台電腦，不會上傳。</p>
+    <p class="muted">看你在哪些程式花了多久。紀錄只存在這台電腦，不會上傳。</p>
     <div id="app"></div>
   </main>
 
@@ -61,75 +64,122 @@
   const WD = "日一二三四五六";
   app.innerHTML = `
     <div class="bar"><span class="st" id="st" role="status"></span><button type="button" class="btn" id="sw"></button><button type="button" class="btn" id="clr" hidden>清除紀錄</button></div>
-    <p class="say small muted" id="how">開機後會在背景記錄你正在用的程式，每 5 秒看一次最上面的視窗。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
+    <p class="say small muted">開機後自動在背景記錄你正在用的程式，每 5 秒看一次最上面的視窗。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
     <div id="data" hidden>
-      <div class="seg" role="group" aria-label="時間範圍"><button type="button" data-n="0">今天</button><button type="button" data-n="7">近 7 天</button><button type="button" data-n="30">近 30 天</button></div>
+      <div class="seg" role="group" aria-label="查看方式"><button type="button" data-m="all">總共</button><button type="button" data-m="year">每年</button><button type="button" data-m="month">每月</button><button type="button" data-m="day">每天</button><button type="button" data-m="boot">每次開機</button></div>
       <div class="sum"><span class="muted" id="when"></span><b id="total"></b></div>
-      <div class="chart"><div class="plot" id="plot"></div><div class="days" id="days"></div></div>
+      <div id="pick">
+        <div class="nav" id="nav"><button type="button" class="btn" id="older" aria-label="看更早的">‹</button><span id="span"></span><button type="button" class="btn" id="newer" aria-label="看更晚的">›</button></div>
+        <div class="chart"><div class="plot" id="plot"></div><div class="days" id="days"></div></div>
+      </div>
       <div id="list"></div>
     </div>
     <p class="empty" id="empty" hidden></p>`;
   const $ = id => document.getElementById(id);
 
-  let d = null, n = 7, sel = null;   // n：圖上幾天。sel：選了哪一天，空字串是看整段
-  // 「2026-12-25」前後幾天
+  let d = null, mode = "day", page = 0, sel = null;   // page：往前翻幾頁。sel：選了哪一條，null 是最新的
+  const pad = n => String(n).padStart(2, "0");
+  // 「2026-12-25」前後幾天、「2026-12」前後幾個月
   const shift = (key, n) => { const t = new Date(key + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const shiftMonth = (key, n) => { const m = +key.slice(0, 4) * 12 + +key.slice(5) - 1 + n; return Math.floor(m / 12) + "-" + pad(m % 12 + 1); };
   const label = key => +key.slice(5, 7) + "/" + +key.slice(8);
   const week = key => WD[new Date(key + "T12:00:00Z").getUTCDay()];
-  const sumDay = key => Object.values(d.days[key] || {}).reduce((a, b) => a + b, 0);
+  const clock = t => { const x = new Date(t * 1000); return { md: x.getMonth() + 1 + "/" + x.getDate(), hm: pad(x.getHours()) + ":" + pad(x.getMinutes()) }; };
+  const secs = apps => Object.values(apps).reduce((a, b) => a + b, 0);
   function time(s) {
     const m = Math.round(s / 60), h = Math.floor(m / 60);
     if (!s) return "0 分";
     if (m < 1) return "不到 1 分";
     return h ? h + " 小時" + (m % 60 ? " " + m % 60 + " 分" : "") : m + " 分";
   }
-  // 執行 Java、Python 的程式只看得到執行環境的名稱
+  // 執行 Java 的程式只看得到執行環境的名稱
   const SAME = { "javaw.exe": "Java（例如 Minecraft）", "explorer.exe": "檔案總管" };
   const nameOf = exe => SAME[exe] || d.names[exe] || exe.replace(/\.exe$/, "");
+  // 把某個月、某一年或全部加起來。太舊的日子只留每月合計，兩邊都要算
+  function use(prefix) {
+    const o = {};
+    [d.days, d.months].forEach(m => Object.keys(m).forEach(k => { if (k.startsWith(prefix)) Object.entries(m[k]).forEach(([e, s]) => { o[e] = (o[e] || 0) + s; }); }));
+    return o;
+  }
+
+  // 每種查看方式：這一頁有哪些長條，由舊到新。k 代號、a 用量、t 下面的字、s 小字、w 標題
+  // 視窗窄的時候少放一半，下面的字才不會疊在一起
+  const slim = matchMedia("(max-width: 700px)"), PER = { day: 14, month: 12, year: 10, boot: 10 };
+  slim.addEventListener("change", () => { page = 0; sel = null; if (d) draw(); });
+  function bars() {
+    const n = slim.matches ? PER[mode] / 2 : PER[mode], first = Object.keys(d.days).concat(mode === "day" ? [] : Object.keys(d.months)).sort()[0] || d.today, out = [];
+    let more = false;
+    if (mode === "boot") {
+      const end = d.boots.length - page * n;
+      more = end > n;
+      d.boots.slice(Math.max(0, end - n), end).forEach(b => {
+        const c = clock(b.at), e = clock(b.end), now = b.at === d.boot;
+        out.push({ k: String(b.at), a: b.apps, t: c.md, s: c.hm, w: (now ? "這次開機，" : "") + c.md + " " + c.hm + (now ? " 到現在" : " 到 " + (e.md === c.md ? "" : e.md + " ") + e.hm) });
+      });
+    } else for (let i = n - 1; i >= 0; i--) {
+      const back = -(page * n + i);
+      if (mode === "day") { const k = shift(d.today, back); out.push({ k, a: d.days[k] || {}, t: label(k), s: k === d.today ? "今天" : "週" + week(k), w: k === d.today ? "今天" : k.slice(0, 4) === d.today.slice(0, 4) ? label(k) + "（" + week(k) + "）" : k.slice(0, 4) + "/" + label(k) + "（" + week(k) + "）" }); }
+      if (mode === "month") { const k = shiftMonth(d.today.slice(0, 7), back); out.push({ k, a: use(k), t: +k.slice(5) + " 月", s: k.endsWith("-01") || i === n - 1 ? k.slice(0, 4) : "", w: k.slice(0, 4) + " 年 " + +k.slice(5) + " 月" }); }
+      if (mode === "year") { const k = String(+d.today.slice(0, 4) + back); if (k >= first.slice(0, 4)) out.push({ k, a: use(k), t: k, s: "", w: k + " 年" }); }
+      if (i === n - 1) more = first < (mode === "day" ? shift(d.today, back) : mode === "month" ? shiftMonth(d.today.slice(0, 7), back) : String(+d.today.slice(0, 4) + back));
+    }
+    return { out, more };
+  }
 
   function draw() {
-    $("st").innerHTML = d.on ? '<span class="dot"></span>記錄中' : '<span class="dot off"></span>沒有在記錄';
+    $("st").innerHTML = d.on ? '<span class="dot"></span>自動記錄中' : '<span class="dot off"></span>已停止記錄';
     $("sw").textContent = d.on ? "■ 停止記錄" : "▶ 開始記錄";
     $("sw").classList.toggle("primary", !d.on);
-    const any = Object.keys(d.days).length > 0;
+    const any = Object.keys(d.days).length + Object.keys(d.months).length > 0;
     $("clr").hidden = $("data").hidden = !any;
     $("empty").hidden = any || !d.on;
     $("empty").textContent = "開始記錄了，每分鐘更新一次。先去用你的電腦，等一下再回來看。";
     if (!any) return;
+    document.querySelectorAll(".seg button").forEach(b => { const on = b.dataset.m === mode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
 
-    const keys = Array.from({ length: n }, (_, i) => shift(d.today, i - n + 1));
-    if (sel !== "" && !keys.includes(sel)) sel = d.today;
-    const now = sel === d.today ? 0 : sel ? -1 : n;
-    document.querySelectorAll(".seg button").forEach(b => { const on = +b.dataset.n === now; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    let cur;
+    if (mode === "all") {
+      const k = Object.keys(d.days).concat(Object.keys(d.months)).sort()[0];
+      cur = { a: use(""), w: "從 " + k.slice(0, 4) + " 年 " + +k.slice(5, 7) + " 月" + (k.length > 7 ? " " + +k.slice(8) + " 日" : "") + "到現在" };
+    } else {
+      const { out, more } = bars();
+      cur = out.find(x => x.k === sel) || out[out.length - 1];
+      if (cur) chart(out, cur, more);
+    }
+    $("pick").hidden = mode === "all" || !cur;
+    if (!cur) { $("when").textContent = "每次開機"; $("total").textContent = "還沒有紀錄"; $("list").innerHTML = '<p class="empty">' + ("boot" in d ? "幾分鐘後再回來看。" : "請更新電腦版，更新後才會分開記每次開機。") + "</p>"; return; }
 
-    // 長條圖：每天總時間。刻度取整數小時
-    const vals = keys.map(sumDay), topH = Math.max(...vals) / 3600;
-    const step = [0.5, 1, 2, 3, 4, 6, 12].find(s => s * 2 >= topH) || 12, max = step * 2 * 3600;
-    const hot = key => !sel || key === sel;
-    $("plot").innerHTML = [2, 1].map(i => '<div class="grid" style="bottom:' + i * 50 + '%"><span>' + (step * i < 1 ? step * i * 60 + " 分" : step * i + " 小時") + "</span></div>").join("") +
-      keys.map((k, i) => '<button type="button" class="col' + (hot(k) ? " on" : "") + '" data-k="' + k + '" aria-label="' + label(k) + " 星期" + week(k) + "，" + time(vals[i]) + '"><i style="height:' + (vals[i] ? Math.max(1.5, vals[i] / max * 100) : 0) + '%"></i></button>').join("");
-    $("days").innerHTML = keys.map((k, i) => '<span class="' + (k === sel ? "on" : "") + '">' + (n === 7 ? label(k) + "<small>" + (k === d.today ? "今天" : "週" + week(k)) + "</small>" : (n - 1 - i) % 5 === 0 ? label(k) : "") + "</span>").join("");
-
-    // 排行
-    const use = {};
-    (sel ? [sel] : keys).forEach(k => Object.entries(d.days[k] || {}).forEach(([e, s]) => { use[e] = (use[e] || 0) + s; }));
-    const all = Object.entries(use).sort((a, b) => b[1] - a[1]), sum = all.reduce((a, x) => a + x[1], 0);
-    $("when").textContent = sel ? (sel === d.today ? "今天" : label(sel) + "（" + week(sel) + "）") : "近 " + n + " 天，平均每天 " + time(sum / (keys.filter(k => d.days[k]).length || 1));
+    const all = Object.entries(cur.a).sort((a, b) => b[1] - a[1]), sum = secs(cur.a);
+    $("when").textContent = cur.w;
     $("total").textContent = time(sum);
     const show = all.filter(x => x[1] >= 60).slice(0, 30), rest = all.length - show.length;
-    $("list").innerHTML = !all.length ? '<p class="empty">這天沒有紀錄。</p>' :
+    $("list").innerHTML = !all.length ? '<p class="empty">這段時間沒有紀錄。</p>' :
       "<table><tr><th>程式</th><th>時間</th><th>占比</th></tr>" + show.map(([e, s]) => "<tr><td>" + esc(nameOf(e)) + '<span class="meter" style="width:' + Math.max(1, s / all[0][1] * 100) + '%"></span></td><td>' + time(s) + "</td><td>" + (s / sum < .01 ? "<1" : Math.round(s / sum * 100)) + "%</td></tr>").join("") + "</table>" +
       (rest ? '<p class="small muted" style="margin-top:.7rem">另外 ' + rest + " 個程式" + (show.length < 30 ? "用不到 1 分鐘" : "沒有列出") + "。</p>" : "");
   }
 
-  // 滑到長條上顯示那天的時間
+  // 長條圖：刻度取好讀的整數
+  let shown = [];
+  function chart(out, cur, more) {
+    shown = out;
+    const vals = out.map(x => secs(x.a)), top = Math.max(...vals) / 3600;
+    const step = [.25, .5, 1, 2, 3, 4, 6, 12, 25, 50, 100, 150, 200, 300, 400, 500, 1000, 2000].find(s => s * 2 >= top) || 4500, max = step * 2 * 3600;
+    $("plot").innerHTML = [2, 1].map(i => '<div class="grid" style="bottom:' + i * 50 + '%"><span>' + (step * i < 1 ? step * i * 60 + " 分" : step * i + " 小時") + "</span></div>").join("") +
+      out.map((x, i) => '<button type="button" class="col' + (x === cur ? " on" : "") + '" data-k="' + x.k + '" aria-label="' + x.w + "，" + time(vals[i]) + '"' + (x === cur ? ' aria-current="true"' : "") + '><i style="height:' + (vals[i] ? Math.max(1.5, vals[i] / max * 100) : 0) + '%"></i></button>').join("");
+    $("days").innerHTML = out.map(x => '<span class="' + (x === cur ? "on" : "") + '">' + x.t + "<small>" + x.s + "</small></span>").join("");
+    $("nav").hidden = !more && !page;
+    $("older").disabled = !more; $("newer").disabled = !page;
+    $("span").textContent = mode === "boot" ? out[0].t + " ～ " + out[out.length - 1].t : out[0].k.replace(/-0?/g, "/") + " ～ " + out[out.length - 1].k.replace(/-0?/g, "/");
+  }
+
+  // 滑到長條上顯示時間
   let tip = null;
   const hideTip = () => { if (tip) { tip.remove(); tip = null; } };
   function showTip(col) {
     hideTip();
-    const k = col.dataset.k, box = document.querySelector(".chart"), bar = col.firstChild;
+    const x = shown.find(x => x.k === col.dataset.k), box = document.querySelector(".chart"), bar = col.firstChild;
     tip = document.createElement("div"); tip.className = "tip";
-    tip.textContent = label(k) + "（" + week(k) + "）" + time(sumDay(k));
+    tip.textContent = x.w + "：" + time(secs(x.a));
     box.appendChild(tip);
     const b = box.getBoundingClientRect(), r = bar.getBoundingClientRect(), w = tip.offsetWidth / 2;
     tip.style.left = Math.min(b.width - w, Math.max(w, r.left + r.width / 2 - b.left)) + "px";
@@ -140,18 +190,19 @@
   plot.addEventListener("mouseleave", hideTip);
   plot.addEventListener("focusin", e => { const c = colOf(e); if (c && c.matches(":focus-visible")) showTip(c); });
   plot.addEventListener("focusout", hideTip);
-  // 點長條看那一天，再點一次回到整段
   plot.addEventListener("click", e => {
     const c = colOf(e); if (!c) return;
-    const k = c.dataset.k;
-    sel = sel === k ? "" : k;
+    sel = c.dataset.k;
     hideTip(); draw();
-    plot.querySelector('[data-k="' + k + '"]').focus({ preventScroll: true });
+    plot.querySelector('[data-k="' + sel + '"]').focus({ preventScroll: true });
   });
-  document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { n = +b.dataset.n || 7; sel = +b.dataset.n ? "" : d.today; draw(); }));
+  document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { mode = b.dataset.m; page = 0; sel = null; draw(); }));
+  $("older").addEventListener("click", () => { page++; sel = null; draw(); });
+  $("newer").addEventListener("click", () => { page--; sel = null; draw(); });
 
   async function load() {
     try { d = await window.zzUsage(); } catch (e) { $("st").textContent = "讀取失敗，請重新整理。"; return; }
+    d.months = d.months || {}; d.boots = d.boots || [];   // 測試版 4.7 還沒有這兩項
     draw();
   }
   $("sw").addEventListener("click", async () => {
@@ -161,6 +212,7 @@
   $("clr").addEventListener("click", async () => {
     if (!await zzAsk("清除全部使用紀錄嗎？", "清掉後救不回來。", "清除")) return;
     if (!await window.zzUsageClear()) { $("st").textContent = "沒有清掉，請再按一次。"; return; }
+    page = 0; sel = null;
     load();
   });
   await load();

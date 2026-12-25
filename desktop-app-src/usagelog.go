@@ -8,22 +8,60 @@ import (
 	"time"
 )
 
-const usageKeep = 400 // 最多留幾天
+const (
+	usageKeep = 400 // 每天的明細留幾天，更早的併進那個月
+	bootKeep  = 200 // 留最近幾次開機
+)
+
+type appSecs map[string]int // 程式檔名（小寫）→ 秒數
+
+type bootUse struct {
+	At   int64   `json:"at"`  // 登入 Windows 的時間
+	End  int64   `json:"end"` // 最後一次記到的時間
+	Apps appSecs `json:"apps"`
+}
 
 type usageLog struct {
-	Days  map[string]map[string]int `json:"days"`  // 日期 → 程式檔名（小寫）→ 秒數
-	Names map[string]string         `json:"names"` // 程式檔名 → 顯示名稱
+	Days   map[string]appSecs `json:"days"`   // 日期 → 用量
+	Months map[string]appSecs `json:"months"` // 已經沒有每天明細的月份 → 用量
+	Boots  []bootUse          `json:"boots"`  // 由舊到新
+	Names  map[string]string  `json:"names"`  // 程式檔名 → 顯示名稱
 }
 
 func newUsage() *usageLog {
-	return &usageLog{Days: map[string]map[string]int{}, Names: map[string]string{}}
+	return &usageLog{Days: map[string]appSecs{}, Months: map[string]appSecs{}, Boots: []bootUse{}, Names: map[string]string{}}
 }
 
-func (u *usageLog) add(day, exe, name string, sec int) {
-	if u.Days[day] == nil {
-		u.Days[day] = map[string]int{}
+func addSecs(m map[string]appSecs, key string, apps appSecs) {
+	if m[key] == nil {
+		m[key] = appSecs{}
 	}
-	u.Days[day][exe] += sec
+	for exe, sec := range apps {
+		m[key][exe] += sec
+	}
+}
+
+func (u *usageLog) addBoot(b bootUse) {
+	for i := len(u.Boots) - 1; i >= 0; i-- {
+		if o := &u.Boots[i]; o.At == b.At {
+			o.End = max(o.End, b.End)
+			for exe, sec := range b.Apps {
+				o.Apps[exe] += sec
+			}
+			return
+		}
+	}
+	apps := appSecs{}
+	for exe, sec := range b.Apps {
+		apps[exe] = sec
+	}
+	u.Boots = append(u.Boots, bootUse{b.At, b.End, apps})
+}
+
+// 記一筆：這次開機（boot）、現在（now）在用 exe，用了 sec 秒
+func (u *usageLog) add(boot int64, now time.Time, exe, name string, sec int) {
+	addSecs(u.Days, now.Format(time.DateOnly), appSecs{exe: sec})
+	u.addBoot(bootUse{boot, now.Unix(), appSecs{exe: sec}})
 	if name != "" {
 		u.Names[exe] = name
 	}
@@ -39,9 +77,14 @@ func loadUsage(path string) (*usageLog, error) {
 		return nil, err
 	}
 	u := newUsage()
-	if json.Unmarshal(b, u) != nil || u.Days == nil || u.Names == nil {
+	if json.Unmarshal(b, u) != nil || u.Days == nil || u.Months == nil || u.Names == nil {
 		_ = os.Rename(path, path+".bad")
 		return newUsage(), nil
+	}
+	for i := range u.Boots {
+		if u.Boots[i].Apps == nil {
+			u.Boots[i].Apps = appSecs{}
+		}
 	}
 	return u, nil
 }
@@ -53,15 +96,23 @@ func mergeUsage(path string, add *usageLog, now time.Time) error {
 		return err
 	}
 	for day, apps := range add.Days {
-		for exe, sec := range apps {
-			u.add(day, exe, add.Names[exe], sec)
-		}
+		addSecs(u.Days, day, apps)
+	}
+	for _, b := range add.Boots {
+		u.addBoot(b)
+	}
+	for exe, name := range add.Names {
+		u.Names[exe] = name
 	}
 	oldest := now.AddDate(0, 0, -usageKeep).Format(time.DateOnly)
-	for day := range u.Days {
+	for day, apps := range u.Days {
 		if day < oldest {
+			addSecs(u.Months, day[:min(7, len(day))], apps)
 			delete(u.Days, day)
 		}
+	}
+	if n := len(u.Boots) - bootKeep; n > 0 {
+		u.Boots = u.Boots[n:]
 	}
 	b, err := json.Marshal(u)
 	if err != nil {
