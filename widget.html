@@ -91,6 +91,64 @@
   .wx-legend { text-align: right; font-size: 10px; color: #8ecae6; opacity: .85; margin-top: 2px; }
   .wx-week .p { color: #8ecae6; font-size: 11px; text-align: right; }
   .wx-foot { margin-top: 4px; color: var(--muted); font-size: 10px; }
+
+  /* ===== 像素風格（一般風格的在 css/shape.css）：像素字、直角、三角角塊、L 角框，跟主視窗同一套 ===== */
+  html[data-style="pixel"] .mono, html[data-style="pixel"] .bar .ttl, html[data-style="pixel"] .clock .d, html[data-style="pixel"] .hol, html[data-style="pixel"] .hol .n, html[data-style="pixel"] .tabs button, html[data-style="pixel"] .btns button, html[data-style="pixel"] .cal-h b, html[data-style="pixel"] .cal-h button, html[data-style="pixel"] .wk span,
+  html[data-style="pixel"] .cd-in label, html[data-style="pixel"] .cd-in input, html[data-style="pixel"] .info, html[data-style="pixel"] .set-lab, html[data-style="pixel"] .set-check, html[data-style="pixel"] .wx-pick select, html[data-style="pixel"] #wxText, html[data-style="pixel"] .wx-st b, html[data-style="pixel"] .hol b, html[data-style="pixel"] .set-lab b { font-family: var(--px-font); font-weight: 400 !important; }
+  html[data-style="pixel"] body { background-size: 12px 12px; }
+  html[data-style="pixel"] .bar { position: relative; height: 36px; border-bottom: 1px solid rgba(245,222,179,.45); }
+  html[data-style="pixel"] .bar::after { content: ""; position: absolute; left: 0; bottom: -4px; width: 96px; height: 3px; background: repeating-linear-gradient(90deg, #F5DEB3 0 6px, transparent 6px 9px); }
+  html[data-style="pixel"] .bar .ttl { font-size: 14px; }
+  html[data-style="pixel"] .bar .ttl::before { content: "> "; }
+  html[data-style="pixel"] .bar button { font-size: 0; display: inline-flex; align-items: center; justify-content: center; }
+  body:not(.in-app) .bar .app-only { display: none !important; }
+  html[data-style="pixel"] .bar button::before { content: ""; width: 13.5px; height: 13.5px; background: currentColor; -webkit-mask: var(--i) center / 100% 100% no-repeat; mask: var(--i) center / 100% 100% no-repeat; }
+  html[data-style="pixel"] #wSet { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h1v1h-1zM2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM1 2h7v1h-7zM2 3h2v1h-2zM5 3h2v1h-2zM0 4h3v1h-3zM6 4h3v1h-3zM2 5h2v1h-2zM5 5h2v1h-2zM1 6h7v1h-7zM2 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM4 8h1v1h-1z'/%3E%3C/svg%3E"); }
+  html[data-style="pixel"] #wPin { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h5v1h-5zM3 1h3v1h-3zM3 2h3v1h-3zM3 3h3v1h-3zM1 4h7v1h-7zM1 5h7v1h-7zM4 6h1v1h-1zM4 7h1v1h-1zM4 8h1v1h-1z'/%3E%3C/svg%3E"); }
+  html[data-style="pixel"] #wFold { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M1 6h7v1h-7zM1 7h7v1h-7z'/%3E%3C/svg%3E"); }
+  html[data-style="pixel"] #wClose { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h2v1h-2zM6 1h2v1h-2zM1 2h3v1h-3zM5 2h3v1h-3zM2 3h5v1h-5zM3 4h3v1h-3zM2 5h5v1h-5zM1 6h3v1h-3zM5 6h3v1h-3zM1 7h2v1h-2zM6 7h2v1h-2z'/%3E%3C/svg%3E"); }
+  html[data-style="pixel"] .collapsed #wFold { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h7v1h-7zM1 2h7v1h-7zM1 3h1v1h-1zM7 3h1v1h-1zM1 4h1v1h-1zM7 4h1v1h-1zM1 5h1v1h-1zM7 5h1v1h-1zM1 6h1v1h-1zM7 6h1v1h-1zM1 7h7v1h-7z'/%3E%3C/svg%3E"); }
+  html[data-style="pixel"] .clock { position: relative; margin: 12px 10px 8px; padding: 4px 5px 2px; border: 4px solid transparent; outline: 1px solid rgba(245,222,179,.4); outline-offset: -1px; background-color: rgba(9,20,33,.9); }
+  html[data-style="pixel"] .clock::before { content: "[SYS.CLOCK]"; position: absolute; top: -12px; right: 18px; padding: 0 5px; background: #0D1B2A; color: #F5DEB3; font: 12px/16px var(--px-font); letter-spacing: .1em; }
+  html[data-style="pixel"] .clock .t { font-size: 48px; line-height: 46px; letter-spacing: .03em; }
+  html[data-style="pixel"] .clock .d { color: rgba(255,255,255,.75); }
+  html[data-style="pixel"] .hol { border-radius: 0; padding: 4px 10px; border-left: 4px solid #f1c40f; }
+  html[data-style="pixel"] .hol .n { font-size: 24px; line-height: 1; }
+  html[data-style="pixel"] .tabs { padding: 0; gap: 4px; background: none; border: none; border-bottom: 2px solid #F5DEB3; }
+  html[data-style="pixel"] .tabs button { font-size: 14px; padding: 4px 0; background: rgba(245,222,179,.09); color: rgba(255,255,255,.75); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px); }
+  html[data-style="pixel"] .tabs button.active { background: #F5DEB3; color: #0D1B2A; }
+  /* 外框畫在背景層：內容捲動時角塊留在原位，4px 的透明邊框讓捲動的字不會壓到下緣的短線 */
+  html[data-style="pixel"] .panel, html[data-style="pixel"] .clock { background-repeat: no-repeat; background-origin: border-box; background-image:
+      linear-gradient(135deg, #F5DEB3 9px, transparent 9.5px), linear-gradient(-45deg, #F5DEB3 9px, transparent 9.5px),
+      linear-gradient(#F5DEB3, #F5DEB3), linear-gradient(#F5DEB3, #F5DEB3), linear-gradient(#F5DEB3, #F5DEB3), linear-gradient(#F5DEB3, #F5DEB3),
+      repeating-linear-gradient(90deg, #F5DEB3 0 3px, transparent 3px 6px);
+    background-size: 18px 18px, 18px 18px, 12px 3px, 3px 12px, 12px 3px, 3px 12px, 48px 3px;
+    background-position: left top, right bottom, right top, right top, left bottom, left bottom, 22px 100%; }
+  html[data-style="pixel"] .panel { margin: 8px 10px 10px; padding: 6px 6px 4px; border: 4px solid transparent; outline: 1px solid rgba(245,222,179,.4); outline-offset: -1px; background-color: rgba(9,20,33,.9); }
+  html[data-style="pixel"] .big { font-size: 48px; line-height: 1.1; letter-spacing: .02em; margin: 6px 0 10px; }
+  html[data-style="pixel"] .btns button { font-size: 16px; padding: 6px 0; border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+  html[data-style="pixel"] .laps { font-size: 14px; }
+  html[data-style="pixel"] .cd-in label { font-size: 14px; }
+  html[data-style="pixel"] .cd-in input { width: 60px; padding-left: 16px; font-size: 24px; border-radius: 0; }
+  html[data-style="pixel"] .cal-h b { font-size: 16px; }
+  html[data-style="pixel"] .cal-h button, html[data-style="pixel"] .days button { border-radius: 0; }
+  html[data-style="pixel"] .days button { height: 26px; }
+  html[data-style="pixel"] .days span { height: 28px; }
+  html[data-style="pixel"] .wk span { font-size: 12px; }
+  html[data-style="pixel"] .days button.today { box-shadow: none; border: 1px solid #F5DEB3; background: linear-gradient(135deg, #F5DEB3 5px, transparent 5.5px), linear-gradient(-45deg, #F5DEB3 5px, transparent 5.5px); }
+  html[data-style="pixel"] .days button.named::after { width: 4px; height: 4px; margin-left: -2px; bottom: 2px; border-radius: 0; }
+  html[data-style="pixel"] .info { font-size: 14px; margin-top: 1px; line-height: 20px; }
+  html[data-style="pixel"] .cal-h { margin-bottom: 0; }
+  html[data-style="pixel"] .wk span { line-height: 16px; }
+  html[data-style="pixel"] .wx-pick select { font-size: 14px; border-radius: 0; }
+  html[data-style="pixel"] .wx-now .mono { font-size: 36px; }
+  html[data-style="pixel"] .wx-now { margin: 3px 0; }
+  html[data-style="pixel"] .wx-pick select { padding: 1px 4px; }
+  html[data-style="pixel"] .wx-week { margin-top: 3px; }
+  html[data-style="pixel"] .wx-week div { padding: 0 2px; }
+  html[data-style="pixel"] #wxText { font-size: 16px; }
+  html[data-style="pixel"] .wx-st div { border-radius: 0; }
+  html[data-style="pixel"] .wx-st b { font-size: 14px; }
 </style>
     <script src="js/theme.js?v=20261225e"></script>
 </head>
