@@ -21,23 +21,16 @@ const (
 	trackAsk       = "ZhaiZhaiZai13TrackAsk" // 頁面開著，請背景程序馬上存檔
 	trackStep      = 5 * time.Second
 	wsExNoActivate = 0x08000000
-	trackIdle      = 5 * 60 * 1000 // 沒碰鍵盤滑鼠超過 5 分鐘就當成離開（毫秒）
 )
 
 var (
-	kernel32             = windows.NewLazySystemDLL("kernel32.dll")
-	powrprof             = windows.NewLazySystemDLL("powrprof.dll")
 	wtsapi32             = windows.NewLazySystemDLL("wtsapi32.dll")
 	procWTSQuery         = wtsapi32.NewProc("WTSQuerySessionInformationW")
 	procWTSFree          = wtsapi32.NewProc("WTSFreeMemory")
-	procGetLastInput     = user32.NewProc("GetLastInputInfo")
 	procGetWindowPid     = user32.NewProc("GetWindowThreadProcessId")
 	procGetWindow        = user32.NewProc("GetWindow")
 	procGetTextLength    = user32.NewProc("GetWindowTextLengthW")
 	procDwmGetWindowAttr = dwmapi.NewProc("DwmGetWindowAttribute")
-	procGetTickCount     = kernel32.NewProc("GetTickCount")
-	procNotifyState      = shell32.NewProc("SHQueryUserNotificationState")
-	procPowerInformation = powrprof.NewProc("CallNtPowerInformation")
 )
 
 func usagePath() string { return filepath.Join(dataDir(""), "usage.json") }
@@ -75,35 +68,6 @@ func startTrack() bool {
 		restartSelf("--track")
 	}
 	return first
-}
-
-// 沒碰鍵盤滑鼠多久了（毫秒）
-func idleMs() uint32 {
-	li := struct{ size, tick uint32 }{size: 8}
-	if r, _, _ := procGetLastInput.Call(uintptr(unsafe.Pointer(&li))); r == 0 {
-		return 0
-	}
-	now, _, _ := procGetTickCount.Call()
-	return uint32(now) - li.tick
-}
-
-// 人還在電腦前面嗎。看影片、全螢幕遊戲（例如用手把）沒碰鍵盤滑鼠也算
-func present() bool {
-	var st uint32
-	if r, _, _ := procNotifyState.Call(uintptr(unsafe.Pointer(&st))); r == 0 {
-		switch st {
-		case 1: // 鎖定、螢幕保護程式、切換到別的使用者
-			return false
-		case 2, 3, 4: // 全螢幕程式、全螢幕遊戲、簡報
-			return true
-		}
-	}
-	if idleMs() < trackIdle {
-		return true
-	}
-	var es uint32 // 有程式要求螢幕保持開著，例如正在播影片
-	r, _, _ := procPowerInformation.Call(16, 0, 0, uintptr(unsafe.Pointer(&es)), 4)
-	return r == 0 && es&2 != 0
 }
 
 // 系統回呼的名額有限而且不會釋放，只建一次重複用（只有 --track 的迴圈會用到）
@@ -288,7 +252,7 @@ func runTrack() {
 		} else {
 			prev = prev.Add(time.Duration(sec) * time.Second)
 		}
-		if sec > 0 && present() {
+		if sec > 0 {
 			open, pids := map[string]string{}, map[uint32]string{}
 			for _, h := range openWindows() {
 				exe, path, pid := windowExe(h, was)

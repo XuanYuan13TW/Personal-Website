@@ -63,7 +63,7 @@
   app.innerHTML = `
     <p class="st" id="st" role="status"></p>
     <p class="say small" id="old" hidden>你的電腦版還沒更新，時間一分鐘才會動一次。關掉宅十三助手再開，右下角跳出更新提示時點下去。</p>
-    <p class="say small muted">開機後自動在背景記錄，每 5 秒看一次。程式只要開著視窗就累積時間，縮小或被蓋住也算。上面的大字是你用電腦的時間，占比是程式開著的比例。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
+    <p class="say small muted">開機後自動在背景記錄，每 5 秒看一次。程式只要開著視窗就累積時間，縮小或被蓋住也算。上面的大字是電腦開著的時間，占比是程式開著的比例。人離開也照算，電腦睡眠時不算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
     <div id="data" hidden>
       <div class="seg" role="group" aria-label="查看方式"><button type="button" data-m="all">總共</button><button type="button" data-m="year">每年</button><button type="button" data-m="month">每月</button><button type="button" data-m="day">每天</button><button type="button" data-m="boot">每次開機</button></div>
       <div class="sum"><span class="muted" id="when"></span><b id="total"></b></div>
@@ -84,7 +84,7 @@
   const label = key => +key.slice(5, 7) + "/" + +key.slice(8);
   const week = key => WD[new Date(key + "T12:00:00Z").getUTCDay()];
   const clock = t => { const x = new Date(t * 1000); return { md: x.getMonth() + 1 + "/" + x.getDate(), hm: pad(x.getHours()) + ":" + pad(x.getMinutes()) }; };
-  // 好幾個程式同時累積，所以「*」另外記用電腦的時間。測試版 4.12 以前沒有這項，加起來就是總時間
+  // 好幾個程式同時累積，所以「*」另外記電腦開著的時間。測試版 4.12 以前沒有這項，加起來就是總時間
   const secs = apps => "*" in apps ? apps["*"] : Object.values(apps).reduce((a, b) => a + b, 0);
   const merge = (o, apps) => { const n = secs(o) + secs(apps); Object.entries(apps).forEach(([e, s]) => { o[e] = (o[e] || 0) + s; }); o["*"] = n; };
   // exact：還在累積的時間顯示到秒，才看得出有在動
