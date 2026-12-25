@@ -7,16 +7,14 @@
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
   <script src="../../js/theme.js?v=20261225f"></script>
-  <script src="../../js/ask.js?v=20261225b"></script>
   <script src="../../js/exe-only.js?v=20261225a"></script>
   <style>
     main { max-width: 720px; }
     #openWidgetBtn { display: none !important; }   /* 電腦版左下的按鈕會蓋住清單 */
-    .bar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
-    .bar .st { flex: 1; min-width: 12em; }
+    .st { margin-top: 1rem; }
     .dot { display: inline-block; width: 9px; height: 9px; margin-right: .45rem; background: #3fa35b; }
     .dot.off { background: #d9534f; }
-    .say { margin-top: 1rem; line-height: 1.8; }
+    .say { margin-top: .5rem; line-height: 1.8; }
     .seg { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.4rem; }
     .seg button { font: inherit; font-size: .95rem; padding: .4rem 1rem; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
     .seg button.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
@@ -63,7 +61,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const WD = "日一二三四五六";
   app.innerHTML = `
-    <div class="bar"><span class="st" id="st" role="status"></span><button type="button" class="btn" id="sw"></button><button type="button" class="btn" id="clr" hidden>清除紀錄</button></div>
+    <p class="st" id="st" role="status"></p>
     <p class="say small muted">開機後自動在背景記錄你正在用的程式，每 5 秒看一次最上面的視窗。離開電腦 5 分鐘後暫停，看影片和全螢幕遊戲照算。只記程式名稱和時間，不記視窗標題、網址和你打的字。</p>
     <div id="data" hidden>
       <div class="seg" role="group" aria-label="查看方式"><button type="button" data-m="all">總共</button><button type="button" data-m="year">每年</button><button type="button" data-m="month">每月</button><button type="button" data-m="day">每天</button><button type="button" data-m="boot">每次開機</button></div>
@@ -127,11 +125,9 @@
   }
 
   function draw() {
-    $("st").innerHTML = d.on ? '<span class="dot"></span>自動記錄中' : '<span class="dot off"></span>已停止記錄';
-    $("sw").textContent = d.on ? "■ 停止記錄" : "▶ 開始記錄";
-    $("sw").classList.toggle("primary", !d.on);
+    $("st").innerHTML = d.on ? '<span class="dot"></span>自動記錄中' : '<span class="dot off"></span>沒有在記錄，請重新開啟宅十三助手';
     const any = Object.keys(d.days).length + Object.keys(d.months).length > 0;
-    $("clr").hidden = $("data").hidden = !any;
+    $("data").hidden = !any;
     $("empty").hidden = any || !d.on;
     $("empty").textContent = "開始記錄了，每分鐘更新一次。先去用你的電腦，等一下再回來看。";
     if (!any) return;
@@ -201,22 +197,15 @@
   $("newer").addEventListener("click", () => { page--; sel = null; draw(); });
 
   async function load() {
-    try { d = await window.zzUsage(); } catch (e) { $("st").textContent = "讀取失敗，請重新整理。"; return; }
+    try {
+      d = await window.zzUsage();
+      if (!d.on && window.zzUsageOn && await window.zzUsageOn(true)) d.on = true;   // 測試版 4.8 以前能停止記錄，停過的在這裡打開
+    } catch (e) { $("st").textContent = "讀取失敗，請重新整理。"; return; }
     d.months = d.months || {}; d.boots = d.boots || [];   // 測試版 4.7 還沒有這兩項
     // 剛開機還沒存到第一筆，先放一條 0，才不會看到上次開機的時間。讀不到登入時間時 boot 會是現在，就不放
     if (d.boot && Date.now() / 1000 - d.boot > 5 && !d.boots.some(b => b.at === d.boot)) d.boots.push({ at: d.boot, end: d.boot, apps: {} });
     draw();
   }
-  $("sw").addEventListener("click", async () => {
-    $("sw").disabled = true;
-    try { await window.zzUsageOn(!d.on); await load(); } finally { $("sw").disabled = false; }
-  });
-  $("clr").addEventListener("click", async () => {
-    if (!await zzAsk("清除全部使用紀錄嗎？", "清掉後救不回來。", "清除")) return;
-    if (!await window.zzUsageClear()) { $("st").textContent = "沒有清掉，請再按一次。"; return; }
-    page = 0; sel = null;
-    load();
-  });
   await load();
   setInterval(() => { if (!document.hidden && !tip) load(); }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });

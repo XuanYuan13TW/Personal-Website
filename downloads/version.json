@@ -1,9 +1,9 @@
 {
   "windows": {
-    "version": 30,
-    "name": "測試版 4.8",
+    "version": 31,
+    "name": "測試版 4.9",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "9147a352690a6272a98e764787191c970317561e3e111d5aee13c975adfa5e35",
+    "sha256": "3d23abd06bb312ab809d741d2006de0df8c185db14f9411f0165e992eac3695f",
     "notes": "程式使用時間自動記錄，分總共、每年、每月、每天、每次開機查看"
   },
   "android": {
