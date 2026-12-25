@@ -23,7 +23,7 @@ import java.net.URL;
 import java.security.MessageDigest;
 
 /**
- * 自動更新：開 App 時讀網站上的 downloads/version.json，有新版就在背景下載 APK、核對 SHA-256，
+ * 自動更新：每次開 App 都讀網站上的 downloads/version.json，有新版就在背景下載 APK、核對 SHA-256，
  * 再交給系統的 PackageInstaller 安裝。
  * Android 12 以上，而且目前這版是由 App 自己裝的，就能不跳確認直接更新（在 App 退到背景時才裝，避免畫面突然關掉）。
  * 其他情況（例如第一次從瀏覽器下載安裝的版本）會跳出系統的「要更新這個應用程式嗎？」，按一下安裝即可。
@@ -58,19 +58,17 @@ public class Updater extends BroadcastReceiver {
         }
     }
 
-    /** 開 App 時呼叫：背景檢查並下載（30 分鐘內查過就略過） */
+    /** 每次開 App、從背景切回來都呼叫：背景檢查，有新版就下載 */
     static void check(final Activity a) {
         if (busy) return;
-        if (ready != null) { prompt(a.getApplicationContext()); return; }
         final Context app = a.getApplicationContext();
-        android.content.SharedPreferences p = app.getSharedPreferences("app", Context.MODE_PRIVATE);
-        long now = System.currentTimeMillis();
-        if (now - p.getLong("upd_checked", 0) < 30 * 60 * 1000L) return;
-        p.edit().putLong("upd_checked", now).apply();
         busy = true;
         new Thread(new Runnable() {
             public void run() {
-                try { runCheck(app, false); } finally { busy = false; }
+                try {
+                    // 沒網路，但之前已經下載好：照樣問
+                    if (runCheck(app, false) < 0 && ready != null) prompt(app);
+                } finally { busy = false; }
             }
         }).start();
     }
@@ -86,7 +84,6 @@ public class Updater extends BroadcastReceiver {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    app.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putLong("upd_checked", System.currentTimeMillis()).apply();
                     int r = runCheck(app, true);
                     if (r == 0) report.say("目前已是最新內容");
                     else if (r == 1) report.say("測試版有新內容，請在跳出的視窗按「更新」");
@@ -110,8 +107,10 @@ public class Updater extends BroadcastReceiver {
             String sha = an.getString("sha256").toLowerCase();
             File f = new File(app.getCacheDir(), "update.apk");
             if (!(f.exists() && sha.equals(sha256(f)))) {
-                download(url, f);
-                if (!sha.equals(sha256(f))) { f.delete(); return -1; }
+                // 先下載到別的檔名，核對過才換上，不會動到正在安裝的檔
+                File tmp = new File(app.getCacheDir(), "update.tmp");
+                download(url, tmp);
+                if (!sha.equals(sha256(tmp)) || !tmp.renameTo(f)) { tmp.delete(); return -1; }
             }
             readyName = an.optString("versionName", "");
             ready = f;
@@ -183,6 +182,7 @@ public class Updater extends BroadcastReceiver {
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 /* FLAG_MUTABLE */ : 0);
             s.commit(PendingIntent.getBroadcast(c, id, cb, flags).getIntentSender());
             s.close();
+            agreed = false;   // 這次的同意用掉了，按取消後不會在背景又跳出來
         } catch (Exception e) {
             ready = f;
         }
