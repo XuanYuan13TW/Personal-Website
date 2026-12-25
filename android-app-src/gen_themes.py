@@ -5,7 +5,10 @@
 
 像素風處理：桌面不會載入 App 的字型，所以把版面裡的 TextView 換成 ImageView，字由 Px.java 畫成圖。
 每個 ImageView 原本的字、顏色、大小寫進 PxT.java（第三個參數指定的資料夾）。會走的時間外面加一層點陣格線。
-外框、按鈕、今天的底是九宮格圖（px_*.9.png），四角用階梯切掉，桌面把小工具裁成圓角也看得到。"""
+外框、按鈕、今天的底是九宮格圖（px_*.9.png），四角用階梯切掉，桌面把小工具裁成圓角也看得到。
+
+一般風格（網站配色旁的切換按鈕，存在 prefs 的 style）：同一份版面再產生一套，檔名結尾多 _n，
+外框換成平滑斜角的 nm_*.9.png，拿掉點陣格線，字由 Px.java 改用系統字體畫。"""
 import os, re, shutil, sys
 import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
@@ -108,10 +111,36 @@ def pixel_art(k, P):
     t.save(f"{out}/drawable-xxhdpi/px_dash_t{suf}.png")
     open(f"{out}/drawable/px_dash{suf}.xml", "w").write('<?xml version="1.0" encoding="utf-8"?>\n<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/px_dash_t%s" android:tileMode="repeat" />\n' % suf)
 
-pixel_art(None, BASE)
+def smooth_art(k, P):
+    """一般風格的外框、按鈕：斜角、平滑邊。用四倍大小畫再縮小。"""
+    suf = "" if k is None else "_" + k
+    bg, ac = P["bg"], P["accent"]; Q = 4 * D
+    def shape(size, *polys):
+        im = Image.new("RGBA", (size * Q, size * Q), polys[0][1] + (0,)); d = ImageDraw.Draw(im)
+        for pts, c in polys: d.polygon([(x * Q, y * Q) for x, y in pts], fill=c + (255,))
+        return im.resize((size * D, size * D), Image.LANCZOS)
+    def cut(size, inset, c):   # 左上、右下切大角，另外兩角切小角（桌面會裁圓角，直角會被吃掉）
+        a, b, m = inset, size - inset, max(2, c * .55)
+        return [(a + c, a), (b - m, a), (b, a + m), (b, b - c), (b - c, b), (a + m, b), (a, b - m), (a, a + c)]
+    save = lambda n, im, c: nine(im, c).save(f"{out}/drawable-xxhdpi/{n}{suf}.9.png")
+    ln = mix(bg, ac, .6)
+    # 外框：斜角內側再一條實心斜帶
+    band = lambda f: [f(20, 5.2), f(24, 5.2), f(5.2, 24), f(5.2, 20)]
+    save("nm_panel", shape(60, (cut(60, 4, 15), ln), (cut(60, 5.2, 14.5), bg), (band(lambda x, y: (x + 2, y) if y < 6 else (x, y + 2)), ac),
+                           (band(lambda x, y: (58 - x, 60 - y) if y < 6 else (60 - x, 58 - y)), ac)), 27)
+    hexa = lambda s, i, c: [(i + c, i), (s - i - c, i), (s - i, i + c), (s - i, s - i - c), (s - i - c, s - i), (i + c, s - i), (i, s - i - c), (i, i + c)]
+    save("nm_btn", shape(24, (hexa(24, 0, 7), mix(bg, ac, .5)), (hexa(24, 1, 6.6), mix(bg, ac, .13))), 8)
+    save("nm_btn_main", shape(24, (hexa(24, 0, 7), ac)), 8)
+    save("nm_today", shape(16, (hexa(16, 0, 5), ac)), 6)
+    t = Image.new("RGBA", (12 * D, 2 * D), (0, 0, 0, 0)); ImageDraw.Draw(t).rectangle((0, 0, 12 * D, D // 2), fill=mix(bg, ac, .35) + (255,))
+    t.save(f"{out}/drawable-xxhdpi/nm_dash_t{suf}.png")
+    open(f"{out}/drawable/nm_dash{suf}.xml", "w").write('<?xml version="1.0" encoding="utf-8"?>\n<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/nm_dash_t%s" android:tileMode="repeat" />\n' % suf)
+
+pixel_art(None, BASE); smooth_art(None, BASE)
 for k, T in THEMES.items():
-    pixel_art(k, dict(light=T["light"], bg=mix(T["bgA"], T["bgB"], .62), accent=T["accent"], text=T["text"], shade=T["shade"]))
-PX = ["px_panel", "px_btn_main", "px_btn", "px_today", "px_led_s", "px_led", "px_dash"]
+    P = dict(light=T["light"], bg=mix(T["bgA"], T["bgB"], .62), accent=T["accent"], text=T["text"], shade=T["shade"])
+    pixel_art(k, P); smooth_art(k, P)
+PX = ["px_panel", "px_btn_main", "px_btn", "px_today", "px_led_s", "px_led", "px_dash", "nm_panel", "nm_btn_main", "nm_btn", "nm_today", "nm_dash"]
 draws += PX
 
 styles_xml = open(f"{src}/values/themes.xml", encoding="utf-8").read()
@@ -139,7 +168,7 @@ def pixelate(name):
                 grav = get(e, "gravity") or ""
                 center = "center" in grav.replace("center_vertical", "")
                 col = get(e, "textColor").lstrip("#"); col = ("FF" + col)[-8:]
-                rows.append((e.get(A + "id").split("/")[1], e.get(A + "text") or "", col, float(get(e, "textSize")[:-2]), center))
+                rows.append((e.get(A + "id").split("/")[1], e.get(A + "text") or "", col, float(get(e, "textSize")[:-2]), center, get(e, "textStyle") == "bold"))
                 e.tag = "ImageView"
                 e.set(A + "scaleType", "centerInside" if center else "fitEnd" if "end" in grav else "fitStart")
                 if not center and e.get(A + "layout_height") == "match_parent" and "center_vertical" in grav: e.set(A + "layout_height", "wrap_content")
@@ -162,12 +191,11 @@ def pixelate(name):
     return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(tree.getroot(), encoding="unicode") + "\n"
 
 XML = {n: pixelate(n) for n in layouts}
-for n in layouts: open(f"{out}/layout/{n}.xml", "w", encoding="utf-8").write(XML[n])
 os.makedirs(gen_java, exist_ok=True)
 with open(f"{gen_java}/PxT.java", "w", encoding="utf-8") as f:
-    f.write("package com.xuanyuan13.zhaizhaizai;\n\n/** gen_themes.py 產生：每個版面裡用圖顯示的字（編號、預設文字、顏色、大小、置中）。 */\nfinal class PxT {\n    static Object[][] of(int layout) {\n")
+    f.write("package com.xuanyuan13.zhaizhaizai;\n\n/** gen_themes.py 產生：每個版面裡用圖顯示的字（編號、預設文字、顏色、大小、置中、粗體）。 */\nfinal class PxT {\n    static Object[][] of(int layout) {\n")
     for n in layouts:
-        f.write(f"        if (layout == R.layout.{n}) return new Object[][]{{" + ", ".join('{R.id.%s, "%s", 0x%s, %sf, %s}' % (a, b, c, d, str(e).lower()) for a, b, c, d, e in table[n]) + "};\n")
+        f.write(f"        if (layout == R.layout.{n}) return new Object[][]{{" + ", ".join('{R.id.%s, "%s", 0x%s, %sf, %s, %s}' % (a, b, c, d, str(e).lower(), str(f).lower()) for a, b, c, d, e, f in table[n]) + "};\n")
     f.write("        return new Object[0][];\n    }\n}\n")
 
 def rename_refs(s, k):
@@ -175,17 +203,46 @@ def rename_refs(s, k):
     s = re.sub(r"@style/(%s)\b" % "|".join(wstyles), lambda m: f"@style/{m.group(1)}_{k}", s)
     return s
 
+OWN = draws[:-len(PX)]   # res/drawable 裡的檔
+def normal(s):
+    """一般風格：外框換成平滑的，拿掉點陣格線，引用的圖改成 _n 那份。"""
+    s = re.sub(r' android:foreground="@drawable/px_led(_s)?(_[a-z]+)?"', "", s)
+    s = s.replace("@drawable/px_", "@drawable/nm_")
+    return re.sub(r"(@(?:drawable|style)/(?:%s)(?:_(?:%s))?)(?=[\"<])" % ("|".join(OWN + wstyles), "|".join(THEMES)), r"\1_n", s)
+
+def write(kind, name, s):
+    open(f"{out}/{kind}/{name}.xml", "w", encoding="utf-8").write(s)
+    if name.startswith("geo_wire"): return
+    open(f"{out}/{kind}/{name}_n.xml", "w", encoding="utf-8").write(normal(s))
+
+for n in layouts: write("layout", n, XML[n])
+for n in OWN: write("drawable", n, open(f"{src}/drawable/{n}.xml", encoding="utf-8").read())
+
+# 一般風格右下角的幾何圖：蜂巢加三角面
+GEO_N = """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="96dp" android:viewportWidth="120" android:viewportHeight="96">
+    <path android:fillColor="#12F5DEB3" android:pathData="M70,96 L120,52 V96 Z M88,8 L108,8 L118,25 L108,42 L88,42 L78,25 Z" />
+    <path android:fillColor="#0BF5DEB3" android:pathData="M70,96 L120,52 L84,58 Z" />
+    <path android:strokeColor="#2AF5DEB3" android:strokeWidth="1" android:pathData="M58,26 L78,26 L88,43 L78,60 L58,60 L48,43 Z M84,58 L70,96 M84,58 L120,52" />
+</vector>
+"""
+open(f"{out}/drawable/geo_wire_n.xml", "w", encoding="utf-8").write(GEO_N)
+
 gen = ['<?xml version="1.0" encoding="utf-8"?>', "<resources>"]
+def style(name, body):
+    gen.append(f'    <style name="{name}">{body}</style>')
+    gen.append(f'    <style name="{name}_n">{normal(body)}</style>')
 for k, T in THEMES.items():
+    open(f"{out}/drawable/geo_wire_{k}_n.xml", "w", encoding="utf-8").write(map_hex(T, GEO_N))
     for n in layouts:
         s = XML[n]
-        open(f"{out}/layout/{n}_{k}.xml", "w", encoding="utf-8").write(rename_refs(map_hex(T, s), k))
-    for n in draws[:-len(PX)]:
+        write("layout", f"{n}_{k}", rename_refs(map_hex(T, s), k))
+    for n in OWN:
         s = open(f"{src}/drawable/{n}.xml", encoding="utf-8").read()
-        open(f"{out}/drawable/{n}_{k}.xml", "w", encoding="utf-8").write(rename_refs(map_hex(T, s), k))   # 圖層清單裡引用的圖也要換成同配色
+        write("drawable", f"{n}_{k}", rename_refs(map_hex(T, s), k))   # 圖層清單裡引用的圖也要換成同配色
     for m in re.finditer(r'<style name="([A-Za-z]+)">(.*?)</style>', styles_xml, re.S):
         if m.group(1) == "AppTheme": continue
-        gen.append(f'    <style name="{m.group(1)}_{k}">' + rename_refs(map_hex(T, m.group(2)), k) + "</style>")
+        style(f"{m.group(1)}_{k}", rename_refs(map_hex(T, m.group(2)), k))
     # App 本身（啟動畫面、狀態列）的配色，底色跟 theme.js 先蓋上的底色一樣
     hx = lambda c: "#%02X%02X%02X" % c
     light = "true" if T["light"] else "false"
@@ -195,6 +252,7 @@ for k, T in THEMES.items():
                f'<item name="android:navigationBarColor">{hx(T["bgA"])}</item>'
                f'<item name="android:colorAccent">{hx(T["accent"])}</item>'
                f'<item name="android:windowLightStatusBar">{light}</item></style>')
+for n in wstyles: gen.append(f'    <style name="{n}_n">' + normal(re.search(r'<style name="%s">(.*?)</style>' % n, styles_xml, re.S).group(1)) + "</style>")
 gen.append("</resources>")
 open(f"{out}/values/themes_gen.xml", "w", encoding="utf-8").write("\n".join(gen) + "\n")
-print("配色資源：", len(THEMES), "套 ×", len(layouts), "個版面")
+print("配色資源：", len(THEMES) + 1, "套 × 2 種風格 ×", len(layouts), "個版面")

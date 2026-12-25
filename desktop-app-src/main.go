@@ -278,6 +278,7 @@ func runMain() {
 	_ = v.Bind("openWidget", func() { startWidgetProcess() })
 	_ = v.Bind("zzWallState", func() bool { return wallRunning() })
 	_ = v.Bind("zzWallToggle", func() bool { return toggleWallpaper() })
+	_ = v.Bind("zzSetLook", func(theme, style string) { saveLook(theme, style) })
 	_ = v.Bind("zzNetProcs", func() NetSnap { return netSnapshot() })
 	_ = v.Bind("zzNetElevate", func() bool { return netElevate() })
 	_ = v.Bind("zzCheckUpdate", func() {
@@ -437,6 +438,74 @@ func saveSettings(st widgetSettings) {
 	_ = k.SetDWordValue("Opacity", uint32(st.Opacity))
 	_ = k.SetDWordValue("Locked", b(st.Locked))
 	_ = k.SetDWordValue("Topmost", b(st.Topmost))
+}
+
+// ---------- 配色與風格 ----------
+// 桌面精靈的網頁資料夾跟主程式分開，讀不到主視窗選的配色和風格，所以用登錄檔傳過去
+
+func lookName(s string) bool {
+	for _, c := range s {
+		if c < 'a' || c > 'z' {
+			return false
+		}
+	}
+	return s != "" && len(s) <= 20
+}
+
+func saveLook(theme, style string) {
+	if !lookName(theme) || !lookName(style) {
+		return
+	}
+	if t, s := readLook(); t == theme && s == style {
+		return
+	}
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	_ = k.SetStringValue("Look", theme+" "+style)
+}
+
+// 還沒存過就回傳兩個空字串
+func readLook() (string, string) {
+	k, err := registry.OpenKey(registry.CURRENT_USER, settingsKey, registry.QUERY_VALUE)
+	if err != nil {
+		return "", ""
+	}
+	defer k.Close()
+	v, _, err := k.GetStringValue("Look")
+	theme, style, ok := strings.Cut(v, " ")
+	if err != nil || !ok || !lookName(theme) || !lookName(style) {
+		return "", ""
+	}
+	return theme, style
+}
+
+func lookJS(theme, style string) string {
+	return fmt.Sprintf(`localStorage.setItem("zzTheme",%q);localStorage.setItem("zzStyle",%q);`, theme, style)
+}
+
+// 桌面精靈：開啟時先套用主視窗的配色和風格，之後每 3 秒看一次有沒有換。碼錶或倒數在用就等用完再換
+func followLook(v webview2.WebView) {
+	theme, style := readLook()
+	if theme != "" {
+		// sessionStorage 記號：只在剛開啟時套用一次，之後重新整理不會蓋回舊的
+		v.Init(`try{if(location.origin==="` + siteOrigin + `"&&!sessionStorage.zzLook){sessionStorage.zzLook=1;` + lookJS(theme, style) + `}}catch(e){}`)
+	}
+	go func() {
+		for {
+			time.Sleep(3 * time.Second)
+			t, s := readLook()
+			if t == "" || t == theme && s == style {
+				continue
+			}
+			theme, style = t, s
+			v.Dispatch(func() {
+				v.Eval(`try{sessionStorage.zzLook=1;` + lookJS(t, s) + `(function go(){if(window.zzWidgetBusy&&zzWidgetBusy())setTimeout(go,3000);else location.reload()})()}catch(e){}`)
+			})
+		}
+	}()
 }
 
 func savePos(hwnd uintptr) {
@@ -807,6 +876,7 @@ func runWidget() {
 	_ = v.Bind("widgetGetAutoStart", func() bool { return autoStartEnabled() })
 	_ = v.Bind("widgetSetAutoStart", func(on bool) { setAutoStart(on); st.Auto = autoStartEnabled() })
 	v.Init(linkScript)
+	followLook(v)
 	load(v, widgetURL)
 	v.Run()
 }

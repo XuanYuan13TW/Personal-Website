@@ -21,6 +21,7 @@ import java.util.Map;
  * 像素風小工具用的 RemoteViews。桌面不會載入 App 自己的字型，所以文字先用像素字畫成圖再放上去。
  * 版面裡的 TextView 在建置時由 gen_themes.py 換成 ImageView，原本的字、顏色、大小記在 PxT。
  * 用法和 RemoteViews 一樣，全部設定完要呼叫 done()。會一直走的時間（TextClock、Chronometer）不經過這裡。
+ * 一般風格走同一條路，差在 smooth() 用系統字體畫，邊緣平滑。
  */
 final class Px extends RemoteViews {
     private static final int EM = 12;   // 像素字的原始大小
@@ -30,10 +31,11 @@ final class Px extends RemoteViews {
         @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 160; }
     };
 
-    private static final class S { String text; CharSequence cur; int color; float sp; boolean center; int maxDp, maxH; }
+    private static final class S { String text; CharSequence cur; int color; float sp; boolean center, bold; int maxDp, maxH; }
 
     private final Context c;
     private final float unit;
+    private final boolean normal;
     private final Map<Integer, S> st = new LinkedHashMap<>();
 
     Px(Context c, int layout) {
@@ -42,12 +44,14 @@ final class Px extends RemoteViews {
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         float fs = Math.max(.85f, Math.min(1.2f, c.getResources().getConfiguration().fontScale));
         unit = dm.density * fs;
+        normal = T.normal(c);
         for (Object[] r : PxT.of(layout)) {
             S s = new S();
             s.cur = (String) r[1];
             s.color = T.col(c, (Integer) r[2]);
             s.sp = (Float) r[3];
             s.center = (Boolean) r[4];
+            s.bold = (Boolean) r[5];
             st.put((Integer) r[0], s);
         }
     }
@@ -87,7 +91,7 @@ final class Px extends RemoteViews {
         for (Map.Entry<Integer, S> e : st.entrySet()) {
             S s = e.getValue();
             String plain = s.cur == null ? "" : s.cur.toString();
-            Bitmap b = plain.trim().isEmpty() ? null : image(s.cur, s.color, s.sp, s.center, s.maxDp, s.maxH);
+            Bitmap b = plain.trim().isEmpty() ? null : image(s.cur, s.color, s.sp, s.center, s.bold, s.maxDp, s.maxH);
             super.setImageViewBitmap(e.getKey(), b);
             if (b != null) super.setContentDescription(e.getKey(), plain.replace('\n', ' '));
         }
@@ -96,6 +100,7 @@ final class Px extends RemoteViews {
 
     /** 這段字用幾級字大小時的寬度（dp），排版前先估。 */
     int widthDp(String t, float sp) {
+        if (normal) return (int) Math.ceil(paint(sp, false).measureText(t) / c.getResources().getDisplayMetrics().density);
         int w = 0;
         for (int i = 0; i < t.length(); i += Character.charCount(t.codePointAt(i))) w += advance(t.codePointAt(i));
         return (int) Math.ceil(w * scale(sp) / c.getResources().getDisplayMetrics().density);
@@ -103,17 +108,83 @@ final class Px extends RemoteViews {
 
     // ---- 畫字 ----
 
-    /** 單獨畫一行像素字，給鬧鐘提示框用。 */
-    Bitmap text(String t, int color, float sp, int maxDp) { return image(t, color, sp, false, maxDp, 0); }
+    /** 單獨畫一行字，給鬧鐘提示框用。 */
+    Bitmap text(String t, int color, float sp, int maxDp) { return image(t, color, sp, false, true, maxDp, 0); }
 
     /** 一小段同樣顏色、同樣倍率的字。 */
     private static final class Run { String t; int color, k, w; Icon icon; boolean shrunk; }
 
     private int scale(float sp) { return Math.max(1, Math.round(sp * unit / EM)); }
 
-    private synchronized Bitmap image(CharSequence t, int color, float sp, boolean center, int maxDp, int maxH) {
+    private android.text.TextPaint paint(float sp, boolean bold) {
+        android.text.TextPaint p = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        p.setTextSize(sp * unit);
+        p.setTypeface(bold ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        return p;
+    }
+
+    /** 一般風格：系統字體。太寬先縮小到八五折，還放不下就截斷加 …，太高整段一起縮。 */
+    private Bitmap smooth(CharSequence t, int color, float sp, boolean center, boolean bold, int max, int maxH) {
+        int density = c.getResources().getDisplayMetrics().densityDpi;
+        StringBuilder key = new StringBuilder("n").append(density).append(center).append(bold).append(',').append(sp * unit).append(',').append(color).append(',').append(max).append(',').append(maxH).append('|').append(t);
+        if (t instanceof Spanned) {
+            Spanned s = (Spanned) t;
+            for (ForegroundColorSpan f : s.getSpans(0, t.length(), ForegroundColorSpan.class)) key.append('|').append(s.getSpanStart(f)).append(',').append(s.getSpanEnd(f)).append(',').append(f.getForegroundColor());
+            for (RelativeSizeSpan f : s.getSpans(0, t.length(), RelativeSizeSpan.class)) key.append('|').append(s.getSpanStart(f)).append(',').append(s.getSpanEnd(f)).append('x').append(f.getSizeChange());
+            for (android.text.style.StyleSpan f : s.getSpans(0, t.length(), android.text.style.StyleSpan.class)) key.append('|').append(s.getSpanStart(f)).append(',').append(s.getSpanEnd(f)).append('b').append(f.getStyle());
+        }
+        synchronized (CACHE) {
+            Bitmap old = CACHE.get(key.toString());
+            if (old != null) return old;
+            android.text.TextPaint p = paint(sp, bold);
+            p.setColor(color);
+            float size = p.getTextSize();
+            if (android.text.Layout.getDesiredWidth(t, p) > max)   // 最寬的一行，超過才縮
+                p.setTextSize(Math.max(size * .85f, size * max / android.text.Layout.getDesiredWidth(t, p) * .995f));
+            android.text.StaticLayout l = lay(t, p, center, max);
+            while (maxH > 0 && l.getHeight() > maxH && p.getTextSize() > size * .55f) {
+                p.setTextSize(p.getTextSize() * .94f);
+                l = lay(t, p, center, max);
+            }
+            Bitmap b = Bitmap.createBitmap(Math.max(1, l.getWidth()), Math.max(1, l.getHeight()), Bitmap.Config.ARGB_8888);
+            l.draw(new Canvas(b));
+            b.setDensity(density);
+            CACHE.put(key.toString(), b);
+            return b;
+        }
+    }
+
+    /** 每一行各自截到放得下，再排成一塊剛好大小的字。 */
+    private static android.text.StaticLayout lay(CharSequence t, android.text.TextPaint p, boolean center, int max) {
+        android.text.SpannableStringBuilder o = new android.text.SpannableStringBuilder();
+        float w = 1;
+        for (int from = 0, i = 0; i <= t.length(); i++) if (i == t.length() || t.charAt(i) == '\n') {
+            CharSequence line = t.subSequence(from, i);
+            if (android.text.Layout.getDesiredWidth(line, p) > max) line = android.text.TextUtils.ellipsize(line, p, max, android.text.TextUtils.TruncateAt.END);
+            w = Math.max(w, android.text.Layout.getDesiredWidth(line, p));
+            if (from > 0) o.append('\n');
+            int at = o.length();
+            o.append(line.toString());
+            if (line instanceof Spanned) {   // 同一個樣式物件只能掛一次，跨行的要每行各做一份
+                Spanned sp = (Spanned) line;
+                for (Object x : sp.getSpans(0, line.length(), Object.class)) {
+                    Object y = x instanceof ForegroundColorSpan ? new ForegroundColorSpan(((ForegroundColorSpan) x).getForegroundColor())
+                            : x instanceof RelativeSizeSpan ? new RelativeSizeSpan(((RelativeSizeSpan) x).getSizeChange())
+                            : x instanceof android.text.style.StyleSpan ? new android.text.style.StyleSpan(((android.text.style.StyleSpan) x).getStyle()) : null;
+                    if (y != null) o.setSpan(y, at + sp.getSpanStart(x), at + sp.getSpanEnd(x), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+            from = i + 1;
+        }
+        return android.text.StaticLayout.Builder.obtain(o, 0, o.length(), p, (int) Math.ceil(w) + 1)
+                .setAlignment(center ? android.text.Layout.Alignment.ALIGN_CENTER : android.text.Layout.Alignment.ALIGN_NORMAL)
+                .setIncludePad(false).build();
+    }
+
+    private synchronized Bitmap image(CharSequence t, int color, float sp, boolean center, boolean bold, int maxDp, int maxH) {
         int density = c.getResources().getDisplayMetrics().densityDpi;
         int max = maxDp > 0 ? Math.round(maxDp * c.getResources().getDisplayMetrics().density) : Integer.MAX_VALUE;
+        if (normal) return smooth(t, color, sp, center, bold, Math.min(max, 4000), Math.round(maxH * c.getResources().getDisplayMetrics().density));
         List<List<Run>> lines = new ArrayList<>();
         StringBuilder key = new StringBuilder().append(density).append(center).append(T.light(c));
         int from = 0, n = t.length();

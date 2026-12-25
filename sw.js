@@ -1,10 +1,10 @@
 // 離線快取：有網路時一律拿最新的（順便存一份），沒網路或太慢時用存著的那份。
 // 安裝時先把基礎功能（首頁、工具包、隨手筆記、鬧鐘、桌面精靈）和它們用到的檔案存起來，
 // 其他頁面打開過一次之後也能離線看。下載檔（APK、EXE）太大，不存。
-const CACHE = "zz13-offline-v4";   // sw.js 有改就會自動換新版
+const CACHE = "zz13-offline-v5";   // sw.js 有改就會自動換新版
 const CORE = ["./", "index.html", "toolkit.html", "widget.html", "tools/quick-notes/", "tools/quick-notes/index.html", "tools/alarm/", "tools/alarm/index.html", "tools/qr-code/", "tools/qr-code/index.html"];
 // theme.js 執行後才載入的檔案，頁面原始碼裡找不到，要另外列
-const EXTRA = ["css/geo.css", "fonts/zzpixel/zzpixel.css", "fonts/zzpixel/zp00.woff2"];
+const EXTRA = ["css/geo.css", "css/shape.css", "fonts/zzpixel/zzpixel.css", "fonts/zzpixel/zp00.woff2"];
 const SKIP = /\/downloads\/(?!version\.json)/;
 
 function offlinePage() {

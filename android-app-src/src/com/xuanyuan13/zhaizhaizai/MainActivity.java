@@ -250,6 +250,9 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public void setStyle(String k) { if (T.setStyle(app, k)) refreshWidgets(app); }
+
+            @android.webkit.JavascriptInterface
             public void setCalNotes(String json) { CalNotes.save(app, json); }
 
             @android.webkit.JavascriptInterface

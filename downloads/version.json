@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": 21,
-    "name": "測試版 3.9",
+    "version": 22,
+    "name": "測試版 4.0",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "3ba7090d66bf30539b4b3ee6fbc5e442ce240ef931957393ca9890d0c3edf5fb",
-    "notes": "網路慢的時候開啟不再卡住白畫面"
+    "sha256": "2efcf3dc9bc77b1d355ac536f60f2472ea0f4bf8002ed9bff0743cbbb5b2b94d",
+    "notes": "桌面精靈的配色和風格跟著主視窗換"
   },
   "android": {
-    "versionCode": 64,
-    "versionName": "測試版 7.1",
+    "versionCode": 65,
+    "versionName": "測試版 7.2",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "8a3895a89aaf7de61ab3ce18b55a1e24b98ef74c2b696b8552835ee810d12409",
-    "notes": "鬧鐘響鈴時，螢幕上方會跳出提示框和「關閉鬧鐘」按鈕（到鬧鐘頁允許權限），天氣高低溫修正"
+    "sha256": "22b85914e8948a26b74c96d59f6074a19e771382f8f51922cfa7d50319c65898",
+    "notes": "新增像素風格和一般風格切換，桌面小工具和鬧鐘畫面跟著換"
   }
 }
