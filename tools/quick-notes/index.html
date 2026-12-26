@@ -450,6 +450,24 @@
       window.addEventListener("resize", keep);
       if (window.visualViewport) visualViewport.addEventListener("resize", keep);
       window.addEventListener("hashchange", () => { free(); y0 = 0; });
+
+      // 切到桌面或別的程式再回來：輸入框還選著的話，系統一樣會把畫面捲到底。
+      // 離開時記住位置並放掉輸入框，回來後 1.5 秒內停在原位，手指一碰就放手
+      let away = false, backY = 0, stay = 0;
+      const leave = () => { if (!away) { away = true; backY = scrollY; } };
+      const pin = () => { if (Date.now() < stay && Math.abs(scrollY - backY) > 1) scrollTo(0, backY); };
+      const back = () => {
+        if (!away || document.hidden) return;
+        away = false; stay = Date.now() + 1500;
+        if (document.activeElement === ta) { stay = 0; y0 = backY; hold(); } else pin();
+      };
+      window.addEventListener("blur", leave);
+      window.addEventListener("focus", back);
+      document.addEventListener("visibilitychange", () => { if (document.hidden) { leave(); ta.blur(); } else back(); });
+      document.addEventListener("touchstart", () => { stay = 0; away = false; }, { capture: true, passive: true });
+      window.addEventListener("scroll", pin);
+      window.addEventListener("resize", pin);
+      window.addEventListener("hashchange", () => { stay = 0; });
     }
     route();
   </script>
