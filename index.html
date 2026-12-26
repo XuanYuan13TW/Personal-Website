@@ -327,6 +327,7 @@
         .wx-hours .nd { font-size: 0.58rem; color: rgba(255,255,255,0.4); display: block; line-height: 1; }
         .wx-week .today .d { color: #F5DEB3; font-weight: 700; }
         .wx-week .i { font-size: 1.15rem; line-height: 1.5; }
+        .wx-week .hi, .wx-week .lo { display: block; }   /* 高低溫固定上下兩行，個位數和兩位數才會對齊 */
         .wx-week .hi { font-weight: 700; }
         .wx-week .lo { color: rgba(255,255,255,0.55); }
         .wx-legend { margin-top: 0.35rem; text-align: right; font-size: 0.66rem; color: #8ecae6; opacity: 0.85; }
@@ -1779,7 +1780,7 @@
                 el.title = w[2];
                 el.innerHTML = '<span class="md">' + m + "/" + d + '</span><span class="d">' + (w[0] === todayKey ? "今天" : names[new Date(y, m - 1, d).getDay()]) + '</span><br>' +
                     '<span class="i">' + icon(w[1]) + '</span><br>' +
-                    '<span class="hi">' + (has(hi) ? Math.round(hi) + "°" : "--") + '</span> <span class="lo">' + (has(lo) ? Math.round(lo) + "°" : "") + '</span><br>' +
+                    '<span class="hi">' + (has(hi) ? Math.round(hi) + "°" : "--") + '</span><span class="lo">' + (has(lo) ? Math.round(lo) + "°" : "&nbsp;") + '</span>' +
                     popCell(w);
                 box.appendChild(el);
             });
