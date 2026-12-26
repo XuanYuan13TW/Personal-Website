@@ -14,10 +14,10 @@
     "notes": "桌面小工具新增快捷欄，四格自己選"
   },
   "audio": {
-    "version": 10,
-    "name": "測試版 1.9",
+    "version": 11,
+    "name": "測試版 1.10",
     "url": "downloads/%E5%8D%81%E4%B8%89%E9%9C%87%E5%A4%A9%E9%9F%BF.exe",
-    "sha256": "2f4affa3b1c0c95bed8bd733faba667b53bf41fb1cb5701fb451b3e0545d8906",
-    "notes": "新增遊戲聽歌兩用，刪掉半夜小聲看"
+    "sha256": "155a96cdf2897feea3d6204794201a84828db8fdf52aac4fab381bbc3cb13ba6",
+    "notes": "修正混音第一列沒有名稱"
   }
 }

@@ -475,7 +475,7 @@ function mixRow(a) {
 async function pollMix() {
   if (mixBusy) return; mixBusy = true; let d; try { d = await api("azMixer")(); } catch (e) {} mixBusy = false;
   if (!d) return;
-  const now = d.ok ? [{ exe: "", name: "整台電腦", ...d.master }, ...d.apps] : [], box = $("#mixList"), keys = new Set(now.map(a => a.exe));
+  const now = d.ok ? [{ ...d.master, exe: "", name: "整台電腦", peak: Math.max(d.master.peak || 0, ...d.apps.map(a => a.mute ? 0 : a.peak)) }, ...d.apps] : [], box = $("#mixList"), keys = new Set(now.map(a => a.exe));
   mixRows.forEach((r, k) => { if (!keys.has(k)) { r.w.remove(); mixRows.delete(k); } });
   now.forEach(a => {
     let r = mixRows.get(a.exe); if (!r) { r = mixRow(a); mixRows.set(a.exe, r); box.append(r.w); r.draw(); }
