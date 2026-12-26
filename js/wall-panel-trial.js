@@ -16,6 +16,10 @@
     const SIDES = [["left", "靠左"], ["center", "置中"], ["right", "靠右"]];
     const write = c => { c.v = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { } };
 
+    // 螢幕 id 實際用的設定：自己有存就蓋過共用的
+    const forScr = (c, id) => id && c.per && c.per[id] ? Object.assign({}, c, c.per[id]) : c;
+    const mine = p => ["img", "tint", "alpha"].filter(k => k in p);
+
     // ---------- IndexedDB：自訂圖片太大，不放 localStorage ----------
     function idb() {
         return new Promise((ok, bad) => {
@@ -26,12 +30,12 @@
             r.onerror = () => bad(r.error);
         });
     }
-    const getCustom = () => idb().then(db => new Promise(ok => {
-        const q = db.transaction("wall").objectStore("wall").get("custom");
+    const getCustom = (key = "custom") => idb().then(db => new Promise(ok => {
+        const q = db.transaction("wall").objectStore("wall").get(key);
         q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null);
     })).catch(() => null);
-    const putCustom = blob => idb().then(db => new Promise((ok, bad) => {
-        const t = db.transaction("wall", "readwrite"); t.objectStore("wall").put(blob, "custom");
+    const putCustom = (blob, key = "custom") => idb().then(db => new Promise((ok, bad) => {
+        const t = db.transaction("wall", "readwrite"); t.objectStore("wall").put(blob, key);
         t.oncomplete = () => ok(); t.onerror = () => bad(t.error);
     }));
     window.zzWallImg = { get: getCustom, put: putCustom };   // 首頁匯出／匯入設定檔要帶這張圖
@@ -39,8 +43,8 @@
     let lastUrl = "";
     function imgUrl(c) {
         if (c.img.indexOf("lib:") === 0) return Promise.resolve(DIR + c.img.slice(4) + ".jpg");
-        if (c.img === "custom") return getCustom().then(b => {
-            if (lastUrl) URL.revokeObjectURL(lastUrl);
+        if (c.img.indexOf("custom") === 0) return getCustom(c.img).then(b => {
+            const old = lastUrl; if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);   // 晚一點放掉，免得別處還在載入
             lastUrl = b ? URL.createObjectURL(b) : "";
             return lastUrl;
         });
@@ -100,11 +104,12 @@
                 hero.insertBefore(tint, after ? after.nextSibling : null);
                 hero.insertBefore(bg, tint);
             }
-            imgUrl(c).then(u => {
+            const look = forScr(c, window.__zzScreen);
+            imgUrl(look).then(u => {
                 bg.style.backgroundImage = u ? 'url("' + u + '")' : "none";
                 document.documentElement.classList.toggle("zz-wallimg", !!u);
             });
-            tint.style.background = rgba(c.tint, c.alpha);
+            tint.style.background = rgba(look.tint, look.alpha);
             // 工具位置：沒設定就是置中
             ["left", "right"].forEach(s => document.documentElement.classList.toggle("zz-wall-" + s, c.side === s));
             document.documentElement.classList.toggle("zz-wall-notool", !tool);
@@ -219,6 +224,7 @@
         '<div class="wp-row" id="wpSide" role="group" aria-label="工具位置" style="margin-top:.6rem"><span>位置</span></div>' +
         '<div class="wp-row" style="margin-top:.5rem">為了您的電腦效能著想，不開放顯示秒數。</div>' +
         '</div>' +
+        '<div class="wp-sec" id="wpForSec" hidden><b>下面的圖片和疊色，要設定哪個螢幕</b><div class="wp-row" id="wpFor" role="group" aria-label="要設定哪個螢幕的桌布"></div></div>' +
         '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
         '<em data-k="clock" style="left:24%;top:5%;width:24%;height:14%"></em><em data-k="weather" style="left:24%;top:22%;width:24%;height:42%"></em><em data-k="cal" style="left:51%;top:5%;width:27%;height:66%"></em><em data-k="holiday" style="left:51%;top:74%;width:27%;height:14%"></em></div></div>' +
         '<div class="wp-sec"><b>桌布圖片</b><div class="wp-tabs" id="wpTabs"></div><div class="wp-grid" id="wpGrid"></div>' +
@@ -230,15 +236,17 @@
         '<p class="wp-tip">0% 是完全看不到疊色，100% 會整個蓋住桌布。桌布太亮看不清字時，選黑色調到 30～50%。</p></div>' +
         '</div>';
 
+    let tq = 0;   // 疊色拉動時晚一點才存
     const $ = id => mask.querySelector("#" + id);
-    let cfg = read(), tab = 0;
+    let cfg = read(), tab = 0, target = "";   // target：圖片和疊色正在設定哪個螢幕
 
     function preview() {
         imgUrl(cfg).then(u => { $("wpPrev").style.backgroundImage = u ? 'url("' + u + '")' : "none"; });
         $("wpPrevTint").style.background = rgba(cfg.tint, cfg.alpha);
         const x = cfg.side === "left" ? -22 : cfg.side === "right" ? 20 : 0;
         mask.querySelectorAll(".wp-prev em").forEach(e => {
-            e.style.display = shown(cfg, e.dataset.k) ? "" : "none";
+            const s = scrs.find(s => s.id === target);
+            e.style.display = shown(cfg, e.dataset.k) && (!s || s.tool) ? "" : "none";
             e.style.left = (/clock|weather/.test(e.dataset.k) ? 24 : 51) + x + "%";
         });
     }
@@ -278,7 +286,7 @@
         none.type = "button"; none.className = "wp-none" + (cfg.img ? "" : " on"); none.textContent = "不用圖片";
         none.onclick = () => set({ img: "" });
         g.appendChild(none);
-        if (cfg.img === "custom") {
+        if (cfg.img.indexOf("custom") === 0) {
             const b = document.createElement("button");
             b.type = "button"; b.className = "on"; b.innerHTML = '<img alt=""><span>自訂圖片</span>';
             imgUrl(cfg).then(u => { if (u) b.firstChild.src = u; else b.remove(); });   // 設定檔從別台帶來，這台沒有那張圖
@@ -293,31 +301,65 @@
             g.appendChild(b);
         });
     }
-    function set(p) { $("wpMsg").textContent = ""; cfg = Object.assign(read(), p); write(cfg); grid(); preview(); }
+    function set(p) {
+        $("wpMsg").textContent = "";
+        const c = read(), pic = mine(p), at = target;
+        if (at && pic.length && (scrs.length > 1 || c.per && c.per[at])) {
+            const now = forScr(c, at), one = { img: now.img, tint: now.tint, alpha: now.alpha };
+            pic.forEach(k => { one[k] = p[k]; });
+            c.per = Object.assign({}, c.per, { [at]: one });
+            Object.keys(p).filter(k => !pic.includes(k)).forEach(k => { c[k] = p[k]; });
+            // 這個螢幕還沒放桌布，選了圖片就一起放上去
+            const s = scrs.find(s => s.id === at);
+            if (p.img && s && !s.pic) putPic(picIds().concat(at));
+        } else Object.assign(c, p);
+        write(c); cfg = forScr(c, target); grid(); preview();
+    }
 
     // 螢幕選擇：電腦版 4.17 起才有。桌布和工具各選各的，* 是全部螢幕
     const ALL = "*";
-    let scr = "";
+    let scr = "", scrs = [];
     const about = (s, i) => ["螢幕 " + (i + 1), s.primary ? "主螢幕" : "", s.name, s.w + "×" + s.h].filter(Boolean).join("・");
-    function pickRow(box, list, what) {
-        const all = list[0][what + "All"], at = list.findIndex(s => s[what]);
+    // 每個螢幕的圖片和疊色存在 cfg.per[螢幕代號]，沒存過就用共用的那份
+    function aim(id) {
+        flush(); target = id; cfg = forScr(read(), target);
+        $("wpTint").value = cfg.tint; $("wpAlpha").value = cfg.alpha; $("wpAlphaTxt").textContent = cfg.alpha + "%";
+        const t = LIB.findIndex(L => L[1].some(([k]) => cfg.img === "lib:" + k));
+        if (t >= 0) tab = t;
+        grid(); preview();
+    }
+    const pick = (what, id) => Promise.resolve(window.zzWallPick(what, id)).then(screens, () => { });
+    function chips(box, items, type, go) {
         box.querySelectorAll("label").forEach(l => l.remove());
-        list.map((s, i) => [s.id, "螢幕 " + (i + 1), !all && i === at]).concat([[ALL, "全部螢幕", all]]).forEach(([id, text, now]) => {
+        items.forEach(([id, text, now, lock]) => {
             const l = document.createElement("label"), r = document.createElement("input");
-            l.className = "wp-chk"; r.type = "radio"; r.name = box.id; r.checked = !!now;
-            r.onchange = () => Promise.resolve(window.zzWallPick(what, id)).then(screens, () => { });
+            l.className = "wp-chk"; r.type = type; r.name = box.id; r.checked = !!now; r.disabled = !!lock;
+            r.onchange = () => go(id, r.checked);
             l.append(r, " " + text); box.appendChild(l);
         });
     }
+    // 桌布放到這些螢幕。全部都勾就存 *，以後多接的螢幕也會有
+    const putPic = ids => pick("pic", ids.length === scrs.length ? ALL : ids.join("|"));
+    const picIds = () => scrs.filter(s => s.pic).map(s => s.id);
     function screens(list) {
-        if (!Array.isArray(list) || !list.length) { $("wpScrSec").hidden = true; scr = ""; return; }
+        if (!Array.isArray(list) || !list.length) { $("wpScrSec").hidden = true; scr = ""; scrs = []; return; }
         const sig = JSON.stringify(list);
         if (sig === scr) return;
-        scr = sig;
+        scr = sig; scrs = list;
         $("wpScrSec").hidden = false;
         const many = list.length > 1;
         $("wpPicScr").hidden = $("wpToolScr").hidden = !many;
-        pickRow($("wpPicScr"), list, "pic"); pickRow($("wpToolScr"), list, "tool");
+        const name = (s, i) => "螢幕 " + (i + 1), on = picIds();
+        // 至少留一個螢幕有桌布，要全部拿掉就按上面的關閉
+        chips($("wpPicScr"), list.map((s, i) => [s.id, name(s, i), s.pic, s.pic && on.length === 1]), "checkbox",
+            (id, yes) => putPic(yes ? on.concat(id) : on.filter(x => x !== id)));
+        const all = list[0].toolAll;
+        chips($("wpToolScr"), list.map((s, i) => [s.id, name(s, i), s.tool && !all]).concat([[ALL, "全部螢幕", all]]), "radio", id => pick("tool", id));
+        // 下面的圖片和疊色是設定哪個螢幕的
+        $("wpForSec").hidden = !many;
+        if (!list.some(s => s.id === target)) aim((list.find(s => s.pic) || list[0]).id);
+        chips($("wpFor"), list.map((s, i) => [s.id, name(s, i), s.id === target]), "radio", aim);
+        preview();
         const map = $("wpMap"), minX = Math.min(...list.map(s => s.x)), minY = Math.min(...list.map(s => s.y));
         const W = Math.max(...list.map(s => s.x + s.w)) - minX, H = Math.max(...list.map(s => s.y + s.h)) - minY;
         const room = Math.min(420, 150 * W / H);   // 最寬 420、最高 150
@@ -329,7 +371,7 @@
             b.style.cssText = "left:" + (s.x - minX) / W * 100 + "%;top:" + (s.y - minY) / H * 100 + "%;width:calc(" + s.w / W * 100 + "% - 3px);height:calc(" + s.h / H * 100 + "% - 3px)";
             map.appendChild(b);
         });
-        $("wpScrTip").textContent = many ? "偵測到 " + list.length + " 個螢幕。桌布和工具分開選，幾秒內就會換好。只放工具的螢幕會保留你原本的桌布。"
+        $("wpScrTip").textContent = many ? "偵測到 " + list.length + " 個螢幕。桌布能勾好幾個，工具另外選，幾秒內就會換好。只放工具的螢幕會保留你原本的桌布。"
             : "目前只偵測到這一個螢幕。接上別的螢幕後，這裡會自動多出選項。";
         if (window.zzWallLog) $("wpLog").hidden = false;
     }
@@ -364,7 +406,8 @@
             URL.revokeObjectURL(u);
             cv.toBlob(b => {
                 if (!b) return;
-                putCustom(b).then(() => set({ img: "custom" })).catch(() => alertMsg("圖片存不進去，請換一張小一點的圖"));
+                const at = target, key = at && scrs.length > 1 ? "custom:" + at : "custom";
+                putCustom(b, key).then(() => { if (at !== target) aim(at); set({ img: key }); }).catch(() => alertMsg("圖片存不進去，請換一張小一點的圖"));
             }, "image/jpeg", 0.9);
         };
         im.onerror = () => { URL.revokeObjectURL(u); alertMsg("這個檔案讀不出圖片"); };
@@ -373,7 +416,7 @@
     const alertMsg = m => { $("wpMsg").textContent = m; };
 
     function open() {
-        cfg = read();
+        cfg = forScr(read(), target);
         $("wpTint").value = cfg.tint; $("wpAlpha").value = cfg.alpha; $("wpAlphaTxt").textContent = cfg.alpha + "%";
         const t = LIB.findIndex(L => L[1].some(([k]) => cfg.img === "lib:" + k));
         if (t >= 0) tab = t;
@@ -389,11 +432,11 @@
     $("wpReload").onclick = () => { set({ r: Date.now() }); $("wpState").textContent = "已通知桌布重新整理，幾秒後更新"; setTimeout(state, 4000); };
     $("wpPick").onclick = () => $("wpFile").click();
     $("wpFile").onchange = e => { load(e.target.files[0]); e.target.value = ""; };
-    let tq = 0;
+    function flush() { if (tq) { clearTimeout(tq); tq = 0; set({ tint: $("wpTint").value, alpha: +$("wpAlpha").value }); } }
     const tintChange = () => {
         cfg.tint = $("wpTint").value; cfg.alpha = +$("wpAlpha").value;
         $("wpAlphaTxt").textContent = cfg.alpha + "%"; preview();
-        clearTimeout(tq); tq = setTimeout(() => set({ tint: cfg.tint, alpha: cfg.alpha }), 250);
+        clearTimeout(tq); tq = setTimeout(flush, 250);
     };
     $("wpTint").oninput = tintChange; $("wpAlpha").oninput = tintChange;
 

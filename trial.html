@@ -2290,16 +2290,24 @@
             const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", "bill-splitter-v1": "分帳", "bill-quick": "分帳", "bill-tab": "分帳", "lucky-wheel-v1": "抽籤轉盤", zzNetCmp: "網路檢測", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
             const p2 = n => String(n).padStart(2, "0");
             const parse = t => { try { return JSON.parse(t) || {}; } catch (e) { return {}; } };
-            let wall = "";   // 自訂桌布圖片（IndexedDB），打開視窗時先讀好
-            const readWall = () => (window.zzWallImg ? zzWallImg.get() : Promise.resolve(null)).then(b => b && new Promise(ok => {
+            let walls = {}, wall = "";   // 自訂桌布圖片（IndexedDB），打開視窗時先讀好
+            const readImg = key => (window.zzWallImg ? zzWallImg.get(key) : Promise.resolve(null)).then(b => b && new Promise(ok => {
                 const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(""); r.readAsDataURL(b);
-            })).then(t => { wall = t || ""; }).catch(() => { wall = ""; });
-            async function saveWall(t) {
+            })).catch(() => "");
+            // 每個螢幕各自的自訂圖片，鍵是 custom:螢幕代號
+            async function readWall() {
+                wall = await readImg("custom") || "";
+                const per = parse(localStorage.getItem("zzWallCfg") || "{}").per || {}, got = {};
+                for (const k of new Set(Object.values(per).map(x => x && x.img))) if (/^custom:/.test(k)) { const t = await readImg(k); if (t) got[k] = t; }
+                walls = got;
+            }
+            async function saveWall(t, key) {
                 const [head, b64] = t.split(","), bin = atob(b64), u = new Uint8Array(bin.length);
                 for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-                await zzWallImg.put(new Blob([u], { type: head.slice(5).split(";")[0] }));
+                await zzWallImg.put(new Blob([u], { type: head.slice(5).split(";")[0] }), key);
             }
-            const hasWall = o => typeof o.wall === "string" && /^data:image\/[\w+.-]+;base64,/.test(o.wall);
+            const isImg = t => typeof t === "string" && /^data:image\/[\w+.-]+;base64,/.test(t);
+            const wallList = o => (isImg(o.wall) ? [["custom", o.wall]] : []).concat(Object.entries(o.walls || {}).filter(([k, t]) => /^custom:/.test(k) && isImg(t)));
             function collect() {
                 const data = {};
                 for (let i = 0; i < localStorage.length; i++) {
@@ -2316,13 +2324,14 @@
                     } else if (localStorage.getItem("zzAlarmKeep")) out.alarms = localStorage.getItem("zzAlarmKeep");   // 從手機匯入時留下來的鬧鐘，再匯出時帶回去
                 } catch (e) { }
                 if (wall) out.wall = wall;
+                if (Object.keys(walls).length) out.walls = walls;
                 return out;
             }
             function names(o) {
                 const set = [];
                 Object.keys(o.data || {}).forEach(k => { const n = LABEL[k] || "其他工具設定"; if (set.indexOf(n) < 0) set.push(n); });
                 if (o.alarms) { try { if ((JSON.parse(o.alarms).alarms || []).length) set.push("鬧鐘"); } catch (e) { } }
-                if (hasWall(o)) set.push("自訂桌布圖片");
+                if (wallList(o).length) set.push("自訂桌布圖片");
                 return set;
             }
             function msg(t, bad) { $("cfgMsg").textContent = t; $("cfgMsg").classList.toggle("bad", !!bad); }
@@ -2409,7 +2418,7 @@
                             }
                         } else if (typeof o.alarms === "string") localStorage.setItem("zzAlarmKeep", o.alarms);
                     } catch (e) { }
-                    if (hasWall(o)) try { await saveWall(o.wall); } catch (e) { note += "自訂桌布圖片存不進去，其他都匯入了。"; }
+                    try { for (const [k, t] of wallList(o)) await saveWall(t, k); } catch (e) { note += "自訂桌布圖片存不進去，其他都匯入了。"; }
                     // App：筆記小工具和日記提醒要由那兩頁交給手機，在背景開一下，不用自己點進去
                     let wait = note ? 5000 : 900;
                     if (APP) [["zzNotes", "tools/quick-notes/index.html#list"], ["zzPeriod", "tools/period-diary/index.html"]].forEach(([k, u]) => {
@@ -2489,7 +2498,7 @@
             if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(add, 0)); else setTimeout(add, 0);
         })();
     </script>
-    <script src="js/wall-panel-trial.js?v=3"></script>
+    <script src="js/wall-panel-trial.js?v=4"></script>
     <script>
         // 重新整理按鈕只在電腦版和手機 App（沒有網址列），放在十三工具上面
         if (window.zzWallToggle || window.openWidget || window.ZZ13App) {
