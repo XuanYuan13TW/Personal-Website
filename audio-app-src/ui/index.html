@@ -53,7 +53,7 @@ h2::before { content:""; display:inline-block; width:9px; height:9px; background
 .zero { padding:1px 9px; font-size:12.5px; }
 input[type=range] { width:100%; accent-color:var(--gold); margin:8px 0 2px; height:22px; cursor:pointer; }
 .ends { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; }
-.txt { font-size:14px; margin:0; } .txt + .txt { margin-top:3px; } .txt b { color:#9fd4ff; font-weight:600; }
+.txt { font-size:14px; margin:0; } .txt + .txt { margin-top:3px; } .pro { color:#c9d6e2; font-size:13px; } .eq p.pro { color:#9fd4ff; } .txt b { color:#9fd4ff; font-weight:600; }
 .need { font-size:13px; color:var(--warn); margin:6px 0 0; }
 #curve { width:100%; height:130px; display:block; }
 .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
@@ -76,7 +76,7 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
   <h1>十三震天響</h1>
   <span id="chip" role="status">檢查中…</span>
   <span class="sp"></span>
-  <button id="ab" title="按住時聽原本的聲音，放開就回來">按住聽原音</button>
+  <button id="ab" title="按住時聽原本的聲音，放開就回來。專業名稱：A/B 比較（Bypass）">按住聽原音</button>
   <button id="power" aria-pressed="true">音效：開</button>
 </header>
 <main>
@@ -93,7 +93,7 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
     <div class="row" style="margin-bottom:8px"><span>放一段聲音試聽：</span>
       <button data-demo="fps">🔫 腳步和槍聲</button><button data-demo="music">🎧 音樂</button><button data-demo="movie">🎬 對白和爆炸</button><button id="demoStop" disabled>■ 停止</button></div>
     <svg id="curve" viewBox="0 0 600 130" preserveAspectRatio="none" role="img" aria-label="目前的聲音變化圖"></svg>
-    <div class="ends"><span>← 低沉的聲音</span><span>線在中間是原音，往上是加強，往下是減弱</span><span>尖細的聲音 →</span></div>
+    <div class="ends"><span>← 低沉的聲音</span><span>線在中間是原音，往上是加強，往下是減弱。專業名稱：頻率響應曲線（Frequency Response）</span><span>尖細的聲音 →</span></div>
   </div>
   <div class="grid" id="sliders"></div>
 
@@ -103,8 +103,8 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
   <div class="row" style="margin-top:12px"><button id="exp">匯出設定</button><button id="imp">匯入設定</button><input type="file" id="file" accept=".json,application/json" hidden>
     <span class="sub" style="margin:0">匯出會把五個自訂和目前的調整存成一個檔案。換電腦或分享給朋友時匯入。</span></div>
 
-  <details id="eqBox"><summary>進階：10 段等化器</summary>
-    <p class="sub" style="margin-top:6px">想調更細再打開。數字是頻率，越小越低沉，越大越尖細。每段都從 0 開始。</p>
+  <details id="eqBox"><summary>進階：10 段等化器（Graphic EQ）</summary>
+    <p class="sub" style="margin-top:6px">想調更細再打開。數字是頻率（Hz），拉的是增益（Gain，單位 dB）。頻率越小越低沉，越大越尖細。每段都從 0 開始。</p>
     <button id="eqZero">10 段全部歸零</button>
     <div class="eq" id="eq"></div></details>
 
@@ -184,12 +184,12 @@ SLIDERS.forEach(d => {
   const c = makeSlider(d, $("#sliders"), () => cur.v[d.k], v => { cur.v[d.k] = v; }), e = el("div", "ends");
   e.append(...(d.min < 0 ? ["← 減少", "原本", "增加 →"] : ["原本", "增加 →"]).map(x => el("span", "", x))); c.append(e);
   const p = (h, t) => { const q = el("p", "txt"); q.append(el("b", "", h), t); c.append(q); };
-  p("這是什麼：", d.what); p("往右拉：", d.up); p(d.min < 0 ? "往左拉：" : "不想要：", d.down);
+  p("專業名稱：", d.pro); c.lastChild.classList.add("pro"); p("這是什麼：", d.what); p("往右拉：", d.up); p(d.min < 0 ? "往左拉：" : "不想要：", d.down);
   if (d.dyn) { const n = el("p", "need", "這條需要多裝一個小元件。"), b = el("button", "zero", "安裝"); b.onclick = () => api("azInstall")(); n.append(b); n.hidden = true; d.need = n; c.append(n); }
 });
 EQ.forEach((b, i) => {
   const d = { k: "eq" + i, name: b.name + " Hz", min: -12, max: 12 }; b.d = d;
-  makeSlider(d, $("#eq"), () => cur.eq[i], v => { cur.eq[i] = v; }).append(el("p", "", b.what));
+  makeSlider(d, $("#eq"), () => cur.eq[i], v => { cur.eq[i] = v; }).append(el("p", "pro", b.pro), el("p", "", b.what));
 });
 
 function touched() { draw(); changed(); }
