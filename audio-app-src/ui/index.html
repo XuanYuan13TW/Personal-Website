@@ -17,7 +17,7 @@ button.main { background:var(--gold); color:#0a1520; font-weight:700; border-col
 button.main:hover:not(:disabled) { background:#ffeccb; }
 :focus-visible { outline:2px solid #8fd0ff; outline-offset:2px; }
 button:focus-visible { outline-offset:-4px; outline-color:#2b8fe0; }
-header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 22px; background:rgba(3,11,19,.96); border-bottom:1px solid var(--line); }
+header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 22px 0; background:var(--bg); border-bottom:1px solid var(--line); }
 h1 { margin:0; font-size:22px; color:var(--gold); letter-spacing:.08em; }
 #chip { font-size:13px; padding:3px 10px; border:1px solid currentColor; color:var(--warn); }
 #chip.ok { color:var(--ok); } #chip.bad { color:var(--bad); }
@@ -70,6 +70,18 @@ select { font:inherit; color:#fff; background:#071019; border:1px solid var(--li
 .slot p { margin:0 0 8px; font-size:12.5px; color:var(--dim); min-height:40px; line-height:1.55; }
 .slot.on { border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold); }
 .slot .row { gap:6px; } .slot button { padding:4px 10px; font-size:13.5px; flex:1 0 auto; }
+#tabs { flex-basis:100%; display:flex; gap:6px; margin-bottom:-1px; }
+#tabs button { clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%); padding:7px 24px 7px 16px; border-bottom-color:var(--line); color:var(--dim); font-weight:600; }
+#tabs button[aria-selected=true] { background:var(--gold); border-color:var(--gold); color:#0a1520; }
+#live { font-style:normal; font-size:12px; margin-left:8px; padding:0 6px; background:var(--ok); color:#06150c; }
+.pane > h2:first-child { margin-top:18px; }
+body[data-tab=mix] #setup { display:none; }
+@media (max-width:520px) { #tabs button { flex:1 1 auto; padding:7px 14px 7px 8px; font-size:13.5px; } }
+#quick { position:absolute; left:0; right:0; top:100%; display:flex; justify-content:center; gap:10px; padding:8px 22px; background:var(--bg); border-bottom:1px solid var(--line); overflow-x:auto; }
+.q { display:flex; flex:0 1 205px; min-width:150px; } .q button { padding:4px 10px; font-size:13.5px; white-space:nowrap; } .q button:first-child { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } .q button:last-child { min-width:52px; margin-left:-1px; }
+.q.on button:first-child { background:#23415c; border-color:var(--gold); color:var(--gold); font-weight:700; }
+@media (max-width:860px) { #quick { justify-content:flex-start; } }
+main button, main input, main select, main summary { scroll-margin-top:170px; }
 details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-size:17px; font-weight:700; }
 .eq { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:12px; }
 .eq .card { padding:10px 12px; } .eq p { font-size:13px; margin:0; color:var(--dim); }
@@ -86,9 +98,19 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
   <span class="sp"></span>
   <button id="ab" title="按住時聽原本的聲音，放開就回來。專業名稱：A/B 比較（Bypass）">按住聽原音</button>
   <button id="power" aria-pressed="true">音效：開</button>
+  <div id="tabs" role="tablist" aria-label="功能">
+    <button role="tab" id="t_tune" aria-controls="p_tune">🎚️ 調音</button><button role="tab" id="t_mic" aria-controls="p_mic">🎤 電腦聲音入麥<i id="live" hidden>分享中</i></button><button role="tab" id="t_mix" aria-controls="p_mix">🔊 混音</button></div>
+  <div id="quick" role="group" aria-label="我的五個自訂" hidden></div>
 </header>
 <main>
   <section id="setup" class="card" hidden></section>
+
+  <div class="pane" id="p_tune" role="tabpanel" aria-labelledby="t_tune">
+  <h2>我的五個自訂</h2>
+  <p class="sub">每格存一組調音，例如第一格存遊戲用，第二格存聽歌用。調好按「儲存」，下次按「套用」馬上換過去。名稱點一下就能改。往下捲時，這五格會縮小跟在最上面。</p>
+  <div class="slots" id="slots"></div>
+  <div class="row" style="margin-top:12px"><button id="exp">匯出設定</button><button id="imp">匯入設定</button><input type="file" id="file" accept=".json,application/json" hidden>
+    <span class="sub" style="margin:0">匯出會把五個自訂和目前的調整存成一個檔案。換電腦或分享給朋友時匯入。</span></div>
 
   <h2>你現在要做什麼？</h2>
   <p class="sub">點一個就會幫你調好，下面會告訴你為什麼這樣調。</p>
@@ -105,14 +127,13 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
   </div>
   <div class="grid" id="sliders"></div>
 
-  <h2>音量混合器</h2>
-  <p class="sub">每個程式的音量分開調，例如遊戲小一點、朋友說話大一點。專業名稱：音量混合器（Volume Mixer）</p>
-  <div class="card" id="mix">
-    <div id="mixList"></div>
-    <p class="txt"><b>往右拉：</b>那個程式變大聲，最大 100。<b>往左拉：</b>變小聲，其他程式不受影響。<b>靜音：</b>完全沒聲音，再按一次恢復原本的音量。</p>
-    <p class="txt">沒看到你的程式，先讓它播出聲音，這裡會自己出現。這跟 Windows 內建的音量混合器是同一組數值，關掉十三震天響也會保留。</p>
+  <details id="eqBox"><summary>進階：10 段等化器（Graphic EQ）</summary>
+    <p class="sub" style="margin-top:6px">想調更細再打開。數字是頻率（Hz），拉的是增益（Gain，單位 dB）。頻率越小越低沉，越大越尖細。每段都從 0 開始。</p>
+    <button id="eqZero">10 段全部歸零</button>
+    <div class="eq" id="eq"></div></details>
   </div>
 
+  <div class="pane" id="p_mic" role="tabpanel" aria-labelledby="t_mic" hidden>
   <h2>把電腦聲音放進麥克風</h2>
   <p class="sub">打勾後，通話或直播的對方會聽到你電腦的音樂、影片或遊戲聲。你自己照樣聽得到。專業名稱：系統音訊擷取（Loopback）、混音（Mixing）</p>
   <div class="card" id="mic">
@@ -137,17 +158,17 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
     <p class="txt"><b>用 Discord 要多做一步：</b>到「使用者設定、語音與視訊」，把噪音抑制（Krisp）、回音消除、自動增益都關掉。不關的話，它會把音樂當成雜音刪掉。其他通話軟體也一樣。</p>
     <p class="txt"><b>停止分享：</b>取消打勾，或關掉十三震天響。縮小視窗會繼續分享。每次打開程式都從沒打勾開始，不會偷偷分享。</p>
   </div>
+  </div>
 
-  <h2>我的五個自訂</h2>
-  <p class="sub">調到喜歡的樣子就按「儲存」，下次按「套用」馬上換過去。名稱點一下就能改。</p>
-  <div class="slots" id="slots"></div>
-  <div class="row" style="margin-top:12px"><button id="exp">匯出設定</button><button id="imp">匯入設定</button><input type="file" id="file" accept=".json,application/json" hidden>
-    <span class="sub" style="margin:0">匯出會把五個自訂和目前的調整存成一個檔案。換電腦或分享給朋友時匯入。</span></div>
-
-  <details id="eqBox"><summary>進階：10 段等化器（Graphic EQ）</summary>
-    <p class="sub" style="margin-top:6px">想調更細再打開。數字是頻率（Hz），拉的是增益（Gain，單位 dB）。頻率越小越低沉，越大越尖細。每段都從 0 開始。</p>
-    <button id="eqZero">10 段全部歸零</button>
-    <div class="eq" id="eq"></div></details>
+  <div class="pane" id="p_mix" role="tabpanel" aria-labelledby="t_mix" hidden>
+  <h2>音量混合器</h2>
+  <p class="sub">每個程式的音量分開調，例如遊戲小一點、朋友說話大一點。專業名稱：音量混合器（Volume Mixer）</p>
+  <div class="card" id="mix">
+    <div id="mixList"></div>
+    <p class="txt"><b>往右拉：</b>那個程式變大聲，最大 100。<b>往左拉：</b>變小聲，其他程式不受影響。<b>靜音：</b>完全沒聲音，再按一次恢復原本的音量。</p>
+    <p class="txt">沒看到你的程式，先讓它播出聲音，這裡會自己出現。這跟 Windows 內建的音量混合器是同一組數值，關掉十三震天響也會保留。</p>
+  </div>
+  </div>
 
   <details id="help"><summary>沒效果？看這裡</summary>
     <dl>
@@ -189,7 +210,7 @@ function changed(now) {
   clearTimeout(applyT); applyT = setTimeout(apply, now ? 0 : 120);
   clearTimeout(saveT); saveT = setTimeout(save, 300);
 }
-function save() { return api("azSave")(JSON.stringify({ on, scene, slot, cur, slots, mic })); }
+function save() { return api("azSave")(JSON.stringify({ on, scene, slot, cur, slots, mic, tab })); }
 async function apply() {
   if (!st.engine || !ready || st.foreign) return;
   if (busyApply) { again = true; return; }
@@ -263,23 +284,57 @@ function drawWhy() {
     r.append(h, col("為什麼這樣調", s.why[k][0]), col("對你有什麼用", s.why[k][1])); w.append(r);
   });
 }
-function drawSlots() {
-  const box = $("#slots"); if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
-  const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : ""; box.textContent = "";
-  slots.forEach((s, i) => {
-    const c = el("div", "card slot" + (slot === i ? " on" : "")), n = el("input"), r = el("div", "row"), a = el("button", "main", "套用"), b = el("button", "", "儲存"), x = el("button", "", "清空");
-    n.value = s.name; n.maxLength = 16; n.setAttribute("aria-label", "自訂 " + (i + 1) + " 的名稱"); a.dataset.f = "a" + i; b.dataset.f = "b" + i; x.dataset.f = "x" + i;
-    n.onchange = () => { s.name = cleanName(n.value, i); n.value = s.name; changed(); };
-    n.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) n.blur(); };
-    a.disabled = x.disabled = !s.set;
-    a.onclick = () => { use(s.set, "", i); toast("已套用「" + s.name + "」"); };
-    const put = () => { s.set = cleanSet(cur); slot = i; scene = ""; draw(); changed(); toast("已存到「" + s.name + "」"); };
-    b.onclick = () => s.set && !same(s.set, cur) ? sure(b, "蓋掉舊的？", put) : put();
-    x.onclick = () => sure(x, "確定？", () => { const old = s.set; s.set = null; if (slot === i) slot = -1; draw(); changed(); toast("已清空「" + s.name + "」", "復原", () => { s.set = old; draw(); changed(); }); });
-    r.append(a, b, x); c.append(n, el("p", "", s.set ? brief(s.set) + (slot === i && !same(s.set, cur) ? "（改過了，還沒存）" : "") : "空的"), r); box.append(c);
-  });
-  if (f) { const e = box.querySelector(`[data-f="${f}"]`); if (e) e.focus(); }
+/* 上面的五格和捲動時跟著的小列共用這三個動作 */
+function useSlot(i) { use(slots[i].set, "", i); toast("已套用「" + slots[i].name + "」"); }
+function putSlot(i, b) {
+  const s = slots[i], put = () => { s.set = cleanSet(cur); slot = i; scene = ""; draw(); changed(); toast("已存到「" + s.name + "」"); };
+  if (s.set && !same(s.set, cur)) sure(b, "蓋掉？", put); else put();
 }
+function clearSlot(i) {
+  const s = slots[i], old = s.set, was = slot === i; s.set = null; if (was) slot = -1; draw(); changed();
+  toast("已清空「" + s.name + "」", "復原", () => { s.set = old; if (was && slot < 0 && !scene) slot = i; draw(); changed(); });
+}
+function drawSlots() {
+  const act = document.activeElement, f = act && act.dataset ? act.dataset.f : "", box = $("#slots"), typing = box.contains(act) && act.tagName === "INPUT";
+  drawQuick();
+  if (!typing) {
+    box.textContent = "";
+    slots.forEach((s, i) => {
+      const c = el("div", "card slot" + (slot === i ? " on" : "")), n = el("input"), r = el("div", "row"), a = el("button", "main", "套用"), b = el("button", "", "儲存"), x = el("button", "", "清空");
+      n.value = s.name; n.maxLength = 16; n.setAttribute("aria-label", "自訂 " + (i + 1) + " 的名稱"); a.dataset.f = "a" + i; b.dataset.f = "b" + i; x.dataset.f = "x" + i;
+      n.onchange = () => { s.name = cleanName(n.value, i); n.value = s.name; drawQuick(); changed(); };
+      n.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) n.blur(); };
+      a.disabled = x.disabled = !s.set;
+      a.onclick = () => useSlot(i); b.onclick = () => putSlot(i, b); x.onclick = () => sure(x, "確定？", () => clearSlot(i));
+      r.append(a, b, x); c.append(n, el("p", "", s.set ? brief(s.set) + (slot === i && !same(s.set, cur) ? "（改過了，還沒存）" : "") : "空的"), r); box.append(c);
+    });
+  }
+  if (f) { const e = document.querySelector(`[data-f="${f}"]`); if (e && e !== document.activeElement) e.focus({ preventScroll: true }); }
+}
+function drawQuick() {
+  const q = $("#quick"), x = q.scrollLeft; q.textContent = "";
+  slots.forEach((s, i) => {
+    const c = el("div", "q" + (slot === i ? " on" : "")), a = el("button", "", s.name), b = el("button", slot === i && s.set && !same(s.set, cur) ? "main" : "", "儲存");
+    a.disabled = !s.set; a.title = s.set ? "套用：" + brief(s.set) : "空的，調好後按右邊的儲存"; b.title = "把目前的調音存到「" + s.name + "」"; b.setAttribute("aria-label", "儲存到" + s.name);
+    a.dataset.f = "qa" + i; b.dataset.f = "qb" + i; a.onclick = () => useSlot(i); b.onclick = () => putSlot(i, b);
+    c.append(a, b); q.append(c);
+  });
+  q.scrollLeft = x;
+}
+/* 上面的資料夾分頁 */
+const TABS = ["tune", "mic", "mix"]; let tab = "tune";
+function showTab(k, keepScroll) {
+  tab = TABS.includes(k) ? k : "tune"; document.body.dataset.tab = tab;
+  TABS.forEach(x => { const b = $("#t_" + x), me = x === tab; b.setAttribute("aria-selected", me); b.tabIndex = me ? 0 : -1; $("#p_" + x).hidden = !me; });
+  if (!keepScroll) scrollTo(0, 0); showQuick();
+}
+TABS.forEach((k, i) => {
+  $("#t_" + k).onclick = () => { showTab(k); changed(); };
+  $("#t_" + k).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = TABS[(i + d + 3) % 3]; $("#t_" + n).focus(); $("#t_" + n).click(); };
+});
+/* 五格捲到標題列後面時，小列才出現 */
+function showQuick() { const r = $("#slots").getBoundingClientRect(); $("#quick").hidden = tab !== "tune" || r.bottom > $("header").offsetHeight; }
+addEventListener("scroll", showQuick, { passive: true }); addEventListener("resize", showQuick);
 function drawCurve() {
   const c = curve(cur), y = d => 65 - clamp(d, -18, 18) * 3.3, off = !on;
   $("#curve").innerHTML = `<line x1="0" x2="600" y1="65" y2="65" stroke="rgba(255,255,255,.3)" stroke-dasharray="4 4"/><polyline fill="none" stroke="${off ? "#667" : "#f5deb3"}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${c.map((d, i) => (i * 600 / 239).toFixed(1) + "," + y(d).toFixed(1)).join(" ")}"/>`;
@@ -348,10 +403,10 @@ async function poll() {
   if (was.engine !== st.engine || was.dyn !== st.dyn || was.foreign !== st.foreign) { applied = null; draw(); }
   drawSetup(); drawMicState(); apply();
 }
-$("#pick").onclick = async () => { await api("azPick")(); poll(); scrollTo(0, 0); };
+$("#pick").onclick = async () => { if (tab === "mix") showTab("tune"); await api("azPick")(); poll(); scrollTo(0, 0); };
 $("#apo").onclick = e => { e.preventDefault(); api("azSite")(); };
 $("#restore").onclick = e => sure(e.target, "確定還原？", async () => { const r = await api("azRestore")(); toast(r || "已還原成你原本的設定"); poll(); });
-$("#remove").onclick = e => sure(e.target, "確定移除？", async () => { await api("azRemove")(); poll(); toast("移除後請重新開機一次"); });
+$("#remove").onclick = e => sure(e.target, "確定移除？", async () => { if (tab === "mix") showTab("tune"); await api("azRemove")(); poll(); toast("移除後請重新開機一次"); });
 window.azUpdated = () => toast("新版準備好了", "重新開啟", () => { save(); api("azReopen")(); });
 
 /* 音量混合器：看得到這一區時每 0.4 秒更新一次 */
@@ -406,6 +461,7 @@ function drawMic() {
   drawMicState();
 }
 function drawMicState() {
+  $("#live").hidden = !(st.mic && st.mic.on);
   const m = st.mic || {}, box = $("#micOn"), g = $("#micGuide"); let msg = "", todo = "";
   if (!st.supported && st.ver) msg = "這台電腦不支援。";
   else if (!st.engine) msg = "要先裝好上面的音效引擎。";
@@ -474,10 +530,10 @@ $("#demoStop").onclick = stopDemo;
 (async () => {
   let d; try { d = JSON.parse(await api("azLoad")()); } catch (e) {}
   if (d && typeof d === "object") {
-    cur = cleanSet(d.cur); slots = cleanSlots(d.slots); mic = cleanMic(d.mic); on = d.on !== false;
+    cur = cleanSet(d.cur); slots = cleanSlots(d.slots); mic = cleanMic(d.mic); showTab(d.tab, true); on = d.on !== false;
     scene = d.scene === "flat" || SCENES.some(s => s.k === d.scene) ? d.scene : ""; slot = Number.isInteger(d.slot) && slots[d.slot] && slots[d.slot].set ? d.slot : -1;
   }
-  ready = true; draw(); drawMic(); loadApps(); await poll(); setInterval(poll, 1500);
+  ready = true; showTab(tab, true); draw(); drawMic(); loadApps(); await poll(); setInterval(poll, 1500);
 })();
 </script>
 </body>

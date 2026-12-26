@@ -14,10 +14,10 @@
     "notes": "桌面小工具新增快捷欄，四格自己選"
   },
   "audio": {
-    "version": 4,
-    "name": "測試版 1.3",
+    "version": 5,
+    "name": "測試版 1.4",
     "url": "downloads/%E5%8D%81%E4%B8%89%E9%9C%87%E5%A4%A9%E9%9F%BF.exe",
-    "sha256": "0ef7af207faf4356852d2cdd1dfb539113edb3785862c9c39ee25897e2e7e2ff",
-    "notes": "新增音量混合器"
+    "sha256": "05958512d255e1854e209f52a4941495faea3518f17951b86ca2b9e51b23e97e",
+    "notes": "分頁、五個自訂移到上面、新圖示"
   }
 }
