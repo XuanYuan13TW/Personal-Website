@@ -19,7 +19,7 @@ import android.widget.RemoteViews;
 /** 倒數計時小工具：+30秒、+1分、+5分、+10分，開始、暫停、重設，時間到跳通知響鈴。 */
 public class CountdownWidget extends AppWidgetProvider {
     static final String P = "com.xuanyuan13.zhaizhaizai.CD_";
-    static final String TOGGLE = P + "TOGGLE", RESET = P + "RESET", DONE = P + "DONE";
+    static final String TOGGLE = P + "TOGGLE", RESET = P + "RESET", DONE = P + "DONE", START = P + "START";
     static final String ADD30S = P + "ADD30S", ADD1 = P + "ADD1", ADD5 = P + "ADD5", ADD10 = P + "ADD10";
     static final String CHANNEL = "timer_silent";   // 3.9 起通知不帶聲音，聲音由 playOnce 依音量播放
 
@@ -41,22 +41,31 @@ public class CountdownWidget extends AppWidgetProvider {
         if (add > 0) {
             remain = Math.min(Math.max(0, remain) + add, 99L * 3600000);
             if (running) { e.putLong("cd_end", now + remain); schedule(c, now + remain); }
-            else e.putLong("cd_remain", remain);
+            else { e.putLong("cd_remain", remain); if (p.getLong("cd_remain", 0) <= 0) e.putBoolean("cd_used", false); }
             e.putBoolean("cd_done", false);
+        } else if (START.equals(a)) {   // 首頁輸入時間後按開始
+            remain = Math.min(intent.getLongExtra("ms", 0), 100L * 3600000);
+            if (remain <= 0) return;
+            e.putBoolean("cd_run", true).putLong("cd_end", now + remain).putBoolean("cd_done", false).putBoolean("cd_used", true);
+            schedule(c, now + remain);
+            clearDone(c);
         } else if (TOGGLE.equals(a)) {
             if (running) {
                 e.putBoolean("cd_run", false).putLong("cd_remain", Math.max(0, remain));
                 cancel(c);
             } else if (remain > 0) {
-                e.putBoolean("cd_run", true).putLong("cd_end", now + remain).putBoolean("cd_done", false);
+                e.putBoolean("cd_run", true).putLong("cd_end", now + remain).putBoolean("cd_done", false).putBoolean("cd_used", true);
                 schedule(c, now + remain);
+                clearDone(c);
             }
         } else if (RESET.equals(a)) {
             if (AlarmService.current != null && "cd".equals(AlarmService.current.optString("kind"))) AlarmService.dismissNow();
             e.putBoolean("cd_run", false).putLong("cd_remain", 0).putBoolean("cd_done", false);
             cancel(c);
+            clearDone(c);
         } else if (DONE.equals(a)) {
             if (!running) return;
+            cancel(c);   // 首頁自己數到 0 時，系統排的那個就不用了
             e.putBoolean("cd_run", false).putLong("cd_remain", 0).putBoolean("cd_done", true);
             ring(c);
         }
@@ -103,6 +112,12 @@ public class CountdownWidget extends AppWidgetProvider {
             mp.start();
             once = mp;
         } catch (Exception ignored) { }
+    }
+
+    /** 重新開始或重設時，收掉上一次的「時間到！」。 */
+    static void clearDone(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(13);
     }
 
     static PendingIntent donePi(Context c) {
@@ -186,6 +201,7 @@ public class CountdownWidget extends AppWidgetProvider {
 
     static void render(Context c) {
         W.syncBoot(c);
+        TimerNote.update(c);
         try { TimerComboWidget.renderAll(c); } catch (Throwable ignored) { }
         SharedPreferences p = W.prefs(c);
         long now = SystemClock.elapsedRealtime();

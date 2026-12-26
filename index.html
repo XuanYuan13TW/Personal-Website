@@ -858,6 +858,64 @@
         tick();
     })();
 
+    // 碼錶和倒數的狀態放在 ZZ_TIMER，按鈕只送指令，狀態有變就各自重畫。
+    // 手機 App 7.6 起由手機計時，首頁、桌面小工具、通知欄是同一組，手機有變動時呼叫 onZZTimer。
+    // 瀏覽器、電腦版和舊版 App 由網頁計時，狀態存起來，更新或重新整理後接著走（cyrus 2026-12-26 要求）
+    const ZZ_TIMER = (function () {
+        const app = window.ZZ13App && ZZ13App.timerState ? ZZ13App : null;
+        const emit = s => document.dispatchEvent(new CustomEvent("zztimer", { detail: s }));
+        const T = {
+            native: !!app, laps: [],
+            on(key, fn) {
+                document.addEventListener("zztimer", e => { if (e.detail[key]) fn(e.detail[key], false); });
+                try { fn(T.state()[key], true); } catch (e) { }
+            }
+        };
+        if (app) {
+            try { T.laps = JSON.parse(localStorage.getItem("zzSwLaps") || "[]"); } catch (e) { }
+            T.keep = () => { try { localStorage.setItem("zzSwLaps", JSON.stringify(T.laps)); } catch (e) { } };
+            T.state = () => JSON.parse(app.timerState());
+            T.run = (cmd, ms) => { try { app.timer(cmd, String(ms || 0)); } catch (e) { } };
+            window.onZZTimer = emit;
+            return T;
+        }
+        // 同一個分頁用 sessionStorage 接。電腦版和舊版 App 更新時會整個重開，另外存一份，兩分鐘內重開才接
+        const KEY = "zzTimer", wall = !!window.__zzWallpaper, whole = !wall && !!(window.openWidget || window.ZZ13App);
+        let d = { swRun: false, swBase: 0, swMs: 0, cdRun: false, cdEnd: 0, cdMs: 0, cdDone: false, laps: [] };
+        if (!wall) try {
+            let o = JSON.parse(sessionStorage.getItem(KEY) || "null");
+            if (!o && whole) { o = JSON.parse(localStorage.getItem(KEY) || "null"); if (o && Math.abs(Date.now() - o.at) > 120000) o = null; }
+            if (o && Array.isArray(o.laps)) d = Object.assign(d, o);
+            // 離開這一頁時就數完很久了，不要現在才響
+            if (d.cdRun && Date.now() - d.cdEnd > 60000) { d.cdRun = false; d.cdMs = 0; }
+        } catch (e) { }
+        T.laps = d.laps;
+        T.keep = () => {
+            if (wall) return;
+            d.at = Date.now(); d.laps = T.laps;
+            const s = JSON.stringify(d);
+            try { sessionStorage.setItem(KEY, s); } catch (e) { }
+            if (whole) try { localStorage.setItem(KEY, s); } catch (e) { }
+        };
+        if (whole) setInterval(() => { if (d.swRun || d.swMs || d.cdRun || d.cdMs) T.keep(); }, 5000);
+        T.state = () => {
+            const n = Date.now();
+            return { sw: { run: d.swRun, ms: d.swRun ? Math.max(0, n - d.swBase) : d.swMs },
+                cd: { run: d.cdRun, done: d.cdDone, ms: Math.max(0, d.cdRun ? d.cdEnd - n : d.cdMs) } };
+        };
+        T.run = (cmd, ms) => {
+            const n = Date.now(), s = T.state();
+            if (cmd === "sw_toggle") { d.swMs = s.sw.ms; d.swRun = !s.sw.run; d.swBase = n - d.swMs; }
+            else if (cmd === "sw_reset") { d.swRun = false; d.swMs = 0; }
+            else if (cmd === "cd_start") { d.cdRun = true; d.cdEnd = n + ms; d.cdDone = false; }
+            else if (cmd === "cd_toggle") { d.cdMs = s.cd.ms; d.cdRun = !s.cd.run && s.cd.ms > 0; d.cdEnd = n + d.cdMs; }
+            else if (cmd === "cd_reset") { d.cdRun = d.cdDone = false; d.cdMs = 0; }
+            else if (cmd === "cd_done") { d.cdRun = false; d.cdMs = 0; d.cdDone = true; }
+            T.keep(); emit(T.state());
+        };
+        return T;
+    })();
+
     // 碼錶：開始／暫停、紀錄節點、停止歸零
     (function () {
         const display = document.getElementById("swTime");
@@ -878,30 +936,27 @@
         function now() { return running ? elapsed + (performance.now() - startAt) : elapsed; }
         function draw() { display.textContent = fmt(now()); if (running) raf = requestAnimationFrame(draw); }
 
-        startBtn.addEventListener("click", () => {
-            if (running) {
-                elapsed = now(); running = false; cancelAnimationFrame(raf);
-                startBtn.textContent = "繼續"; lapBtn.disabled = true;
-            } else {
-                startAt = performance.now(); running = true;
-                startBtn.textContent = "暫停"; lapBtn.disabled = false; stopBtn.disabled = false;
-                draw();
-            }
-        });
-        lapBtn.addEventListener("click", () => {
-            const total = now();
+        startBtn.addEventListener("click", () => ZZ_TIMER.run("sw_toggle"));
+        function addLap(total) {
             lapCount++;
             const li = document.createElement("li");
             li.innerHTML = "<span>第 " + lapCount + " 段</span><span>" + fmt(total - lastLap) + "</span><span>" + fmt(total) + "</span>";
             lapList.prepend(li);
             lastLap = total;
+        }
+        lapBtn.addEventListener("click", () => { const t = now(); addLap(t); ZZ_TIMER.laps.push(t); ZZ_TIMER.keep(); });
+        function clearLaps() { lastLap = 0; lapCount = 0; lapList.innerHTML = ""; ZZ_TIMER.laps = []; ZZ_TIMER.keep(); }
+        ZZ_TIMER.on("sw", (s, first) => {
+            if (first) ZZ_TIMER.laps.forEach(addLap);
+            const used = s.run || s.ms > 0;
+            if (lapCount && (!used || s.ms < lastLap - 50)) clearLaps();   // 在別的地方按過歸零
+            cancelAnimationFrame(raf);
+            elapsed = s.ms; startAt = performance.now(); running = s.run;
+            startBtn.textContent = s.run ? "暫停" : used ? "繼續" : "開始";
+            lapBtn.disabled = !s.run; stopBtn.disabled = !used;
+            draw();
         });
-        stopBtn.addEventListener("click", () => {
-            running = false; cancelAnimationFrame(raf);
-            elapsed = 0; lastLap = 0; lapCount = 0;
-            display.textContent = fmt(0); lapList.innerHTML = "";
-            startBtn.textContent = "開始"; lapBtn.disabled = true; stopBtn.disabled = true;
-        });
+        stopBtn.addEventListener("click", () => { clearLaps(); ZZ_TIMER.run("sw_reset"); });
         window.ZZSwitch && ZZSwitch.busy(() => stopBtn.disabled ? "" : "碼錶還在用，按「停止」後才能切換");
     })();
 
@@ -1286,27 +1341,39 @@
             remain = Math.max(0, endAt - Date.now()); draw();
             if (remain <= 0) {
                 clearInterval(timer); running = false; draw();
-                box.classList.add("is-done"); ringOut(false);
+                box.classList.add("is-done"); ZZ_TIMER.run("cd_done"); if (!ZZ_TIMER.native) ringOut(false);   // App 由手機響鈴
                 document.title = "⏰ 時間到！"; clearTimeout(alarm); alarm = setTimeout(() => document.title = baseTitle, 8000);
                 startBtn.textContent = "開始"; startBtn.disabled = true;
             }
         }
-        startBtn.addEventListener("click", () => {
-            if (running) { clearInterval(timer); running = false; remain = Math.max(0, endAt - Date.now()); startBtn.textContent = "繼續"; draw(); return; }
-            if (!total) {
-                total = remain = (clamp($("cdH"), 99) * 3600 + clamp($("cdM"), 59) * 60 + clamp($("cdS"), 59)) * 1000;
-                if (!total) { $("cdM").focus(); return; }
-                inputs.hidden = true; timeEl.hidden = false; resetBtn.disabled = false;
-            }
-            box.classList.remove("is-done");
-            running = true; endAt = Date.now() + remain; timer = setInterval(tick, 200);
-            startBtn.textContent = "暫停"; draw();
-        });
-        resetBtn.addEventListener("click", () => {
-            stopPreview();
+        function clear() {
             clearInterval(timer); clearTimeout(alarm); running = false; total = remain = 0;
             box.classList.remove("is-done"); inputs.hidden = false; timeEl.hidden = true;
             startBtn.textContent = "開始"; startBtn.disabled = false; resetBtn.disabled = true; document.title = baseTitle;
+        }
+        const typed = () => (clamp($("cdH"), 99) * 3600 + clamp($("cdM"), 59) * 60 + clamp($("cdS"), 59)) * 1000;
+        ZZ_TIMER.on("cd", (s, first) => {
+            if (s.done && !first && total) {   // 數完了，停在 00:00:00 等按重設
+                if (!box.classList.contains("is-done")) { endAt = 0; clearInterval(timer); running = false; remain = 0; draw(); box.classList.add("is-done"); }
+                startBtn.textContent = "開始"; startBtn.disabled = true;
+                return;
+            }
+            if (!s.run && !s.ms) return clear();
+            clearInterval(timer); clearTimeout(alarm);
+            total = total || 1; remain = s.ms; running = s.run; endAt = Date.now() + remain;
+            box.classList.remove("is-done"); inputs.hidden = true; timeEl.hidden = false; resetBtn.disabled = false; startBtn.disabled = false;
+            startBtn.textContent = s.run ? "暫停" : "繼續";
+            if (running) timer = setInterval(tick, 200);
+            draw();
+        });
+        startBtn.addEventListener("click", () => {
+            if (total) return ZZ_TIMER.run("cd_toggle");
+            const ms = typed();
+            if (ms) ZZ_TIMER.run("cd_start", ms); else $("cdM").focus();
+        });
+        resetBtn.addEventListener("click", () => {
+            stopPreview(); clear();
+            ZZ_TIMER.run("cd_reset");
         });
         inputs.addEventListener("keydown", e => { if (e.key === "Enter") startBtn.click(); });
         window.ZZSwitch && ZZSwitch.busy(() => total && !box.classList.contains("is-done") ? "倒數計時還在用，按「重設」後才能切換" : "");

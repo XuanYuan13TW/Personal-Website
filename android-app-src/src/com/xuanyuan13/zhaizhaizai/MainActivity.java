@@ -282,6 +282,18 @@ public class MainActivity extends Activity {
                 } });
             }
 
+            // 碼錶、倒數：首頁、桌面小工具、通知共用。按了之後結果由 pushTimer 送回網頁
+            @android.webkit.JavascriptInterface
+            public String timerState() { W.syncBoot(app); return TimerNote.state(app); }
+
+            @android.webkit.JavascriptInterface
+            public void timer(final String cmd, final String ms) {
+                runOnUiThread(new Runnable() { public void run() {
+                    try { timerDo(app, cmd, ms); } catch (Throwable ignored) { }
+                    pushTimer(app);
+                } });
+            }
+
             @android.webkit.JavascriptInterface
             public void navOnly() {
                 runOnUiThread(new Runnable() { public void run() { DriveActivity.openMaps(MainActivity.this); } });
@@ -640,6 +652,7 @@ public class MainActivity extends Activity {
         try { DriveWidget.refresh(this); } catch (Throwable ignored) { }
         try { Alarms.schedule(this); } catch (Throwable ignored) { }
         Updater.front = this;
+        pushTimer(getApplicationContext());   // 在背景時可能按了通知或小工具的按鈕
         if (opened) { opened = false; Updater.check(this); }   // 每次打開 App 或從背景切回來都查更新
         // App 在前景時網路一定能用，順便更新天氣小工具（10 分鐘內更新過就略過）
         if (W.ids(this, WeatherWidget.class).length > 0
@@ -685,15 +698,32 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    static void timerDo(android.content.Context c, String cmd, String ms) {
+        if ("sw_toggle".equals(cmd)) new StopwatchWidget().onReceive(c, new Intent(StopwatchWidget.TOGGLE));
+        else if ("sw_reset".equals(cmd)) new StopwatchWidget().onReceive(c, new Intent(StopwatchWidget.RESET));
+        else if ("cd_toggle".equals(cmd)) new CountdownWidget().onReceive(c, new Intent(CountdownWidget.TOGGLE));
+        else if ("cd_reset".equals(cmd)) new CountdownWidget().onReceive(c, new Intent(CountdownWidget.RESET));
+        else if ("cd_start".equals(cmd)) new CountdownWidget().onReceive(c, new Intent(CountdownWidget.START).putExtra("ms", Long.parseLong(ms)));
+        else if ("cd_done".equals(cmd) && W.prefs(c).getLong("cd_end", 0) - android.os.SystemClock.elapsedRealtime() < 1000)
+            new CountdownWidget().onReceive(c, new Intent(CountdownWidget.DONE));
+    }
+
+    /** 首頁在前景時，碼錶、倒數有變動就告訴網頁。 */
+    static void pushTimer(final android.content.Context c) {
+        final android.app.Activity a = Updater.front;
+        if (!(a instanceof MainActivity)) return;
+        a.runOnUiThread(new Runnable() { public void run() {
+            WebView w = ((MainActivity) a).web;
+            if (w != null) w.evaluateJavascript("window.onZZTimer&&window.onZZTimer(" + TimerNote.state(c) + ")", null);
+        } });
+    }
+
     static String busyWhy(android.content.Context c) {
         if (AlarmService.current != null) return "鬧鐘正在響，關閉鬧鐘後才能切換";
         try { if (previewPlayer != null && previewPlayer.isPlaying()) return "鈴聲正在響，停止後才能切換"; } catch (Exception ignored) { }
-        // 桌面上沒有放碼錶或倒數小工具時不算，不然會沒有地方可以停
         android.content.SharedPreferences p = W.prefs(c);
-        boolean both = W.ids(c, TimerComboWidget.class).length > 0;
-        if (p.getBoolean("sw_run", false) && (both || W.ids(c, StopwatchWidget.class).length > 0)) return "手機桌面的碼錶正在跑，暫停後才能切換";
-        if (p.getBoolean("cd_run", false) && p.getLong("cd_end", 0) > android.os.SystemClock.elapsedRealtime()
-                && (both || W.ids(c, CountdownWidget.class).length > 0)) return "手機桌面的倒數計時正在跑，暫停後才能切換";
+        if (p.getBoolean("sw_run", false)) return "碼錶正在跑，暫停後才能切換";
+        if (p.getBoolean("cd_run", false) && p.getLong("cd_end", 0) > android.os.SystemClock.elapsedRealtime()) return "倒數計時正在跑，暫停後才能切換";
         return "";
     }
 
