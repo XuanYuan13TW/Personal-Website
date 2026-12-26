@@ -179,6 +179,7 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
       <dt>聲音怪怪的，像在浴室</dt><dd>你同時開了兩套音效。把杜比、DTS、耳機軟體的音效關掉，留一套就好。</dd>
       <dt>按叉叉之後，程式去哪了</dt><dd>收到右下角的通知區。找不到就按那裡的小箭頭，點 13 的圖示會打開畫面。要完全關掉，在圖示按右鍵選「結束」。</dd>
       <dt>要不要勾「開機時啟動」</dt><dd>不勾也沒關係，調好的聲音開機後一樣有效。勾了之後右下角隨時有圖示，換設定比較快。</dd>
+      <dt>怎麼更新</dt><dd>不用動手。每次啟動都會檢查，有新版會自己更新再重新開啟，你的設定都會留著。正在分享麥克風時會等你用完。</dd>
       <dt>關掉這個程式，效果還在嗎</dt><dd>還在。重新開機也在。不想要的時候，把右上角的音效切成關。</dd>
     </dl>
     <div class="row" style="margin-top:14px"><button id="pick">選擇喇叭或耳機</button><button id="restore">還原 Equalizer APO 原本的設定</button><button id="remove">移除音效引擎</button></div>
@@ -417,9 +418,21 @@ $("#auto").onchange = async e => {
   const want = e.target.checked, r = await api("azAutoSet")(want); if (r) toast("沒有改成功：" + r);
   const now = !!await api("azAuto")(); azAutoDraw(now); if (!r && now === want) toast(want ? "開機時會自動啟動，放在右下角" : "開機時不會自動啟動");
 };
-window.azShown = (yes, updated) => { away = !yes; if (away) { stopDemo(); setHold(false); return; } poll(); api("azAuto")().then(azAutoDraw); if (updated) azUpdated(); };
+window.azShown = (yes, updated) => { away = !yes; if (away) { stopDemo(); setHold(false); tryUpdate(); return; } told = false; poll(); api("azAuto")().then(azAutoDraw); if (updated) azUpdated(); };
 window.azMicStop = () => { if ($("#micOn").checked) $("#micOn").click(); };
-window.azUpdated = () => toast("新版準備好了", "重新開啟", () => { save(); api("azReopen")(); });
+/* 新版抓好了：剛啟動或收在右下角時自動重開。正在分享麥克風、安裝、錄音或打字時先等 */
+const born = Date.now(); let newer = false, told = false, going = false;
+const inUse = () => shared || st.busy || $("#micTest").disabled || $("#exp").disabled || (document.activeElement && document.activeElement.matches("#slots input"));
+async function reopen() {
+  if (going) return; going = true; toast("正在更新，馬上重新開啟…"); await save();
+  setTimeout(async () => { if (!await api("azReopen")(away)) { going = false; newer = false; toast("新版開不起來，先用目前這一版"); } }, away ? 0 : 1200);
+}
+async function tryUpdate() {
+  if (!newer || going) return;
+  if (!inUse() && (away || Date.now() - born < 180000) && !await api("azJustReopened")()) { reopen(); return; }
+  if (!away && !told) { told = true; toast("新版準備好了", "重新開啟", reopen); }
+}
+window.azUpdated = () => { newer = true; tryUpdate(); };
 
 /* 音量混合器：看得到這一區時每 0.4 秒更新一次 */
 const mixRows = new Map(); let mixSeen = false, mixBusy = false;
@@ -546,7 +559,7 @@ $("#demoStop").onclick = stopDemo;
     cur = cleanSet(d.cur); slots = cleanSlots(d.slots); mic = cleanMic(d.mic); showTab(d.tab, true); on = d.on !== false;
     scene = d.scene === "flat" || SCENES.some(s => s.k === d.scene) ? d.scene : ""; slot = Number.isInteger(d.slot) && slots[d.slot] && slots[d.slot].set ? d.slot : -1;
   }
-  ready = true; showTab(tab, true); draw(); drawMic(); loadApps(); await poll(); setInterval(() => { if (!away || (st.mic && st.mic.on) || st.busy) poll(); }, 1500); azAutoDraw(await api("azAuto")()); if (await api("azNew")()) azUpdated();
+  ready = true; showTab(tab, true); draw(); drawMic(); loadApps(); await poll(); setInterval(() => { if (!away || (st.mic && st.mic.on) || st.busy) poll(); tryUpdate(); }, 1500); azAutoDraw(await api("azAuto")()); if (await api("azJustReopened")() && st.ver) toast("已更新到" + st.ver); if (await api("azNew")()) azUpdated();
 })();
 </script>
 </body>
