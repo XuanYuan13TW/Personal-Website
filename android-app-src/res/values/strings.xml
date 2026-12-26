@@ -12,5 +12,6 @@
     <string name="w_combo_alarm">時間＋鬧鐘</string>
     <string name="w_combo_sw">時間＋月曆＋鬧鐘</string>
     <string name="w_drive">開啟藍牙+導航</string>
+    <string name="w_nav">只開導航</string>
     <string name="w_timer_combo">碼錶＋倒數計時</string>
 </resources>
