@@ -755,6 +755,7 @@ public class MainActivity extends Activity {
     static void refreshWidgets(android.content.Context c) {
         try { AlarmWidget.refresh(c); } catch (Throwable ignored) { }
         try { DriveWidget.refresh(c); } catch (Throwable ignored) { }
+        try { NavWidget.refresh(c); } catch (Throwable ignored) { }
         try { WidgetProvider.refreshAll(c); } catch (Throwable ignored) { }
         try { CalendarWidget.renderAll(c); } catch (Throwable ignored) { }
         try { ComboWidget.renderAll(c); } catch (Throwable ignored) { }

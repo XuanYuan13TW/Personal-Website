@@ -217,10 +217,14 @@ public class DriveActivity extends Activity {
         finish();
     }
 
+    /** 直接進 Google 地圖的駕駛導航。 */
+    static Intent navIntent() {
+        return new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:/?free=1&mode=d&entry=fnls"))
+                .setPackage(MAPS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
     static void openMaps(Context c) {
-        Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:/?free=1&mode=d&entry=fnls"));
-        nav.setPackage(MAPS);
-        nav.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent nav = navIntent();
         try {
             c.getApplicationContext().startActivity(nav);
         } catch (ActivityNotFoundException e) {
