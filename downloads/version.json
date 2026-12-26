@@ -7,10 +7,10 @@
     "notes": "打開程式時，舊的桌布會自動換成新版"
   },
   "android": {
-    "versionCode": 72,
-    "versionName": "測試版 7.9",
+    "versionCode": 73,
+    "versionName": "測試版 8.0",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "adca95b2b374dfc454b274f2fca2b12401f3a67d8c48db32d130c96bd91e0548",
+    "sha256": "7f9e5e84a1fcfe6d8aa99ed7928b25020f94288aa49bf44a7e53972329d40321",
     "notes": "桌面小工具新增快捷欄，四格自己選"
   },
   "audio": {
