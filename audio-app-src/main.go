@@ -29,6 +29,8 @@ var (
 	uiCore string
 	//go:embed dsp/zz13dyn.dll
 	dynDLL []byte
+	//go:embed dsp/zz13mic.dll
+	micDLL []byte
 
 	user32         = windows.NewLazySystemDLL("user32.dll")
 	procFindWindow = user32.NewProc("FindWindowW")
@@ -110,6 +112,15 @@ func main() {
 			v.Dispatch(func() { v.Eval("azExported(" + strconv.Quote(r) + ")") })
 		}()
 	})
+	_ = v.Bind("azMicSet", func(o micOptions) { micSet(o) })
+	_ = v.Bind("azMicLevel", func() float64 { return micLevel() })
+	_ = v.Bind("azApps", func() []audioApp { return listApps() })
+	_ = v.Bind("azMicTest", func() {
+		go func() {
+			r, err := recordMic(5)
+			v.Dispatch(func() { v.Eval("azMicTested(" + strconv.Quote(r) + "," + strconv.Quote(errText(err)) + ")") })
+		}()
+	})
 	_ = v.Bind("azSite", func() {
 		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", "https://sourceforge.net/projects/equalizerapo/").Start()
 	})
@@ -122,6 +133,7 @@ func main() {
 
 	v.SetHtml(page())
 	v.Run()
+	micSet(micOptions{}) // 視窗關掉就停止分享
 }
 
 // 等前一個視窗關掉，最多 10 秒

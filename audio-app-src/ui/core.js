@@ -48,10 +48,17 @@ function curve(set) { const c = filters(set).map(biquad); return FREQS.map(f => 
 const widthGain = w => 1 + w * 0.08;   // 1 是原本，0.2 接近單聲道，1.8 最寬
 
 // dyn：有沒有裝好音量拉平元件。有的話最後會經過防破音，整體不用壓太低
-function makeConfig(set, dyn) {
-  const v = set.v, fl = filters(set), L = ["# 十三震天響自動產生。要改聲音請打開程式調整。"];
+function makeConfig(set, dyn, mic) {
+  // 喇叭和麥克風共用一個設定檔。喇叭的調整不能跑到麥克風上
+  const s = speakerLines(set, dyn), L = ["# 十三震天響自動產生。要改聲音請打開程式調整。"];
+  if (s.length) L.push('If: stage != "capture"', ...s, "EndIf:");
+  if (mic) L.push('If: stage == "capture"', "VSTPlugin: Library zz13mic.dll", "EndIf:");
+  return L.join("\r\n") + "\r\n";
+}
+function speakerLines(set, dyn) {
+  const v = set.v, fl = filters(set), L = [];
   const g = v.width <= -10 ? 0 : widthGain(v.width);
-  if (!fl.length && v.width === 0 && !(dyn && (v.level || v.boost))) return L[0] + "\r\n";
+  if (!fl.length && v.width === 0 && !(dyn && (v.level || v.boost))) return L;
   const peak = Math.max(0, ...curve(set)) + (g > 1 ? 20 * Math.log10(g) : 0);
   const pre = peak * (dyn ? 0.5 : 1);
   if (pre > 0.05) L.push("Preamp: -" + pre.toFixed(2) + " dB");
@@ -61,7 +68,14 @@ function makeConfig(set, dyn) {
   }
   fl.forEach(x => L.push(`Filter: ON ${x.t} Fc ${x.f} Hz Gain ${x.g.toFixed(2)} dB Q ${x.q}`));
   if (dyn) L.push(`VSTPlugin: Library zz13dyn.dll Level ${(v.level / 10).toFixed(2)} Boost ${(v.boost / 10).toFixed(2)}`);
-  return L.join("\r\n") + "\r\n";
+  return L;
+}
+
+// 麥克風混音的選項
+function cleanMic(o) {
+  o = o && typeof o === "object" ? o : {};
+  const exe = typeof o.exe === "string" ? o.exe.slice(0, 120) : "";
+  return { keep: o.keep !== false, mode: ["all", "only", "not"].includes(o.mode) ? o.mode : "all", exe, vol: o.vol == null ? 60 : num(o.vol, 0, 200) };
 }
 
 // 匯出檔的內容，和匯入時的檢查。看不懂的檔案回傳 null
@@ -79,4 +93,4 @@ function parseImport(text) {
   if (!o || o.app !== "十三震天響" || !o.current || !Array.isArray(o.slots)) return null;
   return { cur: cleanSet(o.current), slots: cleanSlots(o.slots) };
 }
-if (typeof module !== "undefined") module.exports = { SLIDERS, EQ, SCENES, cleanSet, filters, curve, makeConfig, FREQS, exportText, parseImport, cleanSlots };
+if (typeof module !== "undefined") module.exports = { SLIDERS, EQ, SCENES, cleanSet, filters, curve, makeConfig, FREQS, exportText, parseImport, cleanSlots, cleanMic };

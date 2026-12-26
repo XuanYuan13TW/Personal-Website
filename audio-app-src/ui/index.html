@@ -54,7 +54,12 @@ h2::before { content:""; display:inline-block; width:9px; height:9px; background
 input[type=range] { width:100%; accent-color:var(--gold); margin:8px 0 2px; height:22px; cursor:pointer; }
 .ends { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; }
 .txt { font-size:14px; margin:0; } .txt + .txt { margin-top:3px; } .pro { color:#c9d6e2; font-size:13px; } .eq p.pro { color:#9fd4ff; } .txt b { color:#9fd4ff; font-weight:600; }
-.need { font-size:13px; color:var(--warn); margin:6px 0 0; }
+.need.live { color:var(--ok); } .need:empty { display:none; } .need { font-size:13px; color:var(--warn); margin:6px 0 0; }
+.check { display:inline-flex; align-items:center; gap:7px; cursor:pointer; margin-right:16px; } .check input { width:18px; height:18px; accent-color:var(--gold); margin:0; }
+.big { font-size:17px; font-weight:700; color:var(--gold); }
+.mrow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:12px 0 4px; } .mrow .sub { margin:0; font-size:13px; } .mrow > input[type=range] { flex:1; min-width:180px; max-width:460px; margin:0; }
+select { font:inherit; color:#fff; background:#071019; border:1px solid var(--line); padding:6px 8px; max-width:100%; min-width:220px; }
+.meter { flex:1; min-width:160px; max-width:460px; margin:0; } .meter i { background:var(--ok); }
 #curve { width:100%; height:130px; display:block; }
 .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
 .slots { display:grid; grid-template-columns:repeat(auto-fit,minmax(196px,1fr)); gap:10px; }
@@ -97,6 +102,29 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
   </div>
   <div class="grid" id="sliders"></div>
 
+  <h2>把電腦聲音放進麥克風</h2>
+  <p class="sub">打勾後，通話或直播的對方會聽到你電腦的音樂、影片或遊戲聲。你自己照樣聽得到。專業名稱：系統音訊擷取（Loopback）、混音（Mixing）</p>
+  <div class="card" id="mic">
+    <label class="check big"><input type="checkbox" id="micOn"> 把電腦聲音放進麥克風</label>
+    <p class="need" id="micMsg" role="status"></p>
+    <div id="micGuide" hidden></div>
+    <div class="mrow"><label class="check"><input type="checkbox" id="micKeep"> 保留我原本的麥克風收音</label>
+      <span class="sub">打勾：對方同時聽到你說話和電腦聲。取消：對方只聽到電腦聲。</span></div>
+    <div class="mrow"><b>要收哪些聲音</b>
+      <label class="check"><input type="radio" name="mm" value="all"> 全部的聲音</label>
+      <label class="check"><input type="radio" name="mm" value="only"> 只收這個程式</label>
+      <label class="check"><input type="radio" name="mm" value="not"> 全部，但不收這個程式</label></div>
+    <div class="mrow" id="appRow"><label for="micApp">選程式</label><select id="micApp"></select><button id="micRe" class="zero">重新整理清單</button>
+      <span class="sub">🔊 代表它開過聲音。找不到就先打開那個程式，再按重新整理。</span></div>
+    <p class="txt" id="micTip"></p>
+    <div class="mrow"><label for="micVol">電腦聲音大小</label><input type="range" id="micVol" min="0" max="200" step="5"><output id="micVolOut"></output></div>
+    <p class="txt">往右拉對方聽到的音樂更大聲，太大會蓋過你說話。往左拉變小聲。100 是原本的大小，建議從 60 開始。專業名稱：混音比例（Mix Level）</p>
+    <div class="mrow"><span>正在放進去的聲音</span><div class="bar meter"><i id="micBar"></i></div></div>
+    <div class="mrow"><button id="micTest">錄 5 秒，聽聽看別人聽到什麼</button><span class="sub" id="micTestMsg">按下後說幾句話，同時放音樂。</span></div>
+    <p class="txt"><b>用 Discord 要多做一步：</b>到「使用者設定、語音與視訊」，把噪音抑制（Krisp）、回音消除、自動增益都關掉。不關的話，它會把音樂當成雜音刪掉。其他通話軟體也一樣。</p>
+    <p class="txt"><b>停止分享：</b>取消打勾，或關掉十三震天響。縮小視窗會繼續分享。每次打開程式都從沒打勾開始，不會偷偷分享。</p>
+  </div>
+
   <h2>我的五個自訂</h2>
   <p class="sub">調到喜歡的樣子就按「儲存」，下次按「套用」馬上換過去。名稱點一下就能改。</p>
   <div class="slots" id="slots"></div>
@@ -126,7 +154,7 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
 <script>
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const api = n => typeof window[n] === "function" ? window[n] : async () => null;
-let cur = cleanSet(null), on = true, scene = "", slot = -1, slots = cleanSlots(null), st = {}, ready = false, hold = false, setupKey = "";
+let cur = cleanSet(null), on = true, scene = "", slot = -1, slots = cleanSlots(null), mic = cleanMic(null), st = {}, ready = false, hold = false, setupKey = "";
 
 /* 提示 */
 let toastT;
@@ -148,11 +176,11 @@ function changed(now) {
   clearTimeout(applyT); applyT = setTimeout(apply, now ? 0 : 120);
   clearTimeout(saveT); saveT = setTimeout(save, 300);
 }
-function save() { return api("azSave")(JSON.stringify({ on, scene, slot, cur, slots })); }
+function save() { return api("azSave")(JSON.stringify({ on, scene, slot, cur, slots, mic })); }
 async function apply() {
   if (!st.engine || !ready || st.foreign) return;
   if (busyApply) { again = true; return; }
-  const text = makeConfig(on && !hold ? cur : cleanSet(null), !!st.dyn);
+  const text = makeConfig(on && !hold ? cur : cleanSet(null), !!st.dyn, !!(st.mic && st.mic.on && st.mic.part));
   if (text === applied) return;
   busyApply = true;
   let e; try { e = await api("azApply")(text); } catch (x) { e = String(x); }
@@ -305,13 +333,80 @@ async function poll() {
   if (!n) return;
   const was = st; st = n;
   if (was.engine !== st.engine || was.dyn !== st.dyn || was.foreign !== st.foreign) { applied = null; draw(); }
-  drawSetup(); apply();
+  drawSetup(); drawMicState(); apply();
 }
 $("#pick").onclick = async () => { await api("azPick")(); poll(); scrollTo(0, 0); };
 $("#apo").onclick = e => { e.preventDefault(); api("azSite")(); };
 $("#restore").onclick = e => sure(e.target, "確定還原？", async () => { const r = await api("azRestore")(); toast(r || "已還原成你原本的設定"); poll(); });
 $("#remove").onclick = e => sure(e.target, "確定移除？", async () => { await api("azRemove")(); poll(); toast("移除後請重新開機一次"); });
 window.azUpdated = () => toast("新版準備好了", "重新開啟", () => { save(); api("azReopen")(); });
+
+/* 把電腦聲音放進麥克風 */
+let apps = [], micWant = false, micKey = "", micFirst = false;
+const micGuide = mock.replace("Playback devices", "Capture devices").replace("喇叭　你的音效卡", "麥克風　你的音效卡");
+const sendMic = on => { micWant = on; return api("azMicSet")({ on, keep: mic.keep, mode: mic.mode, exe: mic.exe, vol: mic.vol / 100 }); };
+async function micChanged() { drawMic(); clearTimeout(saveT); saveT = setTimeout(save, 300); if (micWant) { await sendMic(true); poll(); } }
+async function loadApps() { apps = (await api("azApps")()) || []; drawApps(); }
+function drawApps() {
+  const s = $("#micApp"); s.textContent = "";
+  const add = (v, t) => { const o = el("option", "", t); o.value = v; s.append(o); };
+  add("", "請選一個程式");
+  const has = apps.some(a => a.exe.toLowerCase() === mic.exe.toLowerCase());
+  if (mic.exe && !has) add(mic.exe, mic.exe.replace(/\.exe$/i, "") + "（還沒開）");
+  apps.forEach(a => add(a.exe, (a.sound ? "🔊 " : "") + a.name));
+  const m = apps.find(a => a.exe.toLowerCase() === mic.exe.toLowerCase()); s.value = m ? m.exe : mic.exe;
+}
+function drawMic() {
+  $("#micKeep").checked = mic.keep; $("#micVol").value = mic.vol; $("#micVolOut").textContent = mic.vol;
+  document.querySelectorAll("[name=mm]").forEach(r => { r.checked = r.value === mic.mode; });
+  $("#appRow").hidden = mic.mode === "all";
+  const t = $("#micTip"); t.textContent = ""; t.append(el("b", "", "這樣選的意思："), {
+    all: "電腦上所有聲音都會放進去。跟朋友通話時別選這個，朋友的聲音會再傳回去，他會聽到自己的回音。",
+    only: "適合放歌給大家聽。只有這個程式的聲音會進去，通知聲和朋友說話都不會。",
+    not: "適合一邊通話一邊分享遊戲和影片。這裡選你的通話軟體，例如 Discord，朋友就不會聽到自己的回音。" }[mic.mode]);
+  drawMicState();
+}
+function drawMicState() {
+  const m = st.mic || {}, box = $("#micOn"), g = $("#micGuide"); let msg = "", todo = "";
+  if (!st.supported && st.ver) msg = "這台電腦不支援。";
+  else if (!st.engine) msg = "要先裝好上面的音效引擎。";
+  else if (st.foreign) msg = "要先按上面的「交給十三震天響」。";
+  else if (!m.part) { msg = "第一次用，要多裝一個小元件。"; todo = "part"; }
+  else if (!m.device) msg = "找不到麥克風。請先接上麥克風。";
+  else if (!m.attached || m.fxOff) { msg = "還差一步：把你的麥克風「" + m.device + "」也打勾。"; todo = "pick"; }
+  else if (micWant && mic.mode !== "all" && !mic.exe) msg = "請選一個程式。" + (mic.mode === "only" ? "選好才會開始分享。" : "現在收的是全部的聲音。");
+  else if (m.err === "wait") msg = "等你打開「" + mic.exe.replace(/\.exe$/i, "") + "」，打開後自動開始。";
+  else if (m.err) msg = m.err + "。程式會一直重試。";
+  else if (m.on) msg = "分享中，對方聽得到你電腦的聲音。麥克風：" + m.device;
+  const can = !!(st.engine && st.supported && !st.foreign && m.part && m.device && m.attached && !m.fxOff);
+  box.disabled = !can && !micWant; box.checked = micWant;
+  const p = $("#micMsg"); p.textContent = msg; p.classList.toggle("live", !!(m.on && !m.err));
+  const key = todo + "|" + st.busy; if (key === micKey) return; micKey = key;
+  g.hidden = !todo; g.textContent = ""; if (!todo) return;
+  const b = el("button", "main", todo === "part" ? "安裝小元件" : "選擇麥克風"); b.disabled = !!st.busy;
+  b.onclick = async () => { b.disabled = true; await api(todo === "part" ? "azInstall" : "azPick")(); poll(); };
+  g.append(b);
+  if (todo === "pick") { const d = el("div"); d.innerHTML = `<ol><li>等一下會跳出英文視窗。往下捲到 Capture devices，那裡列的是麥克風。</li><li>把寫著 Default device 的那一列打勾，按 OK。原本勾好的喇叭不要取消。</li><li>測試完按 Close 或 OK。問你要不要重新開機（Reboot）時，先存好檔案再按 Yes。</li></ol>` + micGuide; g.append(d); }
+}
+$("#micOn").onchange = async e => { await sendMic(e.target.checked); if (e.target.checked) loadApps(); await poll(); };
+$("#micKeep").onchange = e => { mic.keep = e.target.checked; micChanged(); };
+$("#micVol").oninput = e => { mic.vol = +e.target.value; micChanged(); };
+document.querySelectorAll("[name=mm]").forEach(r => { r.onchange = () => { mic.mode = r.value; if (r.value !== "all") loadApps(); micChanged(); }; });
+$("#micApp").onchange = e => { mic.exe = e.target.value; micChanged(); };
+$("#micRe").onclick = async () => { await loadApps(); toast("清單更新了"); };
+setInterval(async () => { const on = !!(st.mic && st.mic.on); if (!on && !micFirst) return; micFirst = on; const v = on ? await api("azMicLevel")() : 0; $("#micBar").style.width = (v > 0 ? clamp(100 + 20 * Math.log10(v) * 1.8, 0, 100) : 0) + "%"; }, 150);
+let micAudio;
+$("#micTest").onclick = () => {
+  const b = $("#micTest"), m = $("#micTestMsg"); let n = 5; b.disabled = true; if (micAudio) micAudio.pause();
+  m.textContent = "錄音中，請說話… 5"; clearInterval(b._t); b._t = setInterval(() => { m.textContent = --n > 0 ? "錄音中，請說話… " + n : "處理中…"; }, 1000); api("azMicTest")();
+};
+window.azMicTested = (wav, err) => {
+  const b = $("#micTest"), m = $("#micTestMsg"); clearInterval(b._t);
+  if (err) { b.disabled = false; m.textContent = "錄不到：" + err; return; }
+  m.textContent = "播放中，這就是別人聽到的聲音。"; micAudio = new Audio("data:audio/wav;base64," + wav);
+  const end = () => { b.disabled = false; m.textContent = "聽不到電腦聲音時，先確定上面有打勾，而且正在放音樂。"; };
+  micAudio.onended = micAudio.onpause = end; micAudio.play().catch(() => { end(); m.textContent = "播放失敗，請再按一次。"; });
+};
 
 /* 試聽：聲音都是程式即時合成的 */
 let ac, demoT, demoOut, demoKey;
@@ -339,10 +434,10 @@ $("#demoStop").onclick = stopDemo;
 (async () => {
   let d; try { d = JSON.parse(await api("azLoad")()); } catch (e) {}
   if (d && typeof d === "object") {
-    cur = cleanSet(d.cur); slots = cleanSlots(d.slots); on = d.on !== false;
+    cur = cleanSet(d.cur); slots = cleanSlots(d.slots); mic = cleanMic(d.mic); on = d.on !== false;
     scene = d.scene === "flat" || SCENES.some(s => s.k === d.scene) ? d.scene : ""; slot = Number.isInteger(d.slot) && slots[d.slot] && slots[d.slot].set ? d.slot : -1;
   }
-  ready = true; draw(); await poll(); setInterval(poll, 1500);
+  ready = true; draw(); drawMic(); loadApps(); await poll(); setInterval(poll, 1500);
 })();
 </script>
 </body>
