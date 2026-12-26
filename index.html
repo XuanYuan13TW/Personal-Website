@@ -2074,10 +2074,11 @@
     </script>
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>
-    <!-- 右下角縮放按鈕：點一下浮出行車模式、QR 掃描、隨手筆記，再點一下收回；平時只有一顆，在回到頁首鍵上面 -->
+    <!-- 右下角縮放按鈕：點一下浮出藍牙+導航、QR 掃描、隨手筆記，再點一下收回；平時只有一顆，在回到頁首鍵上面 -->
     <div class="fab-dial" id="fabDial">
         <div class="fab-items" id="fabItems">
-            <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="一鍵行車模式"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">行車模式</b></button>
+            <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="開啟藍牙+導航"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">開啟藍牙+導航</b></button>
+            <button type="button" class="note-fab drive-fab" id="navFab" aria-label="只開導航"><span aria-hidden="true">🧭</span>只開導航</button>
             <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
             <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
             <a href="tools/fuel/index.html" class="note-fab" aria-label="加油金分析"><span aria-hidden="true">⛽</span>加油金分析</a>
@@ -2346,20 +2347,25 @@
     </script>
     <script>
         (function () {
-            // 一鍵行車模式只在手機 App 裡顯示，網頁和電腦版看不到
+            // 藍牙+導航（以前叫行車模式）、只開導航，只在手機 App 裡顯示，網頁和電腦版看不到
             if (!(window.ZZ13App && ZZ13App.driveMode)) return;
             const fab = document.getElementById("driveFab"), txt = document.getElementById("driveTxt");
             fab.style.display = "inline-flex";
-            // 藍牙、定位、地圖、神盾任一個開著就顯示「關閉行車模式」
+            // 藍牙、定位、地圖、神盾任一個開著就顯示「關閉藍牙+導航」
             window.onZZDrive = function () {
                 let on = false;
                 try { on = !!(ZZ13App.driveOn && ZZ13App.driveOn()); } catch (e) { }
-                txt.textContent = on ? "關閉行車模式" : "行車模式";
-                fab.setAttribute("aria-label", on ? "關閉行車模式" : "一鍵行車模式");
+                const t = (on ? "關閉" : "開啟") + "藍牙+導航";
+                txt.textContent = t;
+                fab.setAttribute("aria-label", t);
             };
             onZZDrive();
             document.addEventListener("visibilitychange", function () { if (!document.hidden) onZZDrive(); });
             fab.addEventListener("click", function () { ZZ13App.driveMode(); });
+            if (!ZZ13App.navOnly) return;   // 7.4 以前的 App 沒有這個功能
+            const nav = document.getElementById("navFab");
+            nav.style.display = "inline-flex";
+            nav.addEventListener("click", function () { ZZ13App.navOnly(); });
         })();
     </script>
 </body>

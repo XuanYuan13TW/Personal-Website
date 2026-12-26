@@ -7,10 +7,10 @@
     "notes": "打開程式時，舊的桌布會自動換成新版"
   },
   "android": {
-    "versionCode": 67,
-    "versionName": "測試版 7.4",
+    "versionCode": 68,
+    "versionName": "測試版 7.5",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "0a880b473ff5ab1546472f5c49e9e63f7b6dea30b70fee413e7bd2624bc0ca76",
-    "notes": "每次開啟 App 都檢查更新"
+    "sha256": "33678a1a6cbb80840b1ec69c02241ebd02fa122f899cc2613028e4a00726c574",
+    "notes": "新增只開導航按鈕，行車模式改名為開啟藍牙+導航"
   }
 }

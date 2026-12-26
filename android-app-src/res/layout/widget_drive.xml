@@ -3,10 +3,10 @@
     android:id="@+id/dr_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:gravity="center"
-    android:background="@drawable/widget_bg_s" android:padding="8dp">
+    android:background="@drawable/widget_bg_s" android:padding="4dp">
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:text="🚗" android:textSize="26sp" android:textColor="#F5DEB3" android:includeFontPadding="false" />
     <TextView android:id="@+id/dr_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="行車" android:textColor="#F5DEB3" android:textSize="12sp" android:textStyle="bold"
+        android:text="藍牙+導航" android:textColor="#F5DEB3" android:textSize="12sp" android:textStyle="bold"
         android:layout_marginTop="2dp" android:singleLine="true" />
 </LinearLayout>
