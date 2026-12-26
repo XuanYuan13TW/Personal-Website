@@ -650,6 +650,11 @@ public class MainActivity extends Activity {
         // 從藍牙+導航視窗或設定回來，首頁按鈕跟著換「開啟／關閉」
         web.evaluateJavascript("window.onZZDrive&&window.onZZDrive()", null);
         try { DriveWidget.refresh(this); } catch (Throwable ignored) { }
+        long ver = Updater.currentCode(this);
+        if (W.prefs(this).getLong("drawn_ver", 0) != ver) {   // 更新後第一次打開：小工具萬一還是空白就補畫
+            W.prefs(this).edit().putLong("drawn_ver", ver).apply();
+            refreshWidgets(getApplicationContext());
+        }
         try { Alarms.schedule(this); } catch (Throwable ignored) { }
         Updater.front = this;
         pushTimer(getApplicationContext());   // 在背景時可能按了通知或小工具的按鈕

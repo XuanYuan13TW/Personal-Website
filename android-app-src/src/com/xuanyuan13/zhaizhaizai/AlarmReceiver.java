@@ -9,6 +9,32 @@ import org.json.JSONObject;
 
 /** 鬧鐘時間到、開機、改時間時收到廣播。 */
 public class AlarmReceiver extends BroadcastReceiver {
+    static final String REDRAW = "com.xuanyuan13.zhaizhaizai.REDRAW";
+
+    /**
+     * 更新 App 後重畫全部小工具。桌面收到「App 換版」有時比我們晚，會把剛畫好的換回空白的初始版面，
+     * 所以馬上畫一次，之後 3、8 秒和 20 秒、2 分鐘再各畫一次。
+     */
+    private void redrawAfterUpdate(final Context c) {
+        MainActivity.refreshWidgets(c);
+        android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        long now = android.os.SystemClock.elapsedRealtime();
+        int[] later = {20, 120};
+        for (int i = 0; am != null && i < later.length; i++) {
+            android.app.PendingIntent pi = W.action(c, AlarmReceiver.class, REDRAW, i, 7400 + i);
+            try {
+                if (Alarms.exactOk(c)) am.setExactAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, now + later[i] * 1000L, pi);
+                else am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, now + later[i] * 1000L, pi);
+            } catch (Throwable ignored) { }
+        }
+        final PendingResult wait = goAsync();   // 讓系統等一下再收掉程式
+        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.postDelayed(new Runnable() { public void run() { MainActivity.refreshWidgets(c); } }, 3000);
+        h.postDelayed(new Runnable() { public void run() {
+            try { MainActivity.refreshWidgets(c); } finally { if (wait != null) wait.finish(); }
+        } }, 8000);
+    }
+
     @Override
     public void onReceive(Context c, Intent intent) {
         String a = intent.getAction();
@@ -44,6 +70,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             Alarms.schedule(c);
             return;
         }
+        if (REDRAW.equals(a)) { MainActivity.refreshWidgets(c); return; }
         if (CalNotes.FIRE.equals(a)) { CalNotes.fire(c); return; }
         if (PeriodRemind.FIRE.equals(a)) { PeriodRemind.fire(c); return; }
         if (Alarms.SKIP.equals(a)) { Alarms.skip(c, intent.getIntExtra("id", -1), intent.getLongExtra("at", 0)); return; }
@@ -67,5 +94,6 @@ public class AlarmReceiver extends BroadcastReceiver {
         // 該提醒的時候手機關著：先補跳，再排下一個
         try { CalNotes.missed(c); CalNotes.schedule(c); } catch (Throwable ignored) { }
         try { PeriodRemind.missed(c); PeriodRemind.schedule(c); } catch (Throwable ignored) { }
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) redrawAfterUpdate(c);
     }
 }

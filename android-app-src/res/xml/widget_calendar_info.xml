@@ -4,6 +4,6 @@
     android:minResizeWidth="180dp" android:minResizeHeight="120dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
-    android:initialLayout="@layout/widget_calendar"
+    android:initialLayout="@layout/loading"
     android:previewImage="@drawable/widget_calendar_preview"
     android:widgetCategory="home_screen|keyguard" />

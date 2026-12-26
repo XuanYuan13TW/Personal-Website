@@ -4,6 +4,6 @@
     android:minResizeWidth="200dp" android:minResizeHeight="240dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_clock_cal_alarm"
+    android:initialLayout="@layout/loading"
     android:previewImage="@drawable/widget_clock_cal_alarm_preview"
     android:widgetCategory="home_screen|keyguard" />
