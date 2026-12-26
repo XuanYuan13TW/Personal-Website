@@ -34,6 +34,7 @@
         const t = db.transaction("wall", "readwrite"); t.objectStore("wall").put(blob, "custom");
         t.oncomplete = () => ok(); t.onerror = () => bad(t.error);
     }));
+    window.zzWallImg = { get: getCustom, put: putCustom };   // 首頁匯出／匯入設定檔要帶這張圖
 
     let lastUrl = "";
     function imgUrl(c) {

@@ -2283,9 +2283,20 @@
         // 匯出／匯入設定檔：把這個裝置存在本機的資料（月曆備註、筆記、月經日記、配色、動畫、鈴聲、各工具設定，App 再加鬧鐘）打包成一個 txt
         (function () {
             const $ = id => document.getElementById(id), APP = window.ZZ13App;
-            const SKIP = ["fx-twd", "zzTimer", "zzSwLaps"];   // 匯率快取、正在跑的計時，不用帶
-            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", bill: "分帳", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
+            const SKIP = ["fx-twd", "zzTimer", "zzSwLaps", "zzAlarmKeep"];   // 匯率快取、正在跑的計時，不用帶。zzAlarmKeep 另外處理
+            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", "bill-splitter-v1": "分帳", "bill-quick": "分帳", "bill-tab": "分帳", "lucky-wheel-v1": "抽籤轉盤", zzNetCmp: "網路檢測", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
             const p2 = n => String(n).padStart(2, "0");
+            const parse = t => { try { return JSON.parse(t) || {}; } catch (e) { return {}; } };
+            let wall = "";   // 自訂桌布圖片（IndexedDB），打開視窗時先讀好
+            const readWall = () => (window.zzWallImg ? zzWallImg.get() : Promise.resolve(null)).then(b => b && new Promise(ok => {
+                const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(""); r.readAsDataURL(b);
+            })).then(t => { wall = t || ""; }).catch(() => { wall = ""; });
+            async function saveWall(t) {
+                const [head, b64] = t.split(","), bin = atob(b64), u = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+                await zzWallImg.put(new Blob([u], { type: head.slice(5).split(";")[0] }));
+            }
+            const hasWall = o => typeof o.wall === "string" && /^data:image\/[\w+.-]+;base64,/.test(o.wall);
             function collect() {
                 const data = {};
                 for (let i = 0; i < localStorage.length; i++) {
@@ -2293,21 +2304,34 @@
                     if (k && SKIP.indexOf(k) < 0) data[k] = localStorage.getItem(k);
                 }
                 const out = { app: "宅宅仔十三", kind: "設定檔", v: 1, time: new Date().toISOString(), data };
-                try { if (APP && APP.getAlarms) out.alarms = APP.getAlarms(); } catch (e) { }
+                try {
+                    if (APP && APP.getAlarms) {
+                        out.alarms = APP.getAlarms();
+                        // 倒數鈴聲 App 存在手機裡，放一份成網頁的格式，電腦版匯入才有
+                        const a = parse(out.alarms);
+                        if (a.cdSound) data.zzCdSound = JSON.stringify({ sound: a.cdSound, vol: a.cdVol || 100, mute: !!a.cdMute });
+                    } else if (localStorage.getItem("zzAlarmKeep")) out.alarms = localStorage.getItem("zzAlarmKeep");   // 從手機匯入時留下來的鬧鐘，再匯出時帶回去
+                } catch (e) { }
+                if (wall) out.wall = wall;
                 return out;
             }
             function names(o) {
                 const set = [];
                 Object.keys(o.data || {}).forEach(k => { const n = LABEL[k] || "其他工具設定"; if (set.indexOf(n) < 0) set.push(n); });
                 if (o.alarms) { try { if ((JSON.parse(o.alarms).alarms || []).length) set.push("鬧鐘"); } catch (e) { } }
+                if (hasWall(o)) set.push("自訂桌布圖片");
                 return set;
             }
             function msg(t, bad) { $("cfgMsg").textContent = t; $("cfgMsg").classList.toggle("bad", !!bad); }
             function open() {
                 const n = new Date();
                 $("cfgName").value = "宅十三設定_" + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate());
-                const list = names(collect());
-                $("cfgList").textContent = list.length ? "會匯出：" + list.join("、") : "這個裝置目前沒有存任何資料。";
+                const show = () => {
+                    const o = collect(), list = names(o);
+                    $("cfgList").textContent = (list.length ? "會匯出：" + list.join("、") : "這個裝置目前沒有存任何資料。")
+                        + ((parse(o.alarms || "{}").sounds || []).length ? "。自己上傳的鈴聲音檔不會匯出，換手機要重新加" : "");
+                };
+                show(); readWall().then(show);
                 msg(""); $("cfgMask").hidden = false;
                 const d = $("fabDial"); if (d) d.classList.remove("open");
             }
@@ -2366,17 +2390,33 @@
                         } catch (err) { }
                         msg("儲存空間不夠，沒有匯入，原本的資料沒動", true); return;
                     }
-                    try { if (o.alarms && APP && APP.setAlarms) APP.setAlarms(o.alarms); } catch (e) { }
+                    let note = "";
+                    try {
+                        if (APP && APP.setAlarms) {
+                            // 檔案來自沒有鬧鐘的電腦版：只換倒數鈴聲
+                            const c = parse(o.data.zzCdSound || "{}"), a = o.alarms ? parse(o.alarms) : c.sound ? { cdSound: c.sound, cdVol: c.vol, cdMute: !!c.mute } : null;
+                            if (a) {
+                                // 自己上傳的音檔不在這支手機上：改用內建鈴聲
+                                const mine = (parse(APP.getAlarms()).sounds || []).map(x => x.id), gone = k => /^c_/.test(k || "") && mine.indexOf(k) < 0;
+                                let n = 0;
+                                (Array.isArray(a.alarms) ? a.alarms : []).forEach(x => { if (x && gone(x.sound)) { x.sound = "ring_piano"; n++; } });
+                                if (gone(a.cdSound)) a.cdSound = "notify";
+                                if (n) note = "有 " + n + " 個鬧鐘用的是自己上傳的音檔，先改成晨光鋼琴，請到鬧鐘頁重新加音檔。";
+                                APP.setAlarms(JSON.stringify(a));
+                            }
+                        } else if (typeof o.alarms === "string") localStorage.setItem("zzAlarmKeep", o.alarms);
+                    } catch (e) { }
+                    if (hasWall(o)) try { await saveWall(o.wall); } catch (e) { note += "自訂桌布圖片存不進去，其他都匯入了。"; }
                     // App：筆記小工具和日記提醒要由那兩頁交給手機，在背景開一下，不用自己點進去
-                    let wait = 900;
+                    let wait = note ? 5000 : 900;
                     if (APP) [["zzNotes", "tools/quick-notes/index.html#list"], ["zzPeriod", "tools/period-diary/index.html"]].forEach(([k, u]) => {
                         if (keys.indexOf(k) < 0) return;
                         const fr = document.createElement("iframe");
                         fr.src = u; fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true");
                         fr.style.cssText = "position:fixed;left:-9999px;top:0;width:400px;height:700px;border:0";
-                        document.body.appendChild(fr); wait = 4000;
+                        document.body.appendChild(fr); wait = Math.max(wait, 4000);
                     });
-                    msg("✅ 匯入完成，重新整理中…");
+                    msg("✅ 匯入完成，" + note + "重新整理中…");
                     setTimeout(() => location.reload(), wait);
                 };
                 r.readAsText(f, "utf-8");
@@ -2446,7 +2486,7 @@
             if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(add, 0)); else setTimeout(add, 0);
         })();
     </script>
-    <script src="js/wall-panel.js?v=20261225b"></script>
+    <script src="js/wall-panel.js?v=20261226a"></script>
     <script>
         // 重新整理按鈕只在電腦版和手機 App（沒有網址列），放在十三工具上面
         if (window.zzWallToggle || window.openWidget || window.ZZ13App) {
