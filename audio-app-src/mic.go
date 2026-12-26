@@ -23,6 +23,7 @@ type micOptions struct {
 	Mode string  `json:"mode"` // all、only、not
 	Exe  string  `json:"exe"`  // only 和 not 指定的程式，例如 Discord.exe
 	Vol  float64 `json:"vol"`  // 電腦聲音大小，1 是原本
+	Me   float64 `json:"me"`   // 自己說話的大小，1 是原本
 }
 
 type micState struct {
@@ -65,6 +66,9 @@ func micSet(o micOptions) {
 	if !(o.Vol >= 0 && o.Vol <= 4) {
 		o.Vol = 1
 	}
+	if !(o.Me >= 0 && o.Me <= 4) {
+		o.Me = 1
+	}
 	mic.Lock()
 	old := mic.opt
 	mic.opt = o
@@ -99,7 +103,7 @@ func micSet(o micOptions) {
 	h := mic.ring.head
 	keep := float32(0)
 	if o.Keep {
-		keep = 1
+		keep = float32(o.Me)
 	}
 	atomic.StoreUint32(&h.pcGain, math.Float32bits(float32(o.Vol)))
 	atomic.StoreUint32(&h.micGain, math.Float32bits(keep))

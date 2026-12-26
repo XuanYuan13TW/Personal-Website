@@ -28,6 +28,15 @@ func (o *comObj) call(i int, args ...uintptr) uintptr {
 	return r
 }
 
+// 換成另一種介面，沒有就回傳 nil。用完要 call(2)
+func (o *comObj) as(iid *windows.GUID) *comObj {
+	var out *comObj
+	if o.call(0, uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&out))) != 0 {
+		return nil
+	}
+	return out
+}
+
 const (
 	eRender  = 0
 	eCapture = 1

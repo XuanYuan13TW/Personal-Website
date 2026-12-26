@@ -114,6 +114,8 @@ func main() {
 	})
 	_ = v.Bind("azMicSet", func(o micOptions) { micSet(o) })
 	_ = v.Bind("azMicLevel", func() float64 { return micLevel() })
+	_ = v.Bind("azMixer", func() mixer { return readMixer() })
+	_ = v.Bind("azMixSet", func(exe string, vol float64, mute bool) { setMixer(exe, vol, mute) })
 	_ = v.Bind("azApps", func() []audioApp { return listApps() })
 	_ = v.Bind("azMicTest", func() {
 		go func() {

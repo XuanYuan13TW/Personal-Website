@@ -33,13 +33,13 @@ func TestMicSet(t *testing.T) {
 	if on, _ := micStatus(); on {
 		t.Fatal("沒選程式不該開始")
 	}
-	micSet(micOptions{On: true, Keep: true, Mode: "only", Exe: "沒有這個.exe", Vol: .6})
+	micSet(micOptions{On: true, Keep: true, Mode: "only", Exe: "沒有這個.exe", Vol: .6, Me: 1.5})
 	time.Sleep(300 * time.Millisecond)
 	if on, e := micStatus(); !on || e != "wait" {
 		t.Fatal("該等程式打開", on, e)
 	}
 	h := mic.ring.head
-	if h.active != 1 || math.Float32frombits(h.pcGain) != .6 || math.Float32frombits(h.micGain) != 1 {
+	if h.active != 1 || math.Float32frombits(h.pcGain) != .6 || math.Float32frombits(h.micGain) != 1.5 {
 		t.Fatalf("%+v", h)
 	}
 	for _, m := range []string{"all", "not", "only", "all"} {

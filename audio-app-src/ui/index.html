@@ -59,6 +59,9 @@ input[type=range] { width:100%; accent-color:var(--gold); margin:8px 0 2px; heig
 .big { font-size:17px; font-weight:700; color:var(--gold); }
 .mrow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:12px 0 4px; } .mrow .sub { margin:0; font-size:13px; } .mrow > input[type=range] { flex:1; min-width:180px; max-width:460px; margin:0; }
 select { font:inherit; color:#fff; background:#071019; border:1px solid var(--line); padding:6px 8px; max-width:100%; min-width:220px; }
+.mix { display:grid; grid-template-columns:minmax(110px,190px) 1fr 42px auto; align-items:center; gap:4px 12px; padding:8px 0; border-bottom:1px solid var(--line); } .mix b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .mix input { margin:0; } .mix output { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; } .mix .bar { grid-column:2; height:4px; margin:0; } .mix .bar i { background:var(--ok); } .mix.master b { color:var(--gold); } .mix.mute input, .mix.mute output { opacity:.4; } .mix button { padding:3px 10px; font-size:13.5px; min-width:76px; }
+#mixList { margin-bottom:10px; }
+@media (max-width:640px) { .mix { grid-template-columns:1fr 42px auto; } .mix b { grid-column:1/-1; } .mix .bar { grid-column:1; } }
 .meter { flex:1; min-width:160px; max-width:460px; margin:0; } .meter i { background:var(--ok); }
 #curve { width:100%; height:130px; display:block; }
 .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
@@ -102,6 +105,14 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
   </div>
   <div class="grid" id="sliders"></div>
 
+  <h2>音量混合器</h2>
+  <p class="sub">每個程式的音量分開調，例如遊戲小一點、朋友說話大一點。專業名稱：音量混合器（Volume Mixer）</p>
+  <div class="card" id="mix">
+    <div id="mixList"></div>
+    <p class="txt"><b>往右拉：</b>那個程式變大聲，最大 100。<b>往左拉：</b>變小聲，其他程式不受影響。<b>靜音：</b>完全沒聲音，再按一次恢復原本的音量。</p>
+    <p class="txt">沒看到你的程式，先讓它播出聲音，這裡會自己出現。這跟 Windows 內建的音量混合器是同一組數值，關掉十三震天響也會保留。</p>
+  </div>
+
   <h2>把電腦聲音放進麥克風</h2>
   <p class="sub">打勾後，通話或直播的對方會聽到你電腦的音樂、影片或遊戲聲。你自己照樣聽得到。專業名稱：系統音訊擷取（Loopback）、混音（Mixing）</p>
   <div class="card" id="mic">
@@ -119,6 +130,8 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
     <p class="txt" id="micTip"></p>
     <div class="mrow"><label for="micVol">電腦聲音大小</label><input type="range" id="micVol" min="0" max="200" step="5"><output id="micVolOut"></output></div>
     <p class="txt">往右拉對方聽到的音樂更大聲，太大會蓋過你說話。往左拉變小聲。100 是原本的大小，建議從 60 開始。專業名稱：混音比例（Mix Level）</p>
+    <div class="mrow"><label for="micMe">我說話的音量</label><input type="range" id="micMe" min="0" max="200" step="5"><output id="micMeOut"></output></div>
+    <p class="txt">往右拉你說話更大聲，往左拉變小聲。100 是原本的大小。音樂蓋過你時，先把電腦聲音調小，再把這條調大。專業名稱：麥克風增益（Mic Gain）</p>
     <div class="mrow"><span>正在放進去的聲音</span><div class="bar meter"><i id="micBar"></i></div></div>
     <div class="mrow"><button id="micTest">錄 5 秒，聽聽看別人聽到什麼</button><span class="sub" id="micTestMsg">按下後說幾句話，同時放音樂。</span></div>
     <p class="txt"><b>用 Discord 要多做一步：</b>到「使用者設定、語音與視訊」，把噪音抑制（Krisp）、回音消除、自動增益都關掉。不關的話，它會把音樂當成雜音刪掉。其他通話軟體也一樣。</p>
@@ -341,10 +354,36 @@ $("#restore").onclick = e => sure(e.target, "確定還原？", async () => { con
 $("#remove").onclick = e => sure(e.target, "確定移除？", async () => { await api("azRemove")(); poll(); toast("移除後請重新開機一次"); });
 window.azUpdated = () => toast("新版準備好了", "重新開啟", () => { save(); api("azReopen")(); });
 
+/* 音量混合器：看得到這一區時每 0.4 秒更新一次 */
+const mixRows = new Map(); let mixSeen = false, mixBusy = false;
+new IntersectionObserver(e => { mixSeen = e[e.length - 1].isIntersecting; if (mixSeen) pollMix(); }).observe($("#mix"));
+function mixRow(a) {
+  const w = el("div", "mix" + (a.exe ? "" : " master")), n = el("b", "", a.name), r = el("input"), o = el("output"), b = el("button"), m = el("div", "bar"), row = { w, a, touch: 0 };
+  n.title = a.name; r.type = "range"; r.min = 0; r.max = 100; r.step = 1; r.setAttribute("aria-label", a.name + "的音量"); m.append(row.bar = el("i"));
+  row.draw = () => { const v = Math.round(row.a.vol * 100); r.value = v; o.textContent = v; b.textContent = row.a.mute ? "已靜音" : "靜音"; b.setAttribute("aria-pressed", row.a.mute); b.setAttribute("aria-label", a.name + (row.a.mute ? "取消靜音" : "靜音")); w.classList.toggle("mute", row.a.mute); };
+  const send = () => { row.touch = Date.now(); row.draw(); clearTimeout(row.t); row.t = setTimeout(() => api("azMixSet")(a.exe, row.a.vol, row.a.mute), 30); };
+  r.oninput = () => { row.a.vol = r.value / 100; if (row.a.vol > 0) row.a.mute = false; send(); };
+  b.onclick = () => { row.a.mute = !row.a.mute; send(); };
+  w.append(n, r, o, b, m); return row;
+}
+async function pollMix() {
+  if (mixBusy) return; mixBusy = true; let d; try { d = await api("azMixer")(); } catch (e) {} mixBusy = false;
+  if (!d) return;
+  const now = d.ok ? [{ exe: "", name: "整台電腦", ...d.master }, ...d.apps] : [], box = $("#mixList"), keys = new Set(now.map(a => a.exe));
+  mixRows.forEach((r, k) => { if (!keys.has(k)) { r.w.remove(); mixRows.delete(k); } });
+  now.forEach(a => {
+    let r = mixRows.get(a.exe); if (!r) { r = mixRow(a); mixRows.set(a.exe, r); box.append(r.w); r.draw(); }
+    if (Date.now() - r.touch > 900) { r.a = a; r.draw(); }   // 剛拉過的先不要被舊數值蓋掉
+    r.bar.style.width = (a.peak > 0 && !a.mute ? clamp(100 + 36 * Math.log10(a.peak), 0, 100) : 0) + "%";
+  });
+  let e = $("#mixNone"); if (now.length < 2) { if (!e) { e = el("p", "need"); e.id = "mixNone"; box.after(e); } e.textContent = now.length ? "現在沒有程式在播聲音。" : "找不到喇叭或耳機。"; } else if (e) e.remove();
+}
+setInterval(() => { if (mixSeen && !document.hidden) pollMix(); }, 400);
+
 /* 把電腦聲音放進麥克風 */
 let apps = [], micWant = false, micKey = "", micFirst = false;
 const micGuide = mock.replace("Playback devices", "Capture devices").replace("喇叭　你的音效卡", "麥克風　你的音效卡");
-const sendMic = on => { micWant = on; return api("azMicSet")({ on, keep: mic.keep, mode: mic.mode, exe: mic.exe, vol: mic.vol / 100 }); };
+const sendMic = on => { micWant = on; return api("azMicSet")({ on, keep: mic.keep, mode: mic.mode, exe: mic.exe, vol: mic.vol / 100, me: mic.me / 100 }); };
 async function micChanged() { drawMic(); clearTimeout(saveT); saveT = setTimeout(save, 300); if (micWant) { await sendMic(true); poll(); } }
 async function loadApps() { apps = (await api("azApps")()) || []; drawApps(); }
 function drawApps() {
@@ -357,7 +396,7 @@ function drawApps() {
   const m = apps.find(a => a.exe.toLowerCase() === mic.exe.toLowerCase()); s.value = m ? m.exe : mic.exe;
 }
 function drawMic() {
-  $("#micKeep").checked = mic.keep; $("#micVol").value = mic.vol; $("#micVolOut").textContent = mic.vol;
+  $("#micKeep").checked = mic.keep; $("#micVol").value = mic.vol; $("#micVolOut").textContent = mic.vol; $("#micMe").value = mic.me; $("#micMeOut").textContent = mic.me; $("#micMe").disabled = !mic.keep;
   document.querySelectorAll("[name=mm]").forEach(r => { r.checked = r.value === mic.mode; });
   $("#appRow").hidden = mic.mode === "all";
   const t = $("#micTip"); t.textContent = ""; t.append(el("b", "", "這樣選的意思："), {
@@ -391,6 +430,7 @@ function drawMicState() {
 $("#micOn").onchange = async e => { await sendMic(e.target.checked); if (e.target.checked) loadApps(); await poll(); };
 $("#micKeep").onchange = e => { mic.keep = e.target.checked; micChanged(); };
 $("#micVol").oninput = e => { mic.vol = +e.target.value; micChanged(); };
+$("#micMe").oninput = e => { mic.me = +e.target.value; micChanged(); };
 document.querySelectorAll("[name=mm]").forEach(r => { r.onchange = () => { mic.mode = r.value; if (r.value !== "all") loadApps(); micChanged(); }; });
 $("#micApp").onchange = e => { mic.exe = e.target.value; micChanged(); };
 $("#micRe").onclick = async () => { await loadApps(); toast("清單更新了"); };
