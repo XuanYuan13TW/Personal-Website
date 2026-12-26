@@ -75,7 +75,7 @@ function speakerLines(set, dyn) {
 function cleanMic(o) {
   o = o && typeof o === "object" ? o : {};
   const exe = typeof o.exe === "string" ? o.exe.slice(0, 120) : "";
-  return { keep: o.keep !== false, mode: ["all", "only", "not"].includes(o.mode) ? o.mode : "all", exe, vol: o.vol == null ? 60 : num(o.vol, 0, 200) };
+  return { keep: o.keep !== false, mode: ["all", "only", "not"].includes(o.mode) ? o.mode : "all", exe, vol: o.vol == null ? 60 : num(o.vol, 0, 200), me: o.me == null ? 100 : num(o.me, 0, 200) };
 }
 
 // 匯出檔的內容，和匯入時的檢查。看不懂的檔案回傳 null

@@ -72,20 +72,19 @@ var (
 	iidSessionControl2 = windows.GUID{Data1: 0xBFB7FF88, Data2: 0x7239, Data3: 0x4FC9, Data4: [8]byte{0x8F, 0xA2, 0x07, 0xC9, 0x50, 0xBE, 0x9C, 0x6D}}
 )
 
-// 所有喇叭上有開聲音的程式編號，由小到大
-func soundPIDs() []uint32 {
+// 走過所有喇叭上開著的聲音。f 收到的物件用完就會放掉，不能留著
+func eachSession(f func(c2 *comObj, pid uint32, system bool)) {
 	defer comInit()()
 	enum := enumerator()
 	if enum == nil {
-		return nil
+		return
 	}
 	defer enum.call(2)
 	var list *comObj
 	if enum.call(3, eRender, 1, uintptr(unsafe.Pointer(&list))) != 0 || list == nil { // 使用中的喇叭
-		return nil
+		return
 	}
 	defer list.call(2)
-	seen := map[uint32]bool{}
 	var n uint32
 	list.call(3, uintptr(unsafe.Pointer(&n)))
 	for i := uint32(0); i < n; i++ {
@@ -93,18 +92,12 @@ func soundPIDs() []uint32 {
 		if list.call(4, uintptr(i), uintptr(unsafe.Pointer(&dev))) != 0 || dev == nil {
 			continue
 		}
-		sessionPIDs(dev, seen)
+		deviceSessions(dev, f)
 		dev.call(2)
 	}
-	out := []uint32{}
-	for pid := range seen {
-		out = append(out, pid)
-	}
-	sort.Slice(out, func(a, b int) bool { return out[a] < out[b] })
-	return out
 }
 
-func sessionPIDs(dev *comObj, seen map[uint32]bool) {
+func deviceSessions(dev *comObj, f func(c2 *comObj, pid uint32, system bool)) {
 	var mgr, list *comObj
 	if dev.call(3, uintptr(unsafe.Pointer(&iidSessionManager2)), 23, 0, uintptr(unsafe.Pointer(&mgr))) != 0 || mgr == nil {
 		return
@@ -117,20 +110,37 @@ func sessionPIDs(dev *comObj, seen map[uint32]bool) {
 	var n int32
 	list.call(3, uintptr(unsafe.Pointer(&n)))
 	for i := int32(0); i < n; i++ {
-		var c, c2 *comObj
+		var c *comObj
 		if list.call(4, uintptr(i), uintptr(unsafe.Pointer(&c))) != 0 || c == nil {
 			continue
 		}
-		if c.call(0, uintptr(unsafe.Pointer(&iidSessionControl2)), uintptr(unsafe.Pointer(&c2))) == 0 && c2 != nil {
-			var pid uint32
+		if c2 := c.as(&iidSessionControl2); c2 != nil {
+			var state, pid uint32
+			c2.call(3, uintptr(unsafe.Pointer(&state)))
 			c2.call(14, uintptr(unsafe.Pointer(&pid)))
-			if pid != 0 && c2.call(15) != 0 { // 15 回傳 0 是系統提示音
-				seen[pid] = true
+			if state != 2 { // 2 是已經結束的
+				f(c2, pid, c2.call(15) == 0) // 15 回傳 0 是系統提示音
 			}
 			c2.call(2)
 		}
 		c.call(2)
 	}
+}
+
+// 有開聲音的程式編號，由小到大
+func soundPIDs() []uint32 {
+	seen := map[uint32]bool{}
+	eachSession(func(_ *comObj, pid uint32, system bool) {
+		if pid != 0 && !system {
+			seen[pid] = true
+		}
+	})
+	out := []uint32{}
+	for pid := range seen {
+		out = append(out, pid)
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a] < out[b] })
+	return out
 }
 
 var (
