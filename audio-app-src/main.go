@@ -1,0 +1,171 @@
+// 十三震天響：調整整台電腦聲音的獨立程式。
+// 畫面放在 ui/（包進 exe，不連網站），聲音由免費開源的 Equalizer APO 處理，這個程式負責安裝引導和寫設定。
+package main
+
+import (
+	_ "embed"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"unsafe"
+
+	webview2 "github.com/jchv/go-webview2"
+	"golang.org/x/sys/windows"
+)
+
+const (
+	siteURL  = "https://xuanyuan13tw.github.io/Personal-Website/"
+	appTitle = "十三震天響"
+)
+
+var (
+	//go:embed ui/index.html
+	uiPage string
+	//go:embed ui/data.js
+	uiData string
+	//go:embed ui/core.js
+	uiCore string
+	//go:embed dsp/zz13dyn.dll
+	dynDLL []byte
+
+	user32         = windows.NewLazySystemDLL("user32.dll")
+	procFindWindow = user32.NewProc("FindWindowW")
+	procShowWindow = user32.NewProc("ShowWindow")
+	procForeground = user32.NewProc("SetForegroundWindow")
+	procIsIconic   = user32.NewProc("IsIconic")
+	procMessageBox = user32.NewProc("MessageBoxW")
+	procGetDpi     = user32.NewProc("GetDpiForSystem")
+	procMetrics    = user32.NewProc("GetSystemMetrics")
+)
+
+func utf16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
+func itoa(i int) string      { return strconv.Itoa(i) }
+
+func page() string {
+	return strings.NewReplacer("/*DATA*/", uiData, "/*CORE*/", uiCore).Replace(uiPage)
+}
+
+// 設定放在 %LOCALAPPDATA%\ZhaiZhaiZai13Audio
+func dataDir() string {
+	d := filepath.Join(os.Getenv("LOCALAPPDATA"), "ZhaiZhaiZai13Audio")
+	_ = os.MkdirAll(d, 0o755)
+	return d
+}
+
+func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "--ok": // 更新前試開用，開得起來就好
+			return
+		case "--setup": // 以系統管理員身分執行
+			os.Exit(setupElevated(os.Args[2:]))
+		case "--remove":
+			os.Exit(removeElevated())
+		}
+	}
+
+	m, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13AudioMutex"))
+	if err == windows.ERROR_ALREADY_EXISTS {
+		if len(os.Args) > 1 && os.Args[1] == "--reopen" { // 更新後重開：等舊的關掉
+			m = waitMutexGone(m)
+		}
+		if m == 0 || len(os.Args) < 2 || os.Args[1] != "--reopen" {
+			showExisting()
+			return
+		}
+	}
+	defer windows.CloseHandle(m)
+
+	cleanupOldExe()
+	w, h := windowSize()
+	v := webview2.NewWithOptions(webview2.WebViewOptions{
+		AutoFocus: true,
+		DataPath:  filepath.Join(dataDir(), "webview"),
+		WindowOptions: webview2.WindowOptions{
+			Title: appTitle, Width: w, Height: h, IconId: 1, Center: true,
+		},
+	})
+	if v == nil {
+		_, _, _ = procMessageBox.Call(0, uintptr(unsafe.Pointer(utf16("這台電腦缺少 Microsoft Edge WebView2，請先到微軟網站安裝，再開啟十三震天響。"))), uintptr(unsafe.Pointer(utf16(appTitle))), 0x30)
+		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", "https://developer.microsoft.com/microsoft-edge/webview2/").Start()
+		return
+	}
+	defer v.Destroy()
+
+	hwnd := uintptr(v.Window())
+	_ = v.Bind("azState", func() state { return readState() })
+	_ = v.Bind("azInstall", func() { startInstall() })
+	_ = v.Bind("azPick", func() { startPick() })
+	_ = v.Bind("azTakeOver", func() string { return errText(hookConfig()) })
+	_ = v.Bind("azRestore", func() string { return errText(restoreConfig()) })
+	_ = v.Bind("azRemove", func() { startRemove() })
+	_ = v.Bind("azApply", func(text string) string { return errText(applyConfig(text)) })
+	_ = v.Bind("azLoad", func() string { return loadSettings() })
+	_ = v.Bind("azSave", func(s string) { saveSettings(s) })
+	_ = v.Bind("azExport", func(s string) { // 存檔視窗會停住，不能佔著畫面的執行緒
+		go func() {
+			r := exportFile(hwnd, s)
+			v.Dispatch(func() { v.Eval("azExported(" + strconv.Quote(r) + ")") })
+		}()
+	})
+	_ = v.Bind("azSite", func() {
+		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", "https://sourceforge.net/projects/equalizerapo/").Start()
+	})
+	_ = v.Bind("azReopen", func() {
+		if restartSelf("--reopen") {
+			v.Dispatch(func() { v.Terminate() })
+		}
+	})
+	autoUpdate(func() { v.Dispatch(func() { v.Eval("window.azUpdated && azUpdated()") }) })
+
+	v.SetHtml(page())
+	v.Run()
+}
+
+// 等前一個視窗關掉，最多 10 秒
+func waitMutexGone(m windows.Handle) windows.Handle {
+	for i := 0; i < 100; i++ {
+		_ = windows.CloseHandle(m)
+		n, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13AudioMutex"))
+		if err == nil {
+			return n
+		}
+		m = n
+		windows.SleepEx(100, false)
+	}
+	_ = windows.CloseHandle(m)
+	return 0
+}
+
+func showExisting() {
+	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("webview"))), uintptr(unsafe.Pointer(utf16(appTitle))))
+	if h == 0 {
+		return
+	}
+	if ic, _, _ := procIsIconic.Call(h); ic != 0 {
+		_, _, _ = procShowWindow.Call(h, 9)
+	}
+	_, _, _ = procForeground.Call(h)
+}
+
+// 照螢幕縮放決定視窗大小，小螢幕不超出去
+func windowSize() (uint, uint) {
+	scale := 1.0
+	if procGetDpi.Find() == nil {
+		if d, _, _ := procGetDpi.Call(); d > 0 {
+			scale = float64(d) / 96
+		}
+	}
+	sw, _, _ := procMetrics.Call(0)
+	sh, _, _ := procMetrics.Call(1)
+	return uint(min(1120*scale, float64(sw)*0.95)), uint(min(820*scale, float64(sh)*0.88))
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}

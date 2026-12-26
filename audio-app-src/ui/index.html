@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>十三震天響</title>
+<style>
+:root { --bg:#030b13; --card:#0b1622; --card2:#101f2e; --gold:#f5deb3; --dim:rgba(255,255,255,.66); --line:rgba(245,222,179,.24); --ok:#7ee0a1; --warn:#ffc46b; --bad:#ff9189; color-scheme:dark; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); background-image:linear-gradient(rgba(245,222,179,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(245,222,179,.035) 1px,transparent 1px); background-size:24px 24px; color:#fff; font:15px/1.65 "Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans TC",sans-serif; }
+button,input { font:inherit; color:inherit; }
+button { cursor:pointer; background:var(--card2); border:1px solid var(--line); padding:7px 14px; clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px); }
+button:hover:not(:disabled) { background:#1a3044; }
+button:disabled { opacity:.45; cursor:default; }
+button.main { background:var(--gold); color:#0a1520; font-weight:700; border-color:var(--gold); }
+button.main:hover:not(:disabled) { background:#ffeccb; }
+:focus-visible { outline:2px solid #8fd0ff; outline-offset:2px; }
+button:focus-visible { outline-offset:-4px; outline-color:#2b8fe0; }
+header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 22px; background:rgba(3,11,19,.96); border-bottom:1px solid var(--line); }
+h1 { margin:0; font-size:22px; color:var(--gold); letter-spacing:.08em; }
+#chip { font-size:13px; padding:3px 10px; border:1px solid currentColor; color:var(--warn); }
+#chip.ok { color:var(--ok); } #chip.bad { color:var(--bad); }
+.sp { flex:1; }
+#power[aria-pressed=true] { background:var(--ok); border-color:var(--ok); color:#06150c; font-weight:700; }
+main { max-width:1120px; margin:0 auto; padding:20px 22px 60px; }
+h2 { font-size:18px; color:var(--gold); margin:30px 0 4px; letter-spacing:.05em; }
+h2::before { content:""; display:inline-block; width:9px; height:9px; background:var(--gold); margin-right:9px; }
+.sub { margin:0 0 12px; color:var(--dim); font-size:14px; }
+.card { background:var(--card); border:1px solid var(--line); padding:14px 16px; }
+#setup { border-color:var(--warn); margin-top:4px; }
+#setup h2 { margin-top:0; }
+#setup ol { margin:8px 0 12px; padding-left:22px; } #setup li { margin:5px 0; }
+.bar { height:8px; background:#17293a; margin:10px 0; } .bar i { display:block; height:100%; width:0; background:var(--gold); }
+.err { color:var(--bad); }
+.mock { background:#f0f0f0; color:#111; font:13px/1.6 "Segoe UI",sans-serif; max-width:560px; border:1px solid #888; margin:10px 0; }
+.mock b { display:block; background:#fff; padding:5px 10px; font-weight:400; border-bottom:1px solid #ccc; }
+.mock div { background:#fff; margin:10px; border:1px solid #bbb; padding:6px 10px; }
+.mock p { margin:0 10px 10px; text-align:right; } .mock p span { border:1px solid #0067c0; padding:2px 22px; background:#fff; }
+.mock em { font-style:normal; background:#ffe27a; padding:0 4px; }
+.scenes { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+.scene { text-align:left; padding:12px 14px; line-height:1.45; }
+.scene strong { display:block; color:var(--gold); font-size:16px; } .scene small { color:var(--dim); font-size:13px; }
+.scene[aria-pressed=true] { background:#23415c; border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold); }
+#why { margin-top:12px; }
+#why > p { margin:0 0 10px; }
+.wrow { display:grid; grid-template-columns:150px 1fr 1fr; gap:4px 18px; padding:9px 0; border-top:1px solid var(--line); font-size:14px; }
+.wrow b { color:var(--gold); font-weight:600; } .wrow b span { display:block; color:var(--dim); font-weight:400; font-size:13px; }
+.wrow i { font-style:normal; color:var(--dim); font-size:12.5px; display:block; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:12px; }
+.sl-top { display:flex; align-items:baseline; gap:8px; } .sl-top label { font-size:16px; font-weight:700; color:var(--gold); }
+.sl-top output { margin-left:auto; font-weight:700; font-variant-numeric:tabular-nums; }
+.zero { padding:1px 9px; font-size:12.5px; }
+input[type=range] { width:100%; accent-color:var(--gold); margin:8px 0 2px; height:22px; cursor:pointer; }
+.ends { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; }
+.txt { font-size:14px; margin:0; } .txt + .txt { margin-top:3px; } .txt b { color:#9fd4ff; font-weight:600; }
+.need { font-size:13px; color:var(--warn); margin:6px 0 0; }
+#curve { width:100%; height:130px; display:block; }
+.row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.slots { display:grid; grid-template-columns:repeat(auto-fit,minmax(196px,1fr)); gap:10px; }
+.slot input { width:100%; background:#071019; border:1px solid var(--line); padding:5px 8px; margin-bottom:6px; }
+.slot p { margin:0 0 8px; font-size:12.5px; color:var(--dim); min-height:40px; line-height:1.55; }
+.slot.on { border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold); }
+.slot .row { gap:6px; } .slot button { padding:4px 10px; font-size:13.5px; flex:1 0 auto; }
+details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-size:17px; font-weight:700; }
+.eq { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:12px; }
+.eq .card { padding:10px 12px; } .eq p { font-size:13px; margin:0; color:var(--dim); }
+#help dt { color:var(--gold); font-weight:600; margin-top:10px; } #help dd { margin:2px 0 0; color:#dfe6ec; }
+#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--gold); color:#0a1520; font-weight:600; padding:9px 18px; z-index:9; max-width:90vw; }
+#toast button { background:#0a1520; color:#fff; margin-left:10px; padding:3px 10px; }
+@media (max-width:640px) { .wrow { grid-template-columns:1fr; } main,header { padding-left:14px; padding-right:14px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>十三震天響</h1>
+  <span id="chip" role="status">檢查中…</span>
+  <span class="sp"></span>
+  <button id="ab" title="按住時聽原本的聲音，放開就回來">按住聽原音</button>
+  <button id="power" aria-pressed="true">音效：開</button>
+</header>
+<main>
+  <section id="setup" class="card" hidden></section>
+
+  <h2>你現在要做什麼？</h2>
+  <p class="sub">點一個就會幫你調好，下面會告訴你為什麼這樣調。</p>
+  <div class="scenes" id="scenes"></div>
+  <div id="why" class="card" hidden></div>
+
+  <h2>自己調</h2>
+  <p class="sub">一次動一條，慢慢拉，邊聽邊比較。每條下面都寫著拉了會怎樣。</p>
+  <div class="card" style="margin-bottom:12px">
+    <div class="row" style="margin-bottom:8px"><span>放一段聲音試聽：</span>
+      <button data-demo="fps">🔫 腳步和槍聲</button><button data-demo="music">🎧 音樂</button><button data-demo="movie">🎬 對白和爆炸</button><button id="demoStop" disabled>■ 停止</button></div>
+    <svg id="curve" viewBox="0 0 600 130" preserveAspectRatio="none" role="img" aria-label="目前的聲音變化圖"></svg>
+    <div class="ends"><span>← 低沉的聲音</span><span>線在中間是原音，往上是加強，往下是減弱</span><span>尖細的聲音 →</span></div>
+  </div>
+  <div class="grid" id="sliders"></div>
+
+  <h2>我的五個自訂</h2>
+  <p class="sub">調到喜歡的樣子就按「儲存」，下次按「套用」馬上換過去。名稱點一下就能改。</p>
+  <div class="slots" id="slots"></div>
+  <div class="row" style="margin-top:12px"><button id="exp">匯出設定</button><button id="imp">匯入設定</button><input type="file" id="file" accept=".json,application/json" hidden>
+    <span class="sub" style="margin:0">匯出會把五個自訂和目前的調整存成一個檔案。換電腦或分享給朋友時匯入。</span></div>
+
+  <details id="eqBox"><summary>進階：10 段等化器</summary>
+    <p class="sub" style="margin-top:6px">想調更細再打開。數字是頻率，越小越低沉，越大越尖細。每段都從 0 開始。</p>
+    <button id="eqZero">10 段全部歸零</button>
+    <div class="eq" id="eq"></div></details>
+
+  <details id="help"><summary>沒效果？看這裡</summary>
+    <dl>
+      <dt>拉了調整道，聲音都沒變</dt><dd>看最上面的狀態。如果寫「這個喇叭還沒接上」，按提示的按鈕，把你正在用的喇叭或耳機打勾。打勾後重新開機一次。</dd>
+      <dt>換了耳機就沒效果</dt><dd>每個喇叭和耳機要各勾一次。插上新耳機，再按一次「選擇喇叭或耳機」。</dd>
+      <dt>只有某個程式沒效果</dt><dd>有些音樂軟體有「獨佔模式」或 ASIO，會繞過 Windows 的音效。到那個軟體的設定關掉就好。</dd>
+      <dt>聲音怪怪的，像在浴室</dt><dd>你同時開了兩套音效。把杜比、DTS、耳機軟體的音效關掉，留一套就好。</dd>
+      <dt>關掉這個程式，效果還在嗎</dt><dd>還在。重新開機也在。不想要的時候，把右上角的音效切成關。</dd>
+    </dl>
+    <div class="row" style="margin-top:14px"><button id="pick">選擇喇叭或耳機</button><button id="restore">還原 Equalizer APO 原本的設定</button><button id="remove">移除音效引擎</button></div>
+    <p class="sub" style="margin-top:12px">音效引擎是免費開源的 <a href="#" id="apo" style="color:#9fd4ff">Equalizer APO</a>（GPL 授權），作者 Jonas Thedering。<span id="ver"></span></p>
+  </details>
+</main>
+<div id="toast" role="status" hidden></div>
+<script>/*DATA*/</script>
+<script>/*CORE*/</script>
+<script>
+const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const api = n => typeof window[n] === "function" ? window[n] : async () => null;
+let cur = cleanSet(null), on = true, scene = "", slot = -1, slots = cleanSlots(null), st = {}, ready = false, hold = false, setupKey = "";
+
+/* 提示 */
+let toastT;
+function toast(msg, label, fn) {
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  if (label) { const b = el("button", "", label); b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, label ? 9000 : 3200);
+}
+/* 會蓋掉東西的按鈕要按兩次，3.5 秒沒按第二次就恢復 */
+function sure(b, ask, fn) {
+  if (b._undo) { b._undo(); fn(); return; }
+  const old = b.textContent, t = setTimeout(() => b._undo && b._undo(), 3500);
+  b.textContent = ask; b._undo = () => { clearTimeout(t); b.textContent = old; b._undo = null; };
+}
+
+/* 存檔和套用 */
+let applyT, saveT, applied = null, busyApply = false, again = false;
+function changed(now) {
+  clearTimeout(applyT); applyT = setTimeout(apply, now ? 0 : 120);
+  clearTimeout(saveT); saveT = setTimeout(save, 300);
+}
+function save() { return api("azSave")(JSON.stringify({ on, scene, slot, cur, slots })); }
+async function apply() {
+  if (!st.engine || !ready || st.foreign) return;
+  if (busyApply) { again = true; return; }
+  const text = makeConfig(on && !hold ? cur : cleanSet(null), !!st.dyn);
+  if (text === applied) return;
+  busyApply = true;
+  let e; try { e = await api("azApply")(text); } catch (x) { e = String(x); }
+  busyApply = false;
+  if (e) { applied = null; toast("設定寫不進去：" + e); } else applied = text;
+  if (again) { again = false; apply(); }
+}
+
+/* 畫面 */
+const signed = (n, d) => (n > 0 && d.min < 0 ? "+" : "") + n;
+SCENES.forEach(s => {
+  const b = el("button", "scene"); b.dataset.k = s.k;
+  b.append(el("strong", "", s.icon + " " + s.name), el("small", "", s.tip));
+  b.onclick = () => { use(s, s.k, -1); toast("已套用「" + s.name + "」"); };
+  $("#scenes").append(b);
+});
+{ const b = el("button", "scene"); b.dataset.k = "flat"; b.append(el("strong", "", "🔄 原本的聲音"), el("small", "", "全部歸零")); b.onclick = () => use(null, "flat", -1); $("#scenes").append(b); }
+
+function makeSlider(d, box, get, set) {
+  const c = el("div", "card"), top = el("div", "sl-top"), id = "s_" + d.k, lab = el("label", "", (d.icon ? d.icon + " " : "") + d.name), out = el("output"), z = el("button", "zero", "歸零"), r = el("input");
+  lab.htmlFor = id; r.type = "range"; r.id = id; r.min = d.min; r.max = d.max; r.step = 1; z.setAttribute("aria-label", d.name + "歸零");
+  top.append(lab, out, z); c.append(top, r);
+  r.oninput = () => { set(+r.value); touched(); };
+  z.onclick = () => { set(0); touched(); };
+  d.draw = () => { const v = get(); r.value = v; out.textContent = signed(v, d); r.setAttribute("aria-valuetext", signed(v, d)); z.style.visibility = v ? "" : "hidden"; };
+  box.append(c); return c;
+}
+SLIDERS.forEach(d => {
+  const c = makeSlider(d, $("#sliders"), () => cur.v[d.k], v => { cur.v[d.k] = v; }), e = el("div", "ends");
+  e.append(...(d.min < 0 ? ["← 減少", "原本", "增加 →"] : ["原本", "增加 →"]).map(x => el("span", "", x))); c.append(e);
+  const p = (h, t) => { const q = el("p", "txt"); q.append(el("b", "", h), t); c.append(q); };
+  p("這是什麼：", d.what); p("往右拉：", d.up); p(d.min < 0 ? "往左拉：" : "不想要：", d.down);
+  if (d.dyn) { const n = el("p", "need", "這條需要多裝一個小元件。"), b = el("button", "zero", "安裝"); b.onclick = () => api("azInstall")(); n.append(b); n.hidden = true; d.need = n; c.append(n); }
+});
+EQ.forEach((b, i) => {
+  const d = { k: "eq" + i, name: b.name + " Hz", min: -12, max: 12 }; b.d = d;
+  makeSlider(d, $("#eq"), () => cur.eq[i], v => { cur.eq[i] = v; }).append(el("p", "", b.what));
+});
+
+function touched() { draw(); changed(); }
+function use(set, sc, sl) { cur = cleanSet(set); scene = sc; slot = sl; on = true; draw(); changed(true); }
+const same = (a, b) => JSON.stringify(cleanSet(a)) === JSON.stringify(cleanSet(b));
+
+function brief(set) {
+  const a = SLIDERS.filter(d => set.v[d.k]).map(d => d.name + " " + signed(set.v[d.k], d));
+  if (set.eq.some(x => x)) a.push("等化器有調");
+  return a.length ? a.join("、") : "原本的聲音";
+}
+function draw() {
+  SLIDERS.forEach(d => { d.draw(); if (d.need) d.need.hidden = !(st.engine && !st.dyn); });
+  EQ.forEach(b => b.d.draw());
+  document.querySelectorAll(".scene").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === scene));
+  $("#power").setAttribute("aria-pressed", on); $("#power").textContent = on ? "音效：開" : "音效：關";
+  drawWhy(); drawSlots(); drawCurve();
+}
+function drawWhy() {
+  const s = SCENES.find(x => x.k === scene), w = $("#why"); w.hidden = !s; w.textContent = ""; if (!s) return;
+  w.append(el("p", "", s.goal));
+  if (!same(s, cur)) {
+    const p = el("p", "need", "你已經改過推薦值。下面寫的是原本推薦的設定。 "), b = el("button", "zero", "回到推薦值");
+    b.onclick = () => use(s, s.k, -1); p.append(b); w.append(p);
+  }
+  Object.keys(s.why).forEach(k => {
+    const d = SLIDERS.find(x => x.k === k), r = el("div", "wrow"), h = el("b", "", d.icon + " " + d.name), v = s.v[k];
+    h.append(el("span", "", v ? (v > 0 ? "往右 " : "往左 ") + Math.abs(v) + " 格" : "放在 0"));
+    const col = (t, x) => { const q = el("div"); q.append(el("i", "", t), x); return q; };
+    r.append(h, col("為什麼這樣調", s.why[k][0]), col("對你有什麼用", s.why[k][1])); w.append(r);
+  });
+}
+function drawSlots() {
+  const box = $("#slots"); if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : ""; box.textContent = "";
+  slots.forEach((s, i) => {
+    const c = el("div", "card slot" + (slot === i ? " on" : "")), n = el("input"), r = el("div", "row"), a = el("button", "main", "套用"), b = el("button", "", "儲存"), x = el("button", "", "清空");
+    n.value = s.name; n.maxLength = 16; n.setAttribute("aria-label", "自訂 " + (i + 1) + " 的名稱"); a.dataset.f = "a" + i; b.dataset.f = "b" + i; x.dataset.f = "x" + i;
+    n.onchange = () => { s.name = cleanName(n.value, i); n.value = s.name; changed(); };
+    n.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) n.blur(); };
+    a.disabled = x.disabled = !s.set;
+    a.onclick = () => { use(s.set, "", i); toast("已套用「" + s.name + "」"); };
+    const put = () => { s.set = cleanSet(cur); slot = i; scene = ""; draw(); changed(); toast("已存到「" + s.name + "」"); };
+    b.onclick = () => s.set && !same(s.set, cur) ? sure(b, "蓋掉舊的？", put) : put();
+    x.onclick = () => sure(x, "確定？", () => { const old = s.set; s.set = null; if (slot === i) slot = -1; draw(); changed(); toast("已清空「" + s.name + "」", "復原", () => { s.set = old; draw(); changed(); }); });
+    r.append(a, b, x); c.append(n, el("p", "", s.set ? brief(s.set) + (slot === i && !same(s.set, cur) ? "（改過了，還沒存）" : "") : "空的"), r); box.append(c);
+  });
+  if (f) { const e = box.querySelector(`[data-f="${f}"]`); if (e) e.focus(); }
+}
+function drawCurve() {
+  const c = curve(cur), y = d => 65 - clamp(d, -18, 18) * 3.3, off = !on;
+  $("#curve").innerHTML = `<line x1="0" x2="600" y1="65" y2="65" stroke="rgba(255,255,255,.3)" stroke-dasharray="4 4"/><polyline fill="none" stroke="${off ? "#667" : "#f5deb3"}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${c.map((d, i) => (i * 600 / 239).toFixed(1) + "," + y(d).toFixed(1)).join(" ")}"/>`;
+}
+
+/* 開關和比較 */
+$("#power").onclick = () => { on = !on; draw(); changed(true); };
+function setHold(h) { if (hold === h) return; hold = h; $("#ab").textContent = h ? "正在聽原音" : "按住聽原音"; clearTimeout(applyT); apply(); }
+const ab = $("#ab");
+ab.onpointerdown = e => { if (e.button === 0) { try { ab.setPointerCapture(e.pointerId); } catch (x) {} setHold(true); } };
+ab.onpointerup = ab.onpointercancel = ab.onlostpointercapture = ab.onblur = () => setHold(false);
+ab.onkeydown = e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); setHold(true); } };
+ab.onkeyup = e => { if (e.key === " " || e.key === "Enter") setHold(false); };
+addEventListener("blur", () => setHold(false));
+$("#eqZero").onclick = () => { cur.eq = cur.eq.map(() => 0); touched(); };
+
+/* 匯出匯入 */
+$("#exp").onclick = () => { $("#exp").disabled = true; api("azExport")(exportText(cur, slots)); };
+window.azExported = r => { $("#exp").disabled = false; if (r === "ok") toast("已匯出"); else if (r) toast("匯出失敗：" + r); };
+$("#imp").onclick = () => { $("#file").value = ""; $("#file").click(); };
+$("#file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const d = f.size > 200000 ? null : parseImport(await f.text().catch(() => ""));
+  if (!d) { toast("這個檔案不是十三震天響的設定檔"); return; }
+  const old = { cur, slots, scene, slot }; cur = d.cur; slots = d.slots; scene = ""; slot = -1; draw(); changed(true);
+  toast("已匯入，五個自訂都換成檔案裡的", "復原", () => { ({ cur, slots, scene, slot } = old); draw(); changed(true); });
+};
+
+/* 安裝引導 */
+const mock = `<div class="mock" aria-hidden="true"><b>Equalizer APO 1.4.2 Device Selector</b><div>▾ Playback devices<br>&nbsp;&nbsp;&nbsp;<em>☑</em> 喇叭　你的音效卡　APO can be installed, <em>Default device</em></div><p><span><em>OK</em></span></p></div>`;
+const guide = `<ol><li>等一下會跳出英文視窗。沒看到就點工作列上閃爍的圖示。找到寫著 Default device 的那一列，那是你現在用的喇叭或耳機。</li><li>把前面的方框打勾，再按 OK。常用的耳機可以一起勾。</li><li>它會測試幾秒，測完按 Close 或 OK。如果問你要不要重新開機（Reboot），先存好檔案再按 Yes。</li></ol>` + mock;
+function drawSetup() {
+  const chip = $("#chip"), s = $("#setup"); let mode = "ok", text = "作用中：" + (st.device || "目前的喇叭"), cls = "ok";
+  if (st.busy) { mode = "busy"; text = "處理中"; cls = ""; }
+  else if (!st.supported) { mode = "arch"; text = "這台電腦不支援"; cls = "bad"; }
+  else if (!st.engine) { mode = "install"; text = "還沒安裝音效引擎"; cls = ""; }
+  else if (st.foreign) { mode = "foreign"; text = "等你確認"; cls = ""; }
+  else if (!st.device) { mode = "nodev"; text = "找不到喇叭或耳機"; cls = "bad"; }
+  else if (!st.attached || st.fxOff) { mode = "pick"; text = "這個喇叭還沒接上"; cls = ""; }
+  else if (!on) { text = "音效已關閉"; cls = ""; }
+  chip.textContent = text; chip.className = cls;
+  $("#pick").disabled = !st.engine || st.busy; $("#remove").disabled = !st.engine || st.busy; $("#restore").hidden = !st.canRestore;
+  $("#ver").textContent = st.ver ? "　十三震天響 " + st.ver : "";
+  const key = [mode, st.step, st.err, st.device].join("|"); 
+  if (key !== setupKey) {
+    setupKey = key; s.hidden = mode === "ok"; const err = st.err ? `<p class="err"></p>` : "";
+    s.innerHTML = ({
+      install: `<h2>第一次使用，先裝音效引擎</h2><p>Windows 要有音效引擎，才能改整台電腦的聲音。按下面的按鈕，程式會從官方網站下載免費的 Equalizer APO（約 12 MB）並安裝。</p><ol><li>Windows 會問你要不要允許變更，按「是」。</li><li>接著跳出英文視窗，要你勾選喇叭。到時候這裡會有圖教你。</li></ol>${err}<button class="main" data-do="azInstall">開始安裝</button>`,
+      busy: `<h2></h2><div class="bar"><i></i></div>${st.step === "wait" ? guide : ""}`,
+      foreign: `<h2>你原本就有 Equalizer APO 的設定</h2><p>按「交給十三震天響」後，會改用這裡的設定。你原本的設定會先備份，在最下面的「沒效果？看這裡」能還原。</p>${err}<button class="main" data-do="azTakeOver">交給十三震天響</button>`,
+      pick: `<h2></h2><p>${st.fxOff ? "Windows 把這個裝置的音效處理關掉了，重新勾選一次就會打開。" : "音效引擎裝好了，還差最後一步：告訴它你用哪個喇叭或耳機。剛勾選完還看到這個，請重新開機。"}</p>${err}<button class="main" data-do="azPick">選擇喇叭或耳機</button>${guide}`,
+      nodev: `<h2>找不到喇叭或耳機</h2><p>請先接上喇叭或耳機，確定 Windows 右下角的喇叭圖示沒有打叉。</p>`,
+      arch: `<h2>這台電腦不支援</h2><p>十三震天響需要 64 位元的 Windows 10 或 11，處理器要是 Intel 或 AMD。</p>`
+    })[mode] || "";
+    if (mode === "pick") s.querySelector("h2").textContent = "還沒接上：" + st.device;
+    if (mode === "busy") s.querySelector("h2").textContent = ({ download: "正在下載音效引擎…", ask: "請在 Windows 的視窗按「是」", wait: "照著做就好", part: "正在裝小元件…", remove: "正在移除音效引擎…" })[st.step] || "處理中…";
+    if (st.err && s.querySelector(".err")) s.querySelector(".err").textContent = st.err;
+    s.querySelectorAll("[data-do]").forEach(b => { b.onclick = async () => { b.disabled = true; await api(b.dataset.do)(); await poll(); b.disabled = false; }; });
+  }
+  const bar = s.querySelector(".bar i"); if (bar) { bar.style.width = (st.pct || 0) + "%"; bar.parentNode.hidden = st.step !== "download"; }
+}
+async function poll() {
+  let n; try { n = await api("azState")(); } catch (e) { return; }
+  if (!n) return;
+  const was = st; st = n;
+  if (was.engine !== st.engine || was.dyn !== st.dyn || was.foreign !== st.foreign) { applied = null; draw(); }
+  drawSetup(); apply();
+}
+$("#pick").onclick = async () => { await api("azPick")(); poll(); scrollTo(0, 0); };
+$("#apo").onclick = e => { e.preventDefault(); api("azSite")(); };
+$("#restore").onclick = e => sure(e.target, "確定還原？", async () => { const r = await api("azRestore")(); toast(r || "已還原成你原本的設定"); poll(); });
+$("#remove").onclick = e => sure(e.target, "確定移除？", async () => { await api("azRemove")(); poll(); toast("移除後請重新開機一次"); });
+window.azUpdated = () => toast("新版準備好了", "重新開啟", () => { save(); api("azReopen")(); });
+
+/* 試聽：聲音都是程式即時合成的 */
+let ac, demoT, demoOut, demoKey;
+function stopDemo() { clearTimeout(demoT); if (demoOut) { try { demoOut.disconnect(); } catch (e) {} demoOut = null; } if (window.speechSynthesis) speechSynthesis.cancel(); demoKey = ""; $("#demoStop").disabled = true; document.querySelectorAll("[data-demo]").forEach(b => b.classList.remove("main")); }
+function startDemo(k) {
+  stopDemo(); ac = ac || new AudioContext(); ac.resume(); demoKey = k; demoOut = ac.createGain(); demoOut.gain.value = .5; demoOut.connect(ac.destination);
+  $("#demoStop").disabled = false; document.querySelector(`[data-demo=${k}]`).classList.add("main");
+  const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const env = (t, peak, dur, pan) => { const g = ac.createGain(), p = ac.createStereoPanner(); p.pan.value = pan || 0; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + dur); g.connect(p).connect(demoOut); return g; };
+  const noise = (t, type, f, q, peak, dur, pan) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = nb; b.type = type; b.frequency.value = f; b.Q.value = q; s.connect(b).connect(env(t, peak, dur, pan)); s.start(t, Math.random()); s.stop(t + dur); };
+  const tone = (t, type, f0, f1, peak, dur, pan) => { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(env(t, peak, dur, pan)); o.start(t); o.stop(t + dur); };
+  const step = (t, pan, v) => { noise(t, "bandpass", 3600, 1.2, v, .06, pan); noise(t + .05, "bandpass", 2600, 1.5, v * .6, .07, pan); tone(t, "sine", 120, 70, v * .8, .08, pan); };
+  const boom = (t, v) => { tone(t, "sine", 90, 32, v, 1.5); noise(t, "lowpass", 400, .7, v * .9, 1.2); noise(t, "bandpass", 1800, .6, v * .4, .25); };
+  const plan = {
+    fps: t => { for (let i = 0; i < 12; i++) step(t + i * .42, -0.9 + i * .163, .05 + i * .006); [1.5, 1.62, 1.74, 3.6].forEach(d => { noise(t + d, "lowpass", 5000, .5, .8, .22); tone(t + d, "sine", 160, 45, .9, .25); }); return 5.4; },
+    music: t => { const b = .5, ch = [[220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7], [164.8, 196, 246.9]]; for (let i = 0; i < 16; i++) { const at = t + i * b, c = ch[i >> 2]; tone(at, "sine", 130, 42, .8, .3); noise(at + b / 2, "highpass", 8000, .7, .12, .07, .3); if (i % 2) noise(at, "bandpass", 1900, .7, .35, .16); tone(at, "triangle", c[0] / 4, c[0] / 4, .4, .45); if (i % 4 === 0) c.forEach((f, j) => tone(at, "sawtooth", f, f, .05, 1.9, j - 1)); tone(at + b / 2, "triangle", c[i % 3] * 2, c[i % 3] * 2, .16, .4, i % 2 ? .6 : -.6); } return 8; },
+    movie: t => { boom(t + 3.2, .9); boom(t + 4.1, .6); for (let i = 0; i < 6; i++) noise(t + i, "bandpass", 700, .4, .03, 1.3, i % 2 ? .7 : -.7); if (window.speechSynthesis) setTimeout(() => { if (demoKey !== "movie") return; const u = new SpeechSynthesisUtterance("小聲一點，他們就在門外。等我數到三，我們一起衝出去。"); u.lang = "zh-TW"; u.volume = .45; speechSynthesis.speak(u); }, 150); return 6.5; }
+  }[k];
+  const loop = () => { const len = plan(ac.currentTime + .08); demoT = setTimeout(loop, len * 1000); }; loop();
+}
+document.querySelectorAll("[data-demo]").forEach(b => { b.onclick = () => demoKey === b.dataset.demo ? stopDemo() : startDemo(b.dataset.demo); });
+$("#demoStop").onclick = stopDemo;
+
+/* 開始 */
+(async () => {
+  let d; try { d = JSON.parse(await api("azLoad")()); } catch (e) {}
+  if (d && typeof d === "object") {
+    cur = cleanSet(d.cur); slots = cleanSlots(d.slots); on = d.on !== false;
+    scene = d.scene === "flat" || SCENES.some(s => s.k === d.scene) ? d.scene : ""; slot = Number.isInteger(d.slot) && slots[d.slot] && slots[d.slot].set ? d.slot : -1;
+  }
+  ready = true; draw(); await poll(); setInterval(poll, 1500);
+})();
+</script>
+</body>
+</html>
