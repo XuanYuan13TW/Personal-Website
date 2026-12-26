@@ -187,6 +187,24 @@ func main() {
 	_ = v.Bind("azSite", func() {
 		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", "https://sourceforge.net/projects/equalizerapo/").Start()
 	})
+	_ = v.Bind("azCheck", func() { // 按鈕：馬上檢查一次
+		go func() {
+			r := "done"
+			if !updated.Load() {
+				switch checkUpdate() {
+				case updDone:
+					updated.Store(true)
+				case updLatest:
+					r = "latest"
+				case updBlocked:
+					r = "blocked"
+				default:
+					r = "fail"
+				}
+			}
+			v.Dispatch(func() { v.Eval("azChecked(" + strconv.Quote(r) + ")") })
+		}()
+	})
 	_ = v.Bind("azJustReopened", justReopened)
 	_ = v.Bind("azReopen", func(toTray bool) bool {
 		args := []string{"--reopen"}
