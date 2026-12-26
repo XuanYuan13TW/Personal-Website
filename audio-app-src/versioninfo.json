@@ -1,18 +1,18 @@
 {
   "FixedFileInfo": {
-    "FileVersion": { "Major": 1, "Minor": 6, "Patch": 0, "Build": 7 },
-    "ProductVersion": { "Major": 1, "Minor": 6, "Patch": 0, "Build": 7 },
+    "FileVersion": { "Major": 1, "Minor": 7, "Patch": 0, "Build": 8 },
+    "ProductVersion": { "Major": 1, "Minor": 7, "Patch": 0, "Build": 8 },
     "FileFlagsMask": "3f", "FileFlags": "00", "FileOS": "040004", "FileType": "01", "FileSubType": "00"
   },
   "StringFileInfo": {
     "CompanyName": "XuanYuan13TW",
     "FileDescription": "十三震天響",
-    "FileVersion": "1.6.0.7",
+    "FileVersion": "1.7.0.8",
     "InternalName": "ShiSanZhenTianXiang",
     "LegalCopyright": "© 2026 宅宅仔十三",
     "OriginalFilename": "十三震天響.exe",
     "ProductName": "十三震天響",
-    "ProductVersion": "測試版 1.6"
+    "ProductVersion": "測試版 1.7"
   },
   "VarFileInfo": { "Translation": { "LangID": "0404", "CharsetID": "04B0" } },
   "IconPath": "icon.ico",

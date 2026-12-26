@@ -214,7 +214,26 @@ function changed(now) {
   clearTimeout(applyT); applyT = setTimeout(apply, now ? 0 : 120);
   clearTimeout(saveT); saveT = setTimeout(save, 300);
 }
-function save() { return api("azSave")(JSON.stringify({ on, scene, slot, cur, slots, mic, tab })); }
+/* 右下角右鍵選單的內容：每一項連同寫給引擎的設定一起交給程式，畫面沒開也能切換 */
+function trayItems() {
+  const it = (key, name, set) => ({ key, name, cfg: set ? makeConfig(cleanSet(set), !!st.dyn, false) : "" });
+  return [it("flat", "原本的聲音", {}), ...SCENES.map(s => it(s.k, s.name, s)), ...slots.map((s, i) => it("s" + i, s.name, s.set))];
+}
+let trayWas = "";
+function sendTray() {
+  if (!ready) return;
+  const s = SCENES.find(x => x.k === scene), set = s || (scene === "flat" ? {} : slot >= 0 ? slots[slot].set : null);
+  const o = { now: on && set && same(set, cur) ? scene || "s" + slot : "", items: trayItems() }, k = JSON.stringify(o);
+  if (k !== trayWas) { trayWas = k; api("azTray")(o); }
+}
+/* 從選單或上次沒開畫面時選的 */
+function pick(key) {
+  const s = SCENES.find(x => x.k === key), i = /^s[0-4]$/.test(key) ? +key[1] : -1;
+  if (s) use(s, key, -1); else if (key === "flat") use(null, "flat", -1); else if (i >= 0 && slots[i].set) use(slots[i].set, "", i); else return;
+  toast("已套用「" + (s ? s.name : i >= 0 ? slots[i].name : "原本的聲音") + "」");
+}
+window.azPick = pick;
+function save() { sendTray(); return api("azSave")(JSON.stringify({ on, scene, slot, cur, slots, mic, tab })); }
 async function apply() {
   if (!st.engine || !ready || st.foreign) return;
   if (busyApply) { again = true; return; }
@@ -404,7 +423,7 @@ async function poll() {
   let n; try { n = await api("azState")(); } catch (e) { return; }
   if (!n) return;
   const was = st; st = n;
-  if (was.engine !== st.engine || was.dyn !== st.dyn || was.foreign !== st.foreign) { applied = null; draw(); }
+  if (was.engine !== st.engine || was.dyn !== st.dyn || was.foreign !== st.foreign) { applied = null; draw(); sendTray(); }
   drawSetup(); drawMicState(); apply();
 }
 $("#pick").onclick = async () => { if (tab === "mix") showTab("tune"); await api("azPick")(); poll(); scrollTo(0, 0); };
@@ -559,7 +578,10 @@ $("#demoStop").onclick = stopDemo;
     cur = cleanSet(d.cur); slots = cleanSlots(d.slots); mic = cleanMic(d.mic); showTab(d.tab, true); on = d.on !== false;
     scene = d.scene === "flat" || SCENES.some(s => s.k === d.scene) ? d.scene : ""; slot = Number.isInteger(d.slot) && slots[d.slot] && slots[d.slot].set ? d.slot : -1;
   }
-  ready = true; showTab(tab, true); draw(); drawMic(); loadApps(); await poll(); setInterval(() => { if (!away || (st.mic && st.mic.on) || st.busy) poll(); tryUpdate(); }, 1500); azAutoDraw(await api("azAuto")()); if (await api("azJustReopened")() && st.ver) toast("已更新到" + st.ver); if (await api("azNew")()) azUpdated();
+  ready = true; showTab(tab, true);
+  const old = OLD_SCENES[scene]; if (old && same(cur, { v: Object.fromEntries(SLIDERS.map((s, i) => [s.k, old[i]])) })) { cur = cleanSet(SCENES.find(s => s.k === scene)); changed(); }
+  if (d && typeof d.pick === "string") { pick(d.pick); await save(); }
+  draw(); drawMic(); loadApps(); await poll(); setInterval(() => { if (!away || (st.mic && st.mic.on) || st.busy) poll(); tryUpdate(); }, 1500); azAutoDraw(await api("azAuto")()); if (await api("azJustReopened")() && st.ver) toast("已更新到" + st.ver); if (await api("azNew")()) azUpdated();
 })();
 </script>
 </body>
