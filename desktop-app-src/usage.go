@@ -59,6 +59,9 @@ func trackOn() bool { return trackNum("Track") == 1 }
 
 // 打開主視窗時呼叫，一律自動記錄。回傳 true 是第一次開始記
 func startTrack() bool {
+	if trialPage != "" { // 試用版不搶正式版的紀錄程序
+		return false
+	}
 	first := !trackOn()
 	if first && !setTrackNum("Track", 1) {
 		return false

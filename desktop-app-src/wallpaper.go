@@ -134,9 +134,9 @@ func attachToDesktop(hwnd uintptr) bool {
 
 	vx, _, _ := procGetSysMetrics.Call(smXVirtual)
 	vy, _, _ := procGetSysMetrics.Call(smYVirtual)
-	cx, _, _ := procGetSysMetrics.Call(smCxScreen)
-	cy, _, _ := procGetSysMetrics.Call(smCyScreen)
-	x, y := -int32(vx), -int32(vy) // 主螢幕在父視窗裡的位置
+	r := wallRect()
+	cx, cy := uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top)
+	x, y := r.Left-int32(vx), r.Top-int32(vy) // 選的螢幕在父視窗裡的位置
 
 	defView := findEx(progman, 0, "SHELLDLL_DefView")
 	if defView != 0 && findEx(progman, 0, "WorkerW") != 0 {
@@ -168,8 +168,8 @@ func attachToDesktop(hwnd uintptr) bool {
 	return true
 }
 
-// 前景是全螢幕或最大化在主螢幕的視窗：桌面看不到，就暫停繪製
-func desktopCovered() bool {
+// 前景視窗全螢幕或最大化，把放桌布的螢幕蓋住了：看不到就暫停繪製
+func desktopCovered(screen rect) bool {
 	fg, _, _ := procGetForeground.Call()
 	if fg == 0 {
 		return false
@@ -178,20 +178,10 @@ func desktopCovered() bool {
 	case "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "":
 		return false
 	}
-	if z, _, _ := procIsZoomed.Call(fg); z != 0 {
-		var r rect
-		procGetWindowRect.Call(fg, uintptr(unsafe.Pointer(&r)))
-		cx, _, _ := procGetSysMetrics.Call(smCxScreen)
-		cy, _, _ := procGetSysMetrics.Call(smCyScreen)
-		// 最大化的視窗四周會多出 8 像素，會壓到隔壁螢幕，所以看中心點落在哪個螢幕
-		mx, my := (r.Left+r.Right)/2, (r.Top+r.Bottom)/2
-		return mx >= 0 && mx < int32(cx) && my >= 0 && my < int32(cy) // 最大化在主螢幕
-	}
 	var r rect
 	procGetWindowRect.Call(fg, uintptr(unsafe.Pointer(&r)))
-	cx, _, _ := procGetSysMetrics.Call(smCxScreen)
-	cy, _, _ := procGetSysMetrics.Call(smCyScreen)
-	return r.Left <= 0 && r.Top <= 0 && r.Right >= int32(cx) && r.Bottom >= int32(cy) // 全螢幕
+	z, _, _ := procIsZoomed.Call(fg)
+	return covers(screen, r, z != 0)
 }
 
 // 結束後讓 Windows 重畫原本的桌布
@@ -299,6 +289,7 @@ func runWallpaper() {
 	defer refreshWallpaper()
 	hwnd := uintptr(v.Window())
 	procShowWindow.Call(hwnd, swHide)
+	placed := wallRect()
 	attachToDesktop(hwnd)
 	procShowWindow.Call(hwnd, swShowNoActive)
 
@@ -393,13 +384,18 @@ func runWallpaper() {
 	addIcon()
 	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
 
-	// 每 2 秒看桌面有沒有被蓋住；每 6 小時重新載入
+	// 每 2 秒看要不要換螢幕、桌面有沒有被蓋住；每 6 小時重新載入
 	go func() {
 		paused := false
 		loaded := time.Now()
 		for i := 0; ; i++ {
 			time.Sleep(2 * time.Second)
-			c := desktopCovered()
+			// 換了螢幕、接上或拔掉螢幕、改了解析度：搬到現在該在的位置，原本那個螢幕恢復自己的桌布
+			if r := wallRect(); r != placed {
+				placed = r
+				v.Dispatch(func() { attachToDesktop(hwnd); refreshWallpaper() })
+			}
+			c := desktopCovered(placed)
 			// 被蓋住時每 20 秒再說一次：在主視窗換配色會讓桌布重新整理，暫停狀態會不見
 			if c != paused || c && i%10 == 0 {
 				paused = c

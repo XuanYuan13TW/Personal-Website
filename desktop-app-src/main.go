@@ -284,6 +284,8 @@ func runMain() {
 	_ = v.Bind("openWidget", func() { startWidgetProcess() })
 	_ = v.Bind("zzWallState", func() bool { return wallRunning() })
 	_ = v.Bind("zzWallToggle", func() bool { return toggleWallpaper() })
+	_ = v.Bind("zzWallScreens", func() []screenInfo { return wallScreens() })
+	_ = v.Bind("zzWallScreen", func(id string) []screenInfo { return setWallScreen(id) })
 	_ = v.Bind("zzSetLook", func(theme, style string) { saveLook(theme, style) })
 	_ = v.Bind("zzBusy", func() bool { return widgetIsBusy() })
 	// 主視窗重新啟動，原本最大化就維持最大化
@@ -326,7 +328,10 @@ func runMain() {
 	}
 	v.Init(linkScript)
 	v.Init(widgetButtonScript)
-	load(v, siteURL)
+	if trialPage != "" {
+		v.Init(trialScript())
+	}
+	load(v, homeURL())
 	opened := time.Now()
 	renewWallpaper()
 	if startTrack() {
@@ -403,6 +408,9 @@ func autoStartEnabled() bool {
 
 // 使用者把程式搬到別的資料夾後，開機自動啟動還指著舊位置。舊位置已經沒有檔案時改成現在的位置
 func fixAutoStart() {
+	if trialPage != "" {
+		return
+	}
 	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {
 		return
@@ -431,6 +439,9 @@ func setAutoStart(on bool) { setRunKey(runName, "--widget", on) }
 
 // 登入 Windows 後自動啟動：開或關
 func setRunKey(name, arg string, on bool) {
+	if trialPage != "" {
+		return
+	}
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
 		return
