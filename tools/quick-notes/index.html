@@ -412,6 +412,32 @@
     }
     window.addEventListener("hashchange", route);
     window.addEventListener("resize", () => { sizePaper(); if (note) checkFull(); });
+
+    // 手機點輸入、鍵盤打開時，系統會想把整張紙捲進畫面，紙比畫面高就會跑到最下面。
+    // 點了之後 1.5 秒內維持原本的位置，游標被鍵盤擋住才往上捲到剛好看得到。手指一碰畫面就放手
+    if (matchMedia("(pointer: coarse)").matches) {
+      let y0 = 0, until = 0;
+      const ghost = document.createElement("div"), mark = document.createElement("span");
+      ghost.style.cssText = "position:absolute;left:0;top:0;width:100%;visibility:hidden;pointer-events:none;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;padding:var(--pad);line-height:var(--lh);font-size:var(--fs);font-family:" + getComputedStyle(ta).fontFamily + ";letter-spacing:" + getComputedStyle(ta).letterSpacing;
+      paper.appendChild(ghost);
+      const keep = () => {
+        if (Date.now() > until || document.activeElement !== ta) return;
+        ghost.textContent = ta.value.slice(0, ta.selectionEnd); mark.textContent = "\u200b"; ghost.appendChild(mark);
+        const vv = window.visualViewport, h = vv ? Math.min(innerHeight, vv.height) : innerHeight;
+        const caret = paper.getBoundingClientRect().top + scrollY + mark.offsetTop + mark.offsetHeight;   // 游標底部在整頁的位置
+        const y = Math.max(y0, caret + 24 - h);
+        ghost.textContent = "";
+        if (Math.abs(scrollY - y) > 1) scrollTo(0, y);
+      };
+      const hold = () => { until = Date.now() + 1500; keep(); };
+      document.addEventListener("touchstart", () => { until = 0; y0 = scrollY; }, { capture: true, passive: true });
+      ta.addEventListener("focus", hold);
+      ta.addEventListener("click", hold);
+      window.addEventListener("scroll", keep);
+      window.addEventListener("resize", keep);
+      if (window.visualViewport) visualViewport.addEventListener("resize", keep);
+      window.addEventListener("hashchange", () => { y0 = 0; });
+    }
     route();
   </script>
 </body>
