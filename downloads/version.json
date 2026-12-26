@@ -7,11 +7,11 @@
     "notes": "打開程式時，舊的桌布會自動換成新版"
   },
   "android": {
-    "versionCode": 71,
-    "versionName": "測試版 7.8",
+    "versionCode": 72,
+    "versionName": "測試版 7.9",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "200e98efd88065aa874f7225d4c9d728baa605615dfd37c3c306c7c940759c9f",
-    "notes": "桌面小工具新增只開導航"
+    "sha256": "adca95b2b374dfc454b274f2fca2b12401f3a67d8c48db32d130c96bd91e0548",
+    "notes": "桌面小工具新增快捷欄，四格自己選"
   },
   "audio": {
     "version": 3,
