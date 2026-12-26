@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
@@ -71,6 +72,7 @@ func main() {
 		}
 	}
 
+	born := time.Now()
 	reopen, hidden := slices.Contains(os.Args, "--reopen"), slices.Contains(os.Args, "--tray")
 	m, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13AudioMutex"))
 	if err == windows.ERROR_ALREADY_EXISTS {
@@ -97,11 +99,13 @@ func main() {
 	)
 	t := newTray(func() { want = true; opened.Store(true) })
 	defer t.remove()
+	// 剛更新重開過，10 分鐘內不再自動重開，免得一直循環
+	justReopened := func() bool { return reopen && time.Since(born) < 10*time.Minute }
 	autoUpdate(func() {
 		updated.Store(true)
 		if v := view.Load(); v != nil {
 			(*v).Dispatch(func() { (*v).Eval("window.azUpdated && azUpdated()") })
-		} else if hidden && !opened.Load() && restartSelf("--reopen", "--tray") { // 只有圖示時沒人在用，直接換新版
+		} else if hidden && !opened.Load() && !justReopened() && restartSelf("--reopen", "--tray") { // 只有圖示時沒人在用，直接換新版
 			_, _, _ = procPostMessage.Call(t.hwnd, wmTrayQuit, 0, 0)
 		}
 	})
@@ -174,10 +178,17 @@ func main() {
 	_ = v.Bind("azSite", func() {
 		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", "https://sourceforge.net/projects/equalizerapo/").Start()
 	})
-	_ = v.Bind("azReopen", func() {
-		if restartSelf("--reopen") {
+	_ = v.Bind("azJustReopened", justReopened)
+	_ = v.Bind("azReopen", func(toTray bool) bool {
+		args := []string{"--reopen"}
+		if toTray { // 原本收在右下角，重開後也留在右下角
+			args = append(args, "--tray")
+		}
+		ok := restartSelf(args...)
+		if ok {
 			v.Dispatch(func() { v.Terminate() })
 		}
+		return ok
 	})
 	v.SetHtml(page())
 	view.Store(&v)
