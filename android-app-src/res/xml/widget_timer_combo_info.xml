@@ -4,6 +4,6 @@
     android:minResizeWidth="110dp" android:minResizeHeight="150dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
-    android:initialLayout="@layout/widget_timer_combo"
+    android:initialLayout="@layout/loading"
     android:previewImage="@drawable/widget_timer_combo_preview"
     android:widgetCategory="home_screen|keyguard" />

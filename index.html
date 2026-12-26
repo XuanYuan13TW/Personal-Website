@@ -459,7 +459,8 @@
         .hc-range{font-size:0.944rem}
         .zz-pix .reaper-canvas, .zz-pix .slogan-canvas, .zz-pix .ghost { image-rendering: pixelated; image-rendering: crisp-edges; }
         .zz-pix .ghost { background: center / 100% 100% no-repeat; }
-        .slogan-space { height: 60px; width: 100%; position: relative; z-index: 1; }
+        html { overflow-anchor: none; }   /* 淡入時頁面會上移 20px，瀏覽器跟著捲，每次重新整理就往下掉一點 */
+        .slogan-space { height: 60px; width: 100%; position: relative; z-index: 1; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
         @media (max-width: 700px) { .slogan-space { height: 40px; } }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     </style>
@@ -555,8 +556,22 @@
                 </defs>
             </svg>
             <canvas id="sloganCanvas" class="slogan-canvas" aria-hidden="true"></canvas>
+            <div class="cfg-mask" id="slgMask" hidden>
+                <div class="cfg-box" role="dialog" aria-modal="true" aria-labelledby="slgTitle">
+                    <h3 id="slgTitle">✏️ 首頁標語</h3>
+                    <div id="slgAsk">
+                        <p class="cfg-say">確認編輯文字嗎？</p>
+                        <div class="cfg-btns"><button type="button" class="main" id="slgYes">編輯</button><button type="button" class="slg-no">取消</button></div>
+                    </div>
+                    <div id="slgEdit" hidden>
+                        <label for="slgText">最多 20 個字，只存在這台裝置</label>
+                        <div class="cfg-name"><input type="text" id="slgText" maxlength="20" autocomplete="off"></div>
+                        <div class="cfg-btns"><button type="button" class="main" id="slgSave">儲存</button><button type="button" id="slgDef">恢復預設</button><button type="button" class="slg-no">取消</button></div>
+                    </div>
+                </div>
+            </div>
             <div class="slogan-space" id="sloganSpace">
-                <h2 class="sr-only">時間不夠了，我們上吧</h2>
+                <h2 class="sr-only" id="sloganTxt">時間不夠了，我們上吧</h2>
             </div>
             <div class="widget-row">
             <div class="wx-col" id="wxCol"></div>
@@ -1395,6 +1410,7 @@
         const ease = k => k * k * (3 - 2 * k);
         const easeOut = k => 1 - (1 - k) * (1 - k) * (1 - k);
         let W = 0, H = 0, dpr = 1, S = 1, L = {}, t0 = performance.now();
+        window.addEventListener("zzreplay", () => { t0 = performance.now() - zzPaused; });   // 換標語時一起從頭播
 
         function layout() {
             dpr = ZZ_PIX ? 1 / ZZ_PX : Math.min(2, window.devicePixelRatio || 1);
@@ -1915,7 +1931,10 @@
 
     // 背景標語：逐漸浮現，停留一陣子後化為沙子飄散，不斷循環
     (function () {
-        const TEXT = "時間不夠了，我們上吧";
+        const SLOGAN = "時間不夠了，我們上吧";   // 預設標語，手機長按、電腦右鍵能改
+        let TEXT = SLOGAN;
+        const readText = () => { let v = ""; try { v = localStorage.getItem("zzSlogan") || ""; } catch (e) { } TEXT = v.trim().slice(0, 20) || SLOGAN; document.getElementById("sloganTxt").textContent = TEXT; };
+        readText();
         const hero = document.querySelector(".hero"), space = document.getElementById("sloganSpace");
         const cv = document.getElementById("sloganCanvas"), ctx = cv.getContext("2d");
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || ZZ_STILL; // 無動畫、桌布模式只畫靜態畫面
@@ -2015,7 +2034,7 @@
             const font = s => (ZZ_PXS ? "" : "900 ") + s + (ZZ_PXS ? 'px "ZZ Pixel", ' : "px ") + '"Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif';
             o.font = font(fs);
             const maxW = W * 0.92;
-            if (o.measureText(TEXT).width > maxW) fs *= maxW / o.measureText(TEXT).width;
+            if (o.measureText(TEXT).width > maxW) { fs *= maxW / o.measureText(TEXT).width; o.font = font(fs); }   // 字太多就縮到放得下
             const tw = o.measureText(TEXT).width;
             const ev = v => Math.round(v / 2) * 2;   // 對齊偶數，像素邊緣才不會糊
             box = { x: ev((W - tw) / 2), y: ev(cy - fs * 0.65), w: tw, h: ev(fs * 1.3), fs };
@@ -2133,6 +2152,43 @@
                 await new Promise(ok => setTimeout(ok, 250));
             }
         })() : Promise.resolve();
+        // 換文字：等字型下載好（最多 3 秒）再重畫，標語和死神動畫一起從頭播，才對得起來
+        async function retext() {
+            readText();
+            if (ZZ_PXS && document.fonts && document.fonts.load) await Promise.race([document.fonts.load('48px "ZZ Pixel"', TEXT).catch(() => { }), new Promise(ok => setTimeout(ok, 3000))]);
+            layout();
+            window.dispatchEvent(new Event("zzreplay"));
+            if (reduce) requestAnimationFrame(frame);
+        }
+        window.addEventListener("zzreplay", () => { t0 = performance.now() - zzPaused; });
+        window.addEventListener("storage", e => { if (e.key === "zzSlogan") retext(); });
+        // 手機長按、電腦右鍵：先問要不要編輯，再打字
+        let press = 0, sx = 0, sy = 0;
+        const stop = () => clearTimeout(press);
+        space.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") return; sx = e.clientX; sy = e.clientY; stop(); press = setTimeout(ask, 550); });
+        space.addEventListener("pointermove", e => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 12) stop(); });
+        ["pointerup", "pointercancel", "pointerleave"].forEach(n => space.addEventListener(n, stop));
+        space.addEventListener("contextmenu", e => { e.preventDefault(); stop(); ask(); });
+        const mask = document.getElementById("slgMask"), inp = document.getElementById("slgText"), step1 = document.getElementById("slgAsk"), step2 = document.getElementById("slgEdit");
+        document.body.appendChild(mask);   // 搬到最外層，才不會被導覽列蓋住
+        let downOut = false;
+        function ask() { if (!mask.hidden) return; step1.hidden = false; step2.hidden = true; mask.hidden = false; downOut = false; }
+        const close = () => { mask.hidden = true; };
+        const save = v => {
+            v = v.trim();
+            if (!v || v === SLOGAN) { try { localStorage.removeItem("zzSlogan"); } catch (e) { } }
+            else if (!zzStore("zzSlogan", v)) return;
+            close(); retext();
+        };
+        document.getElementById("slgYes").addEventListener("click", () => { step1.hidden = true; step2.hidden = false; inp.value = TEXT; inp.focus(); inp.select(); });
+        document.getElementById("slgSave").addEventListener("click", () => save(inp.value));
+        document.getElementById("slgDef").addEventListener("click", () => save(""));
+        mask.querySelectorAll(".slg-no").forEach(b => b.addEventListener("click", close));
+        // 長按後放開手指也會點到背景，所以要在背景上按下又放開才關
+        mask.addEventListener("pointerdown", e => { downOut = e.target === mask; });
+        mask.addEventListener("click", e => { if (e.target === mask && downOut) close(); });
+        inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) save(inp.value); });
+        document.addEventListener("keydown", e => { if (e.key === "Escape" && !mask.hidden) close(); });
         let begun = false;
         const begin = () => { layout(); if (!begun) { begun = true; requestAnimationFrame(frame); } else if (reduce) requestAnimationFrame(frame); };
         Promise.race([px, new Promise(ok => setTimeout(ok, 3000))]).then(() => { begin(); px.then(() => { if (box) layout(); }); });
@@ -2227,8 +2283,8 @@
         // 匯出／匯入設定檔：把這個裝置存在本機的資料（月曆備註、筆記、月經日記、配色、動畫、鈴聲、各工具設定，App 再加鬧鐘）打包成一個 txt
         (function () {
             const $ = id => document.getElementById(id), APP = window.ZZ13App;
-            const SKIP = ["fx-twd"];   // 匯率快取，不用帶
-            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", bill: "分帳", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
+            const SKIP = ["fx-twd", "zzTimer", "zzSwLaps"];   // 匯率快取、正在跑的計時，不用帶
+            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", bill: "分帳", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
             const p2 = n => String(n).padStart(2, "0");
             function collect() {
                 const data = {};

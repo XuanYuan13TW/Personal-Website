@@ -4,6 +4,6 @@
     android:minResizeWidth="220dp" android:minResizeHeight="160dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
-    android:initialLayout="@layout/widget_notes"
+    android:initialLayout="@layout/loading"
     android:previewImage="@drawable/widget_notes_preview"
     android:widgetCategory="home_screen|keyguard" />

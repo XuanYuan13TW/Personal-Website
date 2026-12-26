@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小工具剛放上去、App 剛更新時，在真正的內容畫好之前先顯示這個 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_s">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+        android:text="更新中" android:textColor="#F5DEB3" android:textSize="12sp" android:singleLine="true" />
+</FrameLayout>

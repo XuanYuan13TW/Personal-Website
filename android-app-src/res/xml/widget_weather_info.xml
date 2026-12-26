@@ -4,6 +4,6 @@
     android:minResizeWidth="180dp" android:minResizeHeight="140dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_weather"
+    android:initialLayout="@layout/loading"
     android:previewImage="@drawable/widget_weather_preview"
     android:widgetCategory="home_screen|keyguard" />

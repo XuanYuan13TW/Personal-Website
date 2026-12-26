@@ -7,10 +7,10 @@
     "notes": "打開程式時，舊的桌布會自動換成新版"
   },
   "android": {
-    "versionCode": 69,
-    "versionName": "測試版 7.6",
+    "versionCode": 70,
+    "versionName": "測試版 7.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "540932309c6c9e15a1021aaeaed637ecf68282ddeb7253015274415cf4f78c86",
-    "notes": "碼錶和倒數會顯示在通知欄，直接按暫停、歸零，更新 App 也不會重置"
+    "sha256": "43883e3108d57ffb3399dd980e318b31df6ee621ed7cee91dbcce71cdc520bd8",
+    "notes": "更新後桌面小工具會馬上補畫，不會停在空白"
   }
 }
