@@ -2313,6 +2313,10 @@
             }
             function close() { $("cfgMask").hidden = true; }
             $("cfgFab").addEventListener("click", e => { e.stopPropagation(); open(); });
+            // 網址 #export（手機小工具快捷欄）：直接打開這個視窗
+            function fromHash() { if (location.hash === "#export") { history.replaceState(null, "", location.pathname + location.search); open(); } }
+            window.addEventListener("hashchange", fromHash);
+            fromHash();
             $("cfgClose").addEventListener("click", close);
             $("cfgMask").addEventListener("click", e => { if (e.target === $("cfgMask")) close(); });
             document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("cfgMask").hidden) close(); });

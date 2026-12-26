@@ -393,6 +393,8 @@ final class Px extends RemoteViews {
                     case 'g': col = light ? 0xFF667A8C : 0xFF9FB1C1; break;
                     case 'b': col = 0xFF5DADE2; break;
                     case 'r': col = 0xFFE74C3C; break;
+                    case 'p': col = 0xFFF08AB4; break;
+                    case 'n': col = light ? 0xFF2E9E5B : 0xFF58C27D; break;
                     default: continue;
                 }
                 p.setColor(col);
@@ -420,6 +422,24 @@ final class Px extends RemoteViews {
             new Icon(0x21BB, "  #####  #", " ##   ## #", "##     ###", "##    ####", "##        ", "##        ", "##      ##", " ##    ## ", "  ######  ");
             new Icon(0x22EF, "##  ##  ##", "##  ##  ##");
             new Icon(0x1F4DD, "######## ", "#      # ", "# #### ##", "#     ## ", "# ## ##  ", "#   ## # ", "# ##   # ", "#      # ", "######## ");
+            // 快捷欄用的
+            new Icon(0x1F4F7, "    ####   ", " ## #  # # ", "###########", "#         #", "#   ###   #", "#  #bbb#  #", "#  #bwb#  #", "#  #bbb#  #", "#   ###   #", "###########");
+            new Icon(0x26FD, "#######    ", "#wwwww# #  ", "#wwwww#  # ", "#wwwww# ###", "####### # #", "##rrr##   #", "##rrr#### #", "##rrr## # #", "#######  # ", "#######    ", "#########  ");
+            new Icon(0x1F4F6, "         ##", "         ##", "      ## ##", "      ## ##", "      ## ##", "   ## ## ##", "   ## ## ##", "   ## ## ##", "## ## ## ##", "## ## ## ##");
+            new Icon(0x1F4AC, " ######### ", "#         #", "#         #", "# ## ## ##", "# ## ## ## ", "#         #", "#         #", " #### #### ", "    # #    ", "    ##     ", "    #      ");
+            new Icon(0x1F4BE, "########## ", "#b wwww #b#", "#b wwbw #b#", "#b wwww #b#", "#bbbbbbbbb#", "#bbbbbbbbb#", "#b#######b#", "#b#wwwww#b#", "#b#wwwww#b#", "#b#wwwww#b#", "###########");
+            new Icon(0x1F338, "    ppp    ", "    ppp    ", " pp ppp pp ", "ppppppppppp", "ppppyyypppp", " pppyyyppp ", "  ppyyypp  ", " ppppppppp ", " pppp pppp ", " ppp   ppp ", "  p     p  ");
+            new Icon(0x1F4F1, " ####### ", " #     # ", " # # # # ", " #  #  # ", " # # # # ", " # ##  # ", " #   # # ", " #     # ", " ####### ", " ### ### ", " ####### ");
+            new Icon(0x1F504, "   #####   ", "  #     #  ", " #       # ", " #     #####", " #      ### ", "         #  ", "  b         ", " bbb      b ", "bbbbb     b ", "  b      b  ", "   b    b   ", "    bbbb    ");
+            new Icon(0x1F4C2, " ####       ", "#    #      ", "#     ##### ", "#          #", "#  yyyyyyyyy", "# yyyyyyyyy ", "# yyyyyyyyy ", "#yyyyyyyyy  ", "#yyyyyyyyy  ", "yyyyyyyyy   ");
+            new Icon(0x1F5BC, "############", "#bbbbbbbbbb#", "#bbbbbbyybb#", "#bbbbbbyybb#", "#bbnbbbbbbb#", "#bnnnbbbbbb#", "#nnnnnbnnbb#", "#nnnnnnnnnn#", "#nnnnnnnnnn#", "############");
+            new Icon(0x1F4C5, " ##     ## ", "rrrrrrrrrrr", "rrrrrrrrrrr", "#         #", "# ## ## # #", "#         #", "# ## ## # #", "#         #", "# ## ##   #", "#         #", "###########");
+            new Icon(0x1F4B1, "        b  ", " bbbbbbbbb ", "        b  ", "   yyyyy   ", "  yyy#yyy  ", "  yy###yy  ", "  yyy#yyy  ", "  yy###yy  ", "   yyyyy   ", "  b        ", " bbbbbbbbb ", "  b        ");
+            new Icon(0x1F9FE, "#########", "#       #", "# ##### #", "#       #", "# ##### #", "#       #", "# ##### #", "#       #", "#   rrr #", "#       #", "# ## ## #", "## ## ## ");
+            new Icon(0x1F5DC, "     #     ", "     #     ", "   #####   ", "    ###    ", "     #     ", "yyyyyyyyyyy", "     #     ", "    ###    ", "   #####   ", "     #     ", "     #     ");
+            new Icon(0x1F3A8, "   #####   ", "  #     ## ", " # rr yy  #", " # rr yy  #", "#         #", "# bb    ## ", "# bb   #   ", "#      #   ", " # nn   #  ", " # nn   #  ", "  #    #   ", "   ####    ");
+            new Icon(0x1F308, "    rrrr    ", "  rroooorr  ", " rooyyyyoor ", " royynnyyor ", "royynbbnyyor", "roynb  bnyor", "roynb  bnyor", "wwwwb  bwwww", "wwwww  wwwww", " www    www ");
+            new Icon(0x1F3A1, "   #r###   ", "  # # # b  ", " #  # #  # ", " y# # # ## ", "#  #####  #", "#### y ####", "#  #####  #", " n# # # #o ", " #  # #  # ", "  ##   ##  ", " ##     ## ", "###     ###");
         }
     }
 }

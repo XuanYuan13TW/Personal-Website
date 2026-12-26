@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 快捷欄：四格，寬度放不下的由 ShortcutWidget 藏起來 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sc_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="@drawable/widget_bg_s" android:padding="4dp">
+    <LinearLayout android:id="@+id/sc_c1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center">
+        <TextView android:id="@+id/sc_i1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="26sp" android:textColor="#F5DEB3" android:includeFontPadding="false" android:gravity="center" />
+        <TextView android:id="@+id/sc_t1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textColor="#F5DEB3" android:textStyle="bold" android:gravity="center"
+            android:layout_marginTop="3dp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/sc_c2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center">
+        <TextView android:id="@+id/sc_i2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="26sp" android:textColor="#F5DEB3" android:includeFontPadding="false" android:gravity="center" />
+        <TextView android:id="@+id/sc_t2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textColor="#F5DEB3" android:textStyle="bold" android:gravity="center"
+            android:layout_marginTop="3dp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/sc_c3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center">
+        <TextView android:id="@+id/sc_i3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="26sp" android:textColor="#F5DEB3" android:includeFontPadding="false" android:gravity="center" />
+        <TextView android:id="@+id/sc_t3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textColor="#F5DEB3" android:textStyle="bold" android:gravity="center"
+            android:layout_marginTop="3dp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/sc_c4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center">
+        <TextView android:id="@+id/sc_i4" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="26sp" android:textColor="#F5DEB3" android:includeFontPadding="false" android:gravity="center" />
+        <TextView android:id="@+id/sc_t4" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textColor="#F5DEB3" android:textStyle="bold" android:gravity="center"
+            android:layout_marginTop="3dp" android:singleLine="true" />
+    </LinearLayout>
+</LinearLayout>
