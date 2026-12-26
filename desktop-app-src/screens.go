@@ -1,4 +1,4 @@
-// 桌布模式選螢幕：偵測接了哪些螢幕，記住選了哪一個（登錄檔 WallMonitor）。
+// 桌布模式選螢幕：偵測接了哪些螢幕，記住選了哪些（登錄檔 WallMonitor）。
 package main
 
 import (
@@ -85,7 +85,7 @@ func monitorID(device string) (id, name string) {
 	return id, name
 }
 
-// 目前接著的螢幕，On 是桌布要放的那個
+// 目前接著的螢幕，On 是要放桌布的
 func wallScreens() []screenInfo {
 	monMu.Lock()
 	defer monMu.Unlock()
@@ -98,13 +98,7 @@ func wallScreens() []screenInfo {
 	return arrangeScreens(l, savedWallScreen())
 }
 
-// 桌布要放的螢幕範圍。偵測不到就用主螢幕
-func wallRect() rect {
-	for _, s := range wallScreens() {
-		if s.On && s.W > 0 && s.H > 0 {
-			return s.rect()
-		}
-	}
+func mainScreenRect() rect {
 	cx, _, _ := procGetSysMetrics.Call(smCxScreen)
 	cy, _, _ := procGetSysMetrics.Call(smCyScreen)
 	return rect{0, 0, int32(cx), int32(cy)}
@@ -121,15 +115,10 @@ func savedWallScreen() string {
 }
 
 // 桌布每 2 秒會看一次，選了之後自己搬過去
-func setWallScreen(id string) []screenInfo {
-	for _, s := range wallScreens() {
-		if s.ID != id { // 只收真的接著的螢幕
-			continue
-		}
-		if k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE); err == nil {
-			_ = k.SetStringValue(wallMonitorKey, id)
-			k.Close()
-		}
+func setWallScreens(want string) []screenInfo {
+	if k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE); err == nil {
+		_ = k.SetStringValue(wallMonitorKey, cleanChoice(want, savedWallScreen(), wallScreens()))
+		k.Close()
 	}
 	return wallScreens()
 }

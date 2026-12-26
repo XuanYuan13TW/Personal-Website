@@ -11,7 +11,6 @@ import (
 	"time"
 	"unsafe"
 
-	webview2 "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -48,6 +47,7 @@ var (
 	procGetClassName   = user32.NewProc("GetClassNameW")
 	procIsZoomed       = user32.NewProc("IsZoomed")
 	procIsWindow       = user32.NewProc("IsWindow")
+	procRedrawWindow   = user32.NewProc("RedrawWindow")
 )
 
 // 桌布模式的頁面設定：隱藏浮動按鈕、動畫限 30 fps、被蓋住時暫停
@@ -119,7 +119,7 @@ func showMain() {
 var enumCallback, enumWorker uintptr
 
 // 把視窗放到桌面圖示後面。回傳 false 表示找不到桌面（例如檔案總管還沒開好）。
-func attachToDesktop(hwnd uintptr) bool {
+func attachToDesktop(hwnd uintptr, r rect) bool {
 	progman, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("Progman"))), 0)
 	if progman == 0 {
 		return false
@@ -132,11 +132,17 @@ func attachToDesktop(hwnd uintptr) bool {
 	ex, _, _ := procGetWindowLongPtr.Call(hwnd, gwlExStyle)
 	ex = (ex | wsExToolWindow) &^ wsExAppWindow
 
-	vx, _, _ := procGetSysMetrics.Call(smXVirtual)
-	vy, _, _ := procGetSysMetrics.Call(smYVirtual)
-	r := wallRect()
 	cx, cy := uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top)
-	x, y := r.Left-int32(vx), r.Top-int32(vy) // 選的螢幕在父視窗裡的位置
+	// 選的螢幕在父視窗裡的位置。直接量父視窗，量不到才用整個桌面的左上角
+	place := func(parent uintptr) (uintptr, uintptr) {
+		var p rect
+		if ok, _, _ := procGetWindowRect.Call(parent, uintptr(unsafe.Pointer(&p))); ok == 0 {
+			vx, _, _ := procGetSysMetrics.Call(smXVirtual)
+			vy, _, _ := procGetSysMetrics.Call(smYVirtual)
+			p.Left, p.Top = int32(vx), int32(vy)
+		}
+		return uintptr(r.Left - p.Left), uintptr(r.Top - p.Top)
+	}
 
 	defView := findEx(progman, 0, "SHELLDLL_DefView")
 	if defView != 0 && findEx(progman, 0, "WorkerW") != 0 {
@@ -144,7 +150,8 @@ func attachToDesktop(hwnd uintptr) bool {
 		procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex|wsExLayered)
 		procSetLayeredAttr.Call(hwnd, 0, 255, lwaAlpha)
 		procSetParent.Call(hwnd, progman)
-		procSetWindowPos.Call(hwnd, defView, uintptr(x), uintptr(y), cx, cy, swpNoActivate|swpFrameChanged)
+		x, y := place(progman)
+		procSetWindowPos.Call(hwnd, defView, x, y, cx, cy, swpNoActivate|swpFrameChanged)
 		return true
 	}
 	// Windows 10／舊版 11：圖示所在視窗的下一個 WorkerW 就是桌布層
@@ -164,8 +171,39 @@ func attachToDesktop(hwnd uintptr) bool {
 	}
 	procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex)
 	procSetParent.Call(hwnd, parent)
-	procSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), cx, cy, swpNoZOrder|swpNoActivate|swpFrameChanged)
+	x, y := place(parent)
+	procSetWindowPos.Call(hwnd, 0, x, y, cx, cy, swpNoZOrder|swpNoActivate|swpFrameChanged)
 	return true
+}
+
+// 桌布視窗是不是真的在螢幕 r 上，而且沒有被系統的桌布層（WorkerW）蓋住
+func inPlace(hwnd uintptr, r rect) bool {
+	var now rect
+	procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&now)))
+	return now == r && !buried(hwnd)
+}
+
+func buried(hwnd uintptr) bool {
+	const gwPrev = 3
+	for h, _, _ := procGetWindow.Call(hwnd, gwPrev); h != 0; h, _, _ = procGetWindow.Call(h, gwPrev) {
+		if className(h) == "WorkerW" {
+			if vis, _, _ := procIsWindowVisible.Call(h); vis != 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// 桌布搬走後，請桌面重畫原本的位置。不重設系統桌布：那會讓檔案總管重建桌布層，把我們的桌布蓋掉
+func redrawDesktop() {
+	const invalidate, erase, allChildren = 0x1, 0x4, 0x80
+	if p, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("Progman"))), 0); p != 0 {
+		procRedrawWindow.Call(p, 0, 0, invalidate|erase|allChildren)
+	}
+	if enumWorker != 0 {
+		procRedrawWindow.Call(enumWorker, 0, 0, invalidate|erase|allChildren)
+	}
 }
 
 // 前景視窗全螢幕或最大化，把放桌布的螢幕蓋住了：看不到就暫停繪製
@@ -247,6 +285,13 @@ func windowTitle(h uintptr) string {
 }
 
 func runWallpaper() {
+	// 帶 --screen= 的是主程序另外開的，只管那一個螢幕，沒有通知區圖示
+	for _, a := range os.Args[1:] {
+		if id, ok := strings.CutPrefix(a, "--screen="); ok {
+			runExtraWall(id)
+			return
+		}
+	}
 	// 自動更新後重開時，舊的桌布程序還沒完全結束，最多等 10 秒讓它放掉互斥鎖
 	wait := 0
 	for _, a := range os.Args[1:] {
@@ -271,17 +316,8 @@ func runWallpaper() {
 		}
 		time.Sleep(time.Second)
 	}
-	// 跟主程式共用資料夾：配色、首頁動畫、天氣地點、行事曆備註都一樣
-	v := webview2.NewWithOptions(webview2.WebViewOptions{
-		DataPath:      dataDir(""),
-		WindowOptions: webview2.WindowOptions{Title: wallTitle, Width: 800, Height: 600, IconId: 2},
-	})
-	if v == nil {
-		v = webview2.NewWithOptions(webview2.WebViewOptions{
-			DataPath:      dataDir("wallpaper"),
-			WindowOptions: webview2.WindowOptions{Title: wallTitle, Width: 800, Height: 600, IconId: 2},
-		})
-	}
+	resetWallLog()
+	v := wallView()
 	if v == nil {
 		return
 	}
@@ -289,9 +325,15 @@ func runWallpaper() {
 	defer refreshWallpaper()
 	hwnd := uintptr(v.Window())
 	procShowWindow.Call(hwnd, swHide)
-	placed := wallRect()
-	attachToDesktop(hwnd)
+	me, extra := shareScreens(wallScreens(), "")
+	placed := me.rect()
+	if me.ID == "" {
+		placed = mainScreenRect()
+	}
+	attachToDesktop(hwnd, placed)
 	procShowWindow.Call(hwnd, swShowNoActive)
+	kids := wallKids{}
+	defer kids.stop()
 
 	// closing：使用者關閉、更新或關機。不是這些原因卻結束，就是檔案總管重開把桌布視窗一起清掉了，要自己重開
 	closing := false
@@ -333,7 +375,7 @@ func runWallpaper() {
 		procDestroyMenu.Call(m)
 		switch cmd {
 		case cmdWallLoad:
-			v.Navigate(siteURL)
+			v.Navigate(homeURL())
 		case cmdWallAuto:
 			setWallAutoStart(!wallAutoStart())
 		case cmdWallClose:
@@ -369,7 +411,7 @@ func runWallpaper() {
 		case msg == taskbarCreated && taskbarCreated != 0:
 			// 檔案總管重新啟動：桌面重建了，重新貼上去並加回圖示
 			if ok, _, _ := procIsWindow.Call(hwnd); ok != 0 {
-				attachToDesktop(hwnd)
+				attachToDesktop(hwnd, wallAt.get())
 			}
 			addIcon()
 			return 0
@@ -384,47 +426,25 @@ func runWallpaper() {
 	addIcon()
 	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
 
-	// 每 2 秒看要不要換螢幕、桌面有沒有被蓋住；每 6 小時重新載入
-	go func() {
-		paused := false
-		loaded := time.Now()
-		for i := 0; ; i++ {
-			time.Sleep(2 * time.Second)
-			// 換了螢幕、接上或拔掉螢幕、改了解析度：搬到現在該在的位置，原本那個螢幕恢復自己的桌布
-			if r := wallRect(); r != placed {
-				placed = r
-				v.Dispatch(func() { attachToDesktop(hwnd); refreshWallpaper() })
-			}
-			c := desktopCovered(placed)
-			// 被蓋住時每 20 秒再說一次：在主視窗換配色會讓桌布重新整理，暫停狀態會不見
-			if c != paused || c && i%10 == 0 {
-				paused = c
-				v.Dispatch(func() {
-					if c {
-						v.Eval("window.__zzPause=true")
-					} else {
-						v.Eval("window.__zzPause=false")
-					}
-				})
-			}
-			if !c && time.Since(loaded) > 6*time.Hour {
-				loaded = time.Now()
-				v.Dispatch(func() { v.Navigate(siteURL) })
-			}
-			// 桌面被重建（例如換解析度）導致視窗不見：重新貼回去
-			if ok, _, _ := procIsWindow.Call(hwnd); ok != 0 {
-				if vis, _, _ := procIsWindowVisible.Call(hwnd); vis == 0 && !c {
-					v.Dispatch(func() { attachToDesktop(hwnd); procShowWindow.Call(hwnd, swShowNoActive) })
-				}
-			} else {
-				v.Dispatch(func() { v.Terminate() }) // 視窗已經被清掉，結束後由下面重開
-				return
-			}
+	kids.keep(extra)
+	first := wallScreenJS(wallScreens(), me.ID)
+	go keepWall(v, hwnd, placed, func() (rect, []screenInfo, bool) {
+		l := wallScreens()
+		m, others := shareScreens(l, me.ID)
+		if m.ID == "" { // 偵測不到螢幕，先不動
+			return wallAt.get(), l, true
 		}
-	}()
+		me = m
+		kids.keep(others)
+		return m.rect(), l, true
+	})
 
 	_ = v.Bind("openExternal", func(u string) {})
 	v.Init(wallScript)
+	v.Init(first)
+	if trialPage != "" {
+		v.Init(trialScript())
+	}
 	var once sync.Once
 	restart := func() {
 		once.Do(func() {
@@ -437,7 +457,7 @@ func runWallpaper() {
 		})
 	}
 	followLook(v, restart)
-	load(v, siteURL)
+	load(v, homeURL())
 	autoUpdate(restart)
 	v.Run()
 	if !closing && time.Since(started) > time.Minute {

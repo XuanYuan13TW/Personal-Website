@@ -1,0 +1,273 @@
+// 桌布模式同時放在好幾個螢幕：主程序管一個螢幕和通知區圖示，其他螢幕各開一個 --screen= 程序。
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"time"
+	"unsafe"
+
+	webview2 "github.com/jchv/go-webview2"
+)
+
+// 桌布目前該在的位置，兩個執行緒都會讀
+type rectBox struct {
+	mu sync.Mutex
+	r  rect
+}
+
+func (b *rectBox) get() rect  { b.mu.Lock(); defer b.mu.Unlock(); return b.r }
+func (b *rectBox) set(r rect) { b.mu.Lock(); b.r = r; b.mu.Unlock() }
+
+var (
+	wallAt        rectBox
+	procGetParent = user32.NewProc("GetParent")
+)
+
+// 跟主程式共用資料夾：配色、首頁動畫、天氣地點、行事曆備註都一樣
+func wallView() webview2.WebView {
+	for _, dir := range []string{"", "wallpaper"} {
+		if v := webview2.NewWithOptions(webview2.WebViewOptions{
+			DataPath:      dataDir(dir),
+			WindowOptions: webview2.WindowOptions{Title: wallTitle, Width: 800, Height: 600, IconId: 2},
+		}); v != nil {
+			return v
+		}
+	}
+	return nil
+}
+
+// 告訴網頁自己在哪個螢幕、哪些螢幕有桌布，工具只顯示在指定螢幕時用
+func wallScreenJS(l []screenInfo, me string) string {
+	on := []string{}
+	for _, s := range l {
+		if s.On {
+			on = append(on, s.ID)
+		}
+	}
+	a, _ := json.Marshal(me)
+	b, _ := json.Marshal(on)
+	return "window.__zzScreen=" + string(a) + ";window.__zzScreensOn=" + string(b) + ";"
+}
+
+// 每 2 秒：核對位置、看有沒有被視窗蓋住。每 6 小時重新載入。
+// where 回傳該在的位置和目前的螢幕，回傳 false 就結束這個程序
+func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect, []screenInfo, bool)) {
+	wallAt.set(placed)
+	paused, told := false, ""
+	loaded := time.Now()
+	tries := 0 // 連續幾次貼不好，太多次就改成 30 秒試一次
+	for i := 0; ; i++ {
+		time.Sleep(2 * time.Second)
+		r, list, ok := where()
+		if !ok {
+			v.Dispatch(func() { v.Terminate() })
+			return
+		}
+		if ok, _, _ := procIsWindow.Call(hwnd); ok == 0 {
+			v.Dispatch(func() { v.Terminate() }) // 視窗已經被清掉，結束後由外面重開
+			return
+		}
+		moved := r != placed
+		c := desktopCovered(r)
+		vis, _, _ := procIsWindowVisible.Call(hwnd)
+		if good := inPlace(hwnd, r) && (vis != 0 || c); good {
+			if tries > 0 || i == 0 {
+				logWall("位置正確 %v", r)
+			}
+			tries = 0
+		} else if moved || tries < 5 || i%15 == 0 {
+			// 換了螢幕、接上或拔掉螢幕、改了解析度，或被系統的桌布層蓋住：重新貼到該在的位置
+			if moved {
+				tries = 0
+			}
+			tries++
+			placed = r
+			wallAt.set(r)
+			n := tries
+			v.Dispatch(func() {
+				before := wallState(hwnd)
+				done := attachToDesktop(hwnd, r)
+				procShowWindow.Call(hwnd, swShowNoActive)
+				if moved {
+					redrawDesktop()
+				}
+				logWall("貼到 %v 第 %d 次 %v，之前 %s，現在 %s", r, n, done, before, wallState(hwnd))
+			})
+		}
+		// 被蓋住時每 20 秒再說一次：在主視窗換配色會讓桌布重新整理，暫停狀態會不見
+		if c != paused || c && i%10 == 0 {
+			paused = c
+			v.Dispatch(func() { v.Eval(fmt.Sprintf("window.__zzPause=%v", c)) })
+		}
+		me := ""
+		for _, s := range list {
+			if s.rect() == r {
+				me = s.ID
+			}
+		}
+		if js := wallScreenJS(list, me); js != told || i%10 == 0 {
+			told = js
+			v.Dispatch(func() { v.Eval(js) })
+		}
+		if !c && time.Since(loaded) > 6*time.Hour {
+			loaded = time.Now()
+			v.Dispatch(func() { v.Navigate(homeURL()) })
+		}
+	}
+}
+
+// ---------- 其他螢幕的程序 ----------
+
+// 主程序開的其他螢幕，用螢幕代號當鍵
+type wallKids struct {
+	mu   sync.Mutex
+	run  map[string]*exec.Cmd
+	next map[string]time.Time // 開不起來時隔 30 秒再試
+	end  bool
+}
+
+// 讓 want 裡的螢幕各有一個程序，其他的關掉
+func (k *wallKids) keep(want []screenInfo) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.end {
+		return
+	}
+	if k.run == nil {
+		k.run, k.next = map[string]*exec.Cmd{}, map[string]time.Time{}
+	}
+	gone := false
+	for id, c := range k.run {
+		if _, ok := findScreen(want, id); !ok {
+			_ = c.Process.Kill()
+			delete(k.run, id)
+			delete(k.next, id)
+			gone = true
+		}
+	}
+	if gone {
+		time.AfterFunc(time.Second, redrawDesktop) // 等視窗消失再請桌面補畫
+	}
+	for _, s := range want {
+		if k.run[s.ID] != nil || time.Now().Before(k.next[s.ID]) {
+			continue
+		}
+		c := exec.Command(exePath, "--wallpaper", "--screen="+s.ID)
+		k.next[s.ID] = time.Now().Add(30 * time.Second)
+		if c.Start() != nil {
+			continue
+		}
+		k.run[s.ID] = c
+		go func(id string) {
+			_ = c.Wait()
+			k.mu.Lock()
+			if k.run[id] == c {
+				delete(k.run, id)
+			}
+			k.mu.Unlock()
+		}(s.ID)
+	}
+}
+
+func (k *wallKids) stop() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.end = true
+	for _, c := range k.run {
+		_ = c.Process.Kill()
+	}
+}
+
+func wallHost() uintptr {
+	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16(wallClass))), 0)
+	return h
+}
+
+func runExtraWall(id string) {
+	host := wallHost()
+	for i := 0; host == 0 && i < 20; i++ { // 主程序的通知區圖示可能還沒建好
+		time.Sleep(500 * time.Millisecond)
+		host = wallHost()
+	}
+	s, ok := findScreen(wallScreens(), id)
+	if host == 0 || !ok {
+		return
+	}
+	v := wallView()
+	if v == nil {
+		return
+	}
+	defer v.Destroy()
+	hwnd := uintptr(v.Window())
+	procShowWindow.Call(hwnd, swHide)
+	attachToDesktop(hwnd, s.rect())
+	procShowWindow.Call(hwnd, swShowNoActive)
+	go keepWall(v, hwnd, s.rect(), func() (rect, []screenInfo, bool) {
+		l := wallScreens()
+		now, ok := findScreen(l, id)
+		// 主程序關了、換了一個，或這個螢幕不用放了，就結束
+		return now.rect(), l, ok && now.On && wallHost() == host
+	})
+	_ = v.Bind("openExternal", func(u string) {})
+	v.Init(wallScript)
+	v.Init(wallScreenJS(wallScreens(), id))
+	if trialPage != "" {
+		v.Init(trialScript())
+	}
+	followLook(v, func() {}) // 換風格時主程序會重開，這裡跟著結束
+	load(v, homeURL())
+	v.Run()
+	redrawDesktop()
+}
+
+// ---------- 試用版的診斷紀錄，面板上看得到 ----------
+
+func wallLogPath() string { return filepath.Join(dataDir(""), "wall_trial.log") }
+
+func resetWallLog() {
+	if trialPage != "" {
+		_ = os.WriteFile(wallLogPath(), nil, 0o644)
+		logWall("桌布啟動，版本 %d，選擇 %q", appVersion, savedWallScreen())
+	}
+}
+
+func logWall(format string, a ...any) {
+	if trialPage == "" {
+		return
+	}
+	f, err := os.OpenFile(wallLogPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.Size() > 200_000 {
+		return
+	}
+	fmt.Fprintf(f, "%s %d "+format+"\n", append([]any{time.Now().Format("15:04:05"), os.Getpid()}, a...)...)
+}
+
+func readWallLog() string {
+	b, _ := os.ReadFile(wallLogPath())
+	if len(b) > 1500 {
+		b = b[len(b)-1500:]
+	}
+	run := "沒開"
+	if h := wallHost(); h != 0 {
+		run = itoa(wallVersion(windowTitle(h)))
+	}
+	return "執行中的桌布版本 " + run + "\n" + string(b)
+}
+
+func wallState(hwnd uintptr) string {
+	var r rect
+	procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+	parent, _, _ := procGetParent.Call(hwnd)
+	var p rect
+	procGetWindowRect.Call(parent, uintptr(unsafe.Pointer(&p)))
+	return fmt.Sprintf("%v 被蓋住=%v 上層 %s %v", r, buried(hwnd), className(parent), p)
+}

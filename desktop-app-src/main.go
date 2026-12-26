@@ -285,7 +285,10 @@ func runMain() {
 	_ = v.Bind("zzWallState", func() bool { return wallRunning() })
 	_ = v.Bind("zzWallToggle", func() bool { return toggleWallpaper() })
 	_ = v.Bind("zzWallScreens", func() []screenInfo { return wallScreens() })
-	_ = v.Bind("zzWallScreen", func(id string) []screenInfo { return setWallScreen(id) })
+	_ = v.Bind("zzWallPick", func(ids string) []screenInfo { return setWallScreens(ids) })
+	if trialPage != "" {
+		_ = v.Bind("zzWallLog", func() string { return readWallLog() })
+	}
 	_ = v.Bind("zzSetLook", func(theme, style string) { saveLook(theme, style) })
 	_ = v.Bind("zzBusy", func() bool { return widgetIsBusy() })
 	// 主視窗重新啟動，原本最大化就維持最大化

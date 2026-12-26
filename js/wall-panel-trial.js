@@ -54,13 +54,16 @@
     // ---------- 桌布畫面：圖片在最下面，疊色在圖片和工具中間 ----------
     if (window.__zzWallpaper) {
         let bg, tint, seen = -1, seenR;
+        // 工具只顯示在指定的螢幕。指定的螢幕沒有桌布（拔掉了）時照樣顯示
+        const toolsHere = c => !c.toolScr || !(window.__zzScreensOn || []).includes(c.toolScr) || window.__zzScreen === c.toolScr;
         const apply = () => {
             const c = read();
             // 面板按了「重新整理桌布」：整頁重新載入，拿到網站最新版
             if (seenR === undefined) seenR = c.r || 0;
             else if ((c.r || 0) !== seenR) { location.reload(); return; }
-            if (c.v === seen) return;
-            seen = c.v;
+            const mark = c.v + "|" + toolsHere(c);
+            if (mark === seen) return;
+            seen = mark;
             const hero = document.querySelector(".hero");
             if (!hero) return;
             if (!bg) {
@@ -78,6 +81,7 @@
             tint.style.background = rgba(c.tint, c.alpha);
             // 工具位置：沒設定就是置中
             ["left", "right"].forEach(s => document.documentElement.classList.toggle("zz-wall-" + s, c.side === s));
+            document.documentElement.classList.toggle("zz-wall-plain", !toolsHere(c));
             // 工具開關：關掉的區塊不顯示
             TOOLS.forEach(([k, , sel]) => { const el = document.querySelector(sel); if (el) el.style.display = shown(c, k) ? "" : "none"; });
             // 時間和天氣都關掉時，左欄整個收起來，月曆才會置中
@@ -111,7 +115,7 @@
         window.addEventListener("storage", e => { if (e.key === KEY) tick(); });
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
         const css = document.createElement("style");
-        css.textContent = ".zz-wallimg .city-scene{display:none!important}" +
+        css.textContent = ".zz-wall-plain .widget-row{visibility:hidden!important}.zz-wallimg .city-scene{display:none!important}" +
             ".zz-wall-left .widget-row,.zz-wall-right .widget-row{width:max-content;max-width:96vw}" +
             ".zz-wall-left .widget-row{align-self:flex-start;margin-left:2vw}" +
             ".zz-wall-right .widget-row{align-self:flex-end;margin-right:2vw}";
@@ -159,6 +163,7 @@
         ".wp-map{position:relative;margin:.3rem 0 .5rem}",
         ".wp-map button{position:absolute;font:inherit;font-weight:700;font-size:1.3rem;cursor:pointer;border:2px solid rgba(245,222,179,.45);border-radius:0;background:#0d1b2a;color:#F5DEB3;padding:0;overflow:hidden}",
         ".wp-map button.on{background:#F5DEB3;color:#0D1B2A;border-color:#F5DEB3}",
+        ".wp-row[hidden],.wp-sec[hidden]{display:none}#wpLog summary{cursor:pointer;font-size:.85rem}#wpLogTxt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;max-height:180px;overflow:auto;user-select:text}",
         ".wp-tip{font-size:.78rem;color:rgba(255,255,255,.55);margin:.4rem 0 0;line-height:1.6}"
     ].join("");
     document.head.appendChild(css);
@@ -175,8 +180,10 @@
         '<div class="wp-sec"><b>開關</b><div class="wp-state"><span id="wpState">讀取中…</span>' +
         '<button type="button" class="wp-btn main" id="wpOn">開啟</button><button type="button" class="wp-btn" id="wpOff">關閉</button><button type="button" class="wp-btn" id="wpReload">🔄 重新整理桌布</button></div>' +
         '<p class="wp-tip">開啟後時間、天氣、月曆會顯示在桌面圖示後面，並在開機時自動開啟。下方的設定改了，桌布幾秒內就會跟著換。</p></div>' +
-        '<div class="wp-sec" id="wpScrSec" hidden><b>放在哪個螢幕</b><div class="wp-map" id="wpMap" role="group" aria-label="選擇螢幕"></div>' +
-        '<div class="wp-row" id="wpScrNow"></div><p class="wp-tip" id="wpScrTip"></p></div>' +
+        '<div class="wp-sec" id="wpScrSec" hidden><b>放在哪個螢幕</b><div class="wp-row" id="wpScrMode"></div><div class="wp-map" id="wpMap" role="group" aria-label="選擇螢幕"></div>' +
+        '<div class="wp-row" id="wpScrNow"></div><p class="wp-tip" id="wpScrTip"></p>' +
+        '<details id="wpLog" hidden><summary>試用版紀錄（桌布沒跟著換時，請展開截圖）</summary><pre id="wpLogTxt"></pre></details></div>' +
+        '<div class="wp-sec" id="wpToolSec" hidden><b>工具顯示在哪個螢幕</b><div class="wp-row" id="wpToolScr"></div></div>' +
         '<div class="wp-sec"><b>顯示工具</b><div class="wp-row" id="wpTools"></div>' +
         '<div class="wp-row" id="wpSide" role="group" aria-label="工具位置" style="margin-top:.6rem"><span>位置</span></div>' +
         '<div class="wp-row" style="margin-top:.5rem">為了您的電腦效能著想，不開放顯示秒數。</div>' +
@@ -257,19 +264,34 @@
     }
     function set(p) { $("wpMsg").textContent = ""; cfg = Object.assign(read(), p); write(cfg); grid(); preview(); }
 
-    // 螢幕選擇：電腦版 4.17 起才有。照實際擺放位置畫出來，點一個就把桌布搬過去
+    // 螢幕選擇：電腦版 4.17 起才有。ALL 是每個螢幕都放桌布，不然點示意圖選一個
+    const ALL = "*";
     let scr = "";
+    const about = (s, i) => ["螢幕 " + (i + 1), s.primary ? "主螢幕" : "", s.name, s.w + "×" + s.h].filter(Boolean).join("・");
+    const pickScr = id => Promise.resolve(window.zzWallPick(id)).then(screens, () => { });
+    function radios(box, name, items, now, go) {
+        box.innerHTML = "";
+        items.forEach(([k, text]) => {
+            const l = document.createElement("label"), r = document.createElement("input");
+            l.className = "wp-chk";
+            r.type = "radio"; r.name = name; r.checked = k === now; r.onchange = () => go(k);
+            l.append(r, " " + text); box.appendChild(l);
+        });
+    }
     function screens(list) {
         if (!Array.isArray(list) || !list.length) { $("wpScrSec").hidden = true; scr = ""; return; }
-        const sig = JSON.stringify(list);
+        const sig = JSON.stringify(list) + read().toolScr;
         if (sig === scr) return;
         scr = sig;
         $("wpScrSec").hidden = false;
+        const many = list.length > 1, all = !!list[0].all, at = Math.max(0, list.findIndex(s => s.on));
+        $("wpScrMode").hidden = !many;
+        radios($("wpScrMode"), "wpScrMode", [["one", "只放一個螢幕"], [ALL, "全部螢幕都放"]], all ? ALL : "one",
+            k => pickScr(k === ALL ? ALL : (list.find(s => s.primary) || list[0]).id));
         const map = $("wpMap"), minX = Math.min(...list.map(s => s.x)), minY = Math.min(...list.map(s => s.y));
         const W = Math.max(...list.map(s => s.x + s.w)) - minX, H = Math.max(...list.map(s => s.y + s.h)) - minY;
         const room = Math.min(420, 150 * W / H), k = room / W;   // 最寬 420、最高 150
         map.innerHTML = ""; map.style.cssText = "width:" + room + "px;max-width:100%;aspect-ratio:" + W + "/" + H;
-        const about = (s, i) => ["螢幕 " + (i + 1), s.primary ? "主螢幕" : "", s.name, s.w + "×" + s.h].filter(Boolean).join("・");
         list.forEach((s, i) => {
             const b = document.createElement("button");
             b.type = "button"; b.textContent = i + 1; b.title = about(s, i);
@@ -277,16 +299,25 @@
             if (s.on) b.className = "on";
             b.style.cssText = "left:" + (s.x - minX) / W * 100 + "%;top:" + (s.y - minY) / H * 100 + "%;width:calc(" + s.w / W * 100 + "% - 3px);height:calc(" + s.h / H * 100 + "% - 3px)";
             if (Math.min(s.w, s.h) * k < 34) b.style.fontSize = ".9rem";
-            b.onclick = () => Promise.resolve(window.zzWallScreen(s.id)).then(screens, () => { });
+            b.onclick = () => pickScr(s.id);
             map.appendChild(b);
         });
-        const at = list.findIndex(s => s.on);
-        $("wpScrNow").textContent = "目前：" + (at < 0 ? "主螢幕" : about(list[at], at));
-        $("wpScrTip").textContent = list.length > 1 ? "偵測到 " + list.length + " 個螢幕，點一個，桌布幾秒內就會搬過去。那個螢幕拔掉時先回到主螢幕，接回來會再搬回去。"
-            : "目前只偵測到這一個螢幕。接上別的螢幕後，這裡會自動多出來。";
+        $("wpScrNow").textContent = "目前：" + (all && many ? "全部 " + list.length + " 個螢幕" : about(list[at], at));
+        $("wpScrTip").textContent = !many ? "目前只偵測到這一個螢幕。接上別的螢幕後，這裡會自動多出來。"
+            : all ? "每個螢幕都會放桌布，記憶體會多用一些。點一個螢幕就改成只放那裡。"
+                : "點一個螢幕，桌布幾秒內就會搬過去。那個螢幕拔掉時先回到主螢幕，接回來會再搬回去。";
+        // 全部螢幕都有桌布時，才需要選時間、天氣、月曆放在哪
+        $("wpToolSec").hidden = !(all && many);
+        const cur = list.some(s => s.id === cfg.toolScr) ? cfg.toolScr : ALL;
+        radios($("wpToolScr"), "wpToolScr", [[ALL, "全部螢幕都顯示"]].concat(list.map((s, i) => [s.id, "只在螢幕 " + (i + 1)])), cur,
+            k => { set({ toolScr: k }); scr = ""; screens(list); });
+        // 試用版：桌布位置的紀錄，沒搬成功時看這裡
+        if (window.zzWallLog) Promise.resolve(window.zzWallLog()).then(t => { $("wpLog").hidden = false; $("wpLogTxt").textContent = t; }, () => { });
     }
-    const findScreens = () => window.zzWallScreens && Promise.resolve(window.zzWallScreens()).then(screens, () => { });
+    const findScreens = () => window.zzWallPick && window.zzWallScreens && Promise.resolve(window.zzWallScreens()).then(screens, () => { });
     setInterval(() => { if (!mask.hidden) findScreens(); }, 3000);   // 開著面板時接上或拔掉螢幕，跟著更新
+    // 紀錄另外更新，螢幕沒變也看得到最新的
+    setInterval(() => { if (!mask.hidden && window.zzWallLog && $("wpLog").open) Promise.resolve(window.zzWallLog()).then(t => { $("wpLogTxt").textContent = t; }, () => { }); }, 3000);
 
     function state() {
         return Promise.resolve(window.zzWallState()).then(on => {

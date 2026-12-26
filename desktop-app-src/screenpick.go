@@ -14,12 +14,16 @@ type screenInfo struct {
 	W       int32  `json:"w"`
 	H       int32  `json:"h"`
 	Primary bool   `json:"primary"`
-	On      bool   `json:"on"` // 桌布目前放在這個螢幕
+	On      bool   `json:"on"`  // 這個螢幕要放桌布
+	All     bool   `json:"all"` // 選的是「全部螢幕」
 }
 
 func (s screenInfo) rect() rect { return rect{s.X, s.Y, s.X + s.W, s.Y + s.H} }
 
-// 由左到右、由上到下排，並標出桌布要放哪一個：選過的那個還接著就用它，沒有就用主螢幕
+// 選了哪些螢幕：* 是全部，不然是用 | 隔開的代號
+const allScreens = "*"
+
+// 由左到右、由上到下排，並標出哪些要放桌布。選過的都沒接著時用主螢幕
 func arrangeScreens(l []screenInfo, want string) []screenInfo {
 	sort.SliceStable(l, func(i, j int) bool {
 		if l[i].X != l[j].X {
@@ -27,23 +31,71 @@ func arrangeScreens(l []screenInfo, want string) []screenInfo {
 		}
 		return l[i].Y < l[j].Y
 	})
-	pick := -1
-	for i, s := range l {
-		if want != "" && s.ID == want {
-			pick = i
-			break
-		}
-		if s.Primary && pick < 0 {
-			pick = i
-		}
-	}
-	if pick < 0 && len(l) > 0 {
-		pick = 0
-	}
+	any, main := false, 0
 	for i := range l {
-		l[i].On = i == pick
+		l[i].All = want == allScreens
+		l[i].On = l[i].All || inList(want, l[i].ID)
+		any = any || l[i].On
+		if l[i].Primary {
+			main = i
+		}
+	}
+	if !any && len(l) > 0 {
+		l[main].On = true
 	}
 	return l
+}
+
+func inList(list, id string) bool {
+	return id != "" && strings.Contains("|"+list+"|", "|"+id+"|")
+}
+
+// 網頁送來的選擇只留認得的：現在接著的，或以前選過、暫時拔掉的。一個都不剩就維持原樣
+func cleanChoice(want, saved string, l []screenInfo) string {
+	if want == allScreens {
+		return want
+	}
+	keep := []string{}
+	for _, id := range strings.Split(want, "|") {
+		ok := inList(saved, id)
+		for _, s := range l {
+			ok = ok || s.ID == id
+		}
+		if ok && !inList(strings.Join(keep, "|"), id) {
+			keep = append(keep, id)
+		}
+	}
+	if len(keep) == 0 {
+		return saved
+	}
+	return strings.Join(keep, "|")
+}
+
+func findScreen(l []screenInfo, id string) (screenInfo, bool) {
+	for _, s := range l {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return screenInfo{}, false
+}
+
+// 桌布主程序負責一個螢幕，其他的各開一個程序。me 是主程序目前的螢幕，還要放桌布就留著，不然換到第一個要放的
+func shareScreens(l []screenInfo, me string) (mine screenInfo, others []screenInfo) {
+	if s, ok := findScreen(l, me); ok && s.On {
+		mine = s
+	}
+	for _, s := range l {
+		if !s.On || s.ID == mine.ID {
+			continue
+		}
+		if mine.ID == "" {
+			mine = s
+		} else {
+			others = append(others, s)
+		}
+	}
+	return
 }
 
 // \\?\DISPLAY#DEL41A8#5&abc&0&UID256#{…} 取出 DEL41A8 和 5&abc&0&UID256
