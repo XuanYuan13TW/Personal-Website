@@ -20,12 +20,13 @@ import android.provider.Settings;
 import android.widget.Toast;
 
 /**
- * 一鍵行車模式。藍牙、定位、Google 地圖、神盾測速任一個開著就算「開啟中」，點了問要不要關閉；
+ * 開啟藍牙+導航（以前叫行車模式）。藍牙、定位、Google 地圖、神盾測速任一個開著就算「開啟中」，點了問要不要關閉；
  * 全關著就問要不要開啟。首頁按鈕（ZZ13App.driveMode）和桌面小工具都開這個畫面。
+ * 「只開導航」按鈕（ZZ13App.navOnly）只用 openMaps，不碰藍牙和神盾。
  * 別的 App 有沒有在跑讀不到，所以地圖和神盾用「我們開過、還沒關」記在 prefs drive_apps。
  */
 public class DriveActivity extends Activity {
-    static final String NAME = "行車模式";
+    static final String NAME = "藍牙+導航";
     static final String SHIELD = "tw.com.ainvest.outpack";      // 神盾測速照相
     static final String MAPS = "com.google.android.apps.maps";
     static final String ITEMS = "藍牙、導航、Google 地圖、神盾測速";
@@ -158,7 +159,7 @@ public class DriveActivity extends Activity {
         if (locOn(this)) { shieldThenMaps(); return; }
         // 定位關著時神盾會自己跳定位設定。先開地圖，讓地圖在導航裡問、按確定開定位，
         // 定位一開再開神盾，最後把地圖叫回前面。
-        openMaps();
+        openMaps(this);
         locWait = new android.content.BroadcastReceiver() {
             public void onReceive(Context c, Intent i) {
                 if (!locOn(c) || locWait == null) return;
@@ -212,22 +213,22 @@ public class DriveActivity extends Activity {
         if (mapsDone) return;
         mapsDone = true;
         waitShield = false;
-        openMaps();
+        openMaps(this);
         finish();
     }
 
-    void openMaps() {
+    static void openMaps(Context c) {
         Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:/?free=1&mode=d&entry=fnls"));
         nav.setPackage(MAPS);
         nav.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            getApplicationContext().startActivity(nav);
+            c.getApplicationContext().startActivity(nav);
         } catch (ActivityNotFoundException e) {
-            Intent open = getPackageManager().getLaunchIntentForPackage(MAPS);
+            Intent open = c.getPackageManager().getLaunchIntentForPackage(MAPS);
             if (open != null) {
-                try { open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getApplicationContext().startActivity(open); }
+                try { open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.getApplicationContext().startActivity(open); }
                 catch (Throwable ignored) { }
-            } else say("找不到 Google 地圖");
+            } else say(c, "找不到 Google 地圖");
         } catch (Throwable ignored) { }
     }
 
@@ -265,5 +266,7 @@ public class DriveActivity extends Activity {
         finish();
     }
 
-    void say(String s) { Toast.makeText(getApplicationContext(), s, Toast.LENGTH_LONG).show(); }
+    void say(String s) { say(this, s); }
+
+    static void say(Context c, String s) { Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_LONG).show(); }
 }

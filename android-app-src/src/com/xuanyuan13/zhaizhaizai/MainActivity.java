@@ -283,6 +283,11 @@ public class MainActivity extends Activity {
             }
 
             @android.webkit.JavascriptInterface
+            public void navOnly() {
+                runOnUiThread(new Runnable() { public void run() { DriveActivity.openMaps(MainActivity.this); } });
+            }
+
+            @android.webkit.JavascriptInterface
             public void checkUpdate() {
                 Updater.checkNow(MainActivity.this, new Updater.Report() {
                     public void say(final String msg) {
@@ -630,7 +635,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (web == null) { if (goneWait) { goneWait = false; recreate(); } return; }
         web.onResume();
-        // 從行車模式視窗或設定回來，首頁按鈕跟著換「開啟／關閉」
+        // 從藍牙+導航視窗或設定回來，首頁按鈕跟著換「開啟／關閉」
         web.evaluateJavascript("window.onZZDrive&&window.onZZDrive()", null);
         try { DriveWidget.refresh(this); } catch (Throwable ignored) { }
         try { Alarms.schedule(this); } catch (Throwable ignored) { }
