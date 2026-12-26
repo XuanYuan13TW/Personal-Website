@@ -5,13 +5,14 @@ Windows 獨立程式，調整整台電腦的聲音。下載檔是 `downloads/十
 - 畫面：`ui/`，包進 exe，不連網站。說明文字、推薦情境和數值都在 `ui/data.js`，換算成引擎設定在 `ui/core.js`
 - 聲音：由 [Equalizer APO](https://sourceforge.net/projects/equalizerapo/)（GPLv2）處理。第一次使用時從官方網站下載、核對 SHA-256 再安裝，沒有包在 exe 裡
 - `dsp/zz13dyn.c`：音量拉平、音量加大、防破音，做成 Equalizer APO 能載入的 VST 2 元件
+- 把電腦聲音放進麥克風：`mic.go` 用 Windows 的程式錄音（process loopback，Windows 10 2004 起）錄聲音，經 `C:\ProgramData\ZhaiZhaiZai13Audio\mic.bin` 的共用記憶體（`micring.go`）交給麥克風端的元件 `dsp/zz13mic.c` 混進去。不用虛擬音效卡。`apps.go` 列出開著的程式
 - 設定寫在 Equalizer APO 的 `config\zz13-audio.txt`，`config.txt` 只留一行 Include。使用者原本有自己的設定時會先問，同意後備份成 `config.zz13-backup.txt`
 - 個人設定存在 `%LOCALAPPDATA%\ZhaiZhaiZai13Audio\settings.json`
 - `--setup [安裝檔]`、`--remove` 由程式自己用系統管理員身分呼叫，`--ok` 是更新前試開
 
 建置（Linux）：
 
-    x86_64-w64-mingw32-gcc -O2 -Wall -shared -static-libgcc -s -o dsp/zz13dyn.dll dsp/zz13dyn.c   # 有改 dsp 才需要
+    x86_64-w64-mingw32-gcc -O2 -Wall -shared -static-libgcc -s -o dsp/zz13dyn.dll dsp/zz13dyn.c   # 有改 dsp 才需要，zz13mic 也一樣
     goversioninfo -64 -o resource_windows_amd64.syso versioninfo.json
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o ../downloads/十三震天響.exe .
 

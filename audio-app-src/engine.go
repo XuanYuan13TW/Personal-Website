@@ -27,6 +27,7 @@ const (
 	apoSHA  = "7403be7427bbe1936a40dded082829b6e217fc4f5990fee5cba501f0ae055afa"
 	apoKey  = `SOFTWARE\EqualizerAPO`
 	dynName = "zz13dyn.dll"
+	micName = "zz13mic.dll"
 	ownFile = "zz13-audio.txt"
 	bakFile = "config.zz13-backup.txt"
 	ownConf = "# 由十三震天響接手。原本的內容備份在 " + bakFile + "\r\nInclude: " + ownFile + "\r\n"
@@ -34,24 +35,25 @@ const (
 	// Equalizer APO 掛在裝置上時，裝置的登錄檔會出現這兩個編號其中之一
 	apoPre    = "{eacd2258-fcac-4ff4-b36d-419e924a6d79}"
 	apoPost   = "{ec1cc9ce-faed-4822-828a-82a81a6f018f}"
-	renderKey = `SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\`
+	mmKey     = `SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\`
 	fxOffName = "{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5"
 )
 
 type state struct {
-	Supported  bool   `json:"supported"`
-	Engine     bool   `json:"engine"`     // Equalizer APO 裝好了
-	Dyn        bool   `json:"dyn"`        // 音量拉平的元件裝好了
-	Foreign    bool   `json:"foreign"`    // 使用者自己寫過設定，還沒同意接手
-	CanRestore bool   `json:"canRestore"` // 有備份能還原
-	Device     string `json:"device"`     // 現在用的喇叭或耳機
-	Attached   bool   `json:"attached"`   // 引擎有掛在這個裝置上
-	FxOff      bool   `json:"fxOff"`      // Windows 把這個裝置的音效處理關掉
-	Busy       bool   `json:"busy"`
-	Step       string `json:"step"` // download、ask、wait（等使用者勾喇叭）、part、remove
-	Pct        int    `json:"pct"`
-	Err        string `json:"err"`
-	Ver        string `json:"ver"`
+	Supported  bool     `json:"supported"`
+	Engine     bool     `json:"engine"`     // Equalizer APO 裝好了
+	Dyn        bool     `json:"dyn"`        // 音量拉平的元件裝好了
+	Foreign    bool     `json:"foreign"`    // 使用者自己寫過設定，還沒同意接手
+	CanRestore bool     `json:"canRestore"` // 有備份能還原
+	Device     string   `json:"device"`     // 現在用的喇叭或耳機
+	Attached   bool     `json:"attached"`   // 引擎有掛在這個裝置上
+	FxOff      bool     `json:"fxOff"`      // Windows 把這個裝置的音效處理關掉
+	Busy       bool     `json:"busy"`
+	Step       string   `json:"step"` // download、ask、wait（等使用者勾喇叭）、part、remove
+	Pct        int      `json:"pct"`
+	Err        string   `json:"err"`
+	Ver        string   `json:"ver"`
+	Mic        micState `json:"mic"`
 }
 
 var job struct { // 正在進行的安裝或移除
@@ -97,9 +99,12 @@ func configDir() string {
 	return ""
 }
 
-func dynReady(dir string) bool {
-	b, err := os.ReadFile(filepath.Join(dir, "VSTPlugins", dynName))
-	return err == nil && bytes.Equal(b, dynDLL)
+// 放進音效引擎的元件
+var parts = map[string][]byte{dynName: dynDLL, micName: micDLL}
+
+func partReady(dir, name string) bool {
+	b, err := os.ReadFile(filepath.Join(dir, "VSTPlugins", name))
+	return err == nil && bytes.Equal(b, parts[name])
 }
 
 func readState() state {
@@ -111,14 +116,18 @@ func readState() state {
 	dir := engineDir()
 	s.Engine = dir != ""
 	if s.Engine {
-		s.Dyn = dynReady(dir)
+		s.Dyn = partReady(dir, dynName)
+		s.Mic.Part = partReady(dir, micName)
 		s.Foreign = isForeign()
 		s.CanRestore = isHooked() && exists(filepath.Join(configDir(), bakFile))
 	}
-	id := defaultDevice()
-	if id != "" {
-		s.Device, s.Attached, s.FxOff = deviceInfo(id)
+	if id := defaultDevice(eRender); id != "" {
+		s.Device, s.Attached, s.FxOff = deviceInfo("Render", id)
 	}
+	if id := defaultDevice(eCapture); id != "" {
+		s.Mic.Device, s.Mic.Attached, s.Mic.FxOff = deviceInfo("Capture", id)
+	}
+	s.Mic.On, s.Mic.Err = micStatus()
 	return s
 }
 
@@ -132,9 +141,9 @@ func nativeX64() bool {
 }
 
 // 裝置名稱、引擎有沒有掛上、音效處理有沒有被關掉
-func deviceInfo(id string) (name string, attached, fxOff bool) {
+func deviceInfo(kind, id string) (name string, attached, fxOff bool) {
 	str := func(sub, val string) string {
-		k, err := registry.OpenKey(registry.LOCAL_MACHINE, renderKey+id+sub, registry.QUERY_VALUE|registry.WOW64_64KEY)
+		k, err := registry.OpenKey(registry.LOCAL_MACHINE, mmKey+kind+`\`+id+sub, registry.QUERY_VALUE|registry.WOW64_64KEY)
 		if err != nil {
 			return ""
 		}
@@ -151,7 +160,7 @@ func deviceInfo(id string) (name string, attached, fxOff bool) {
 		}
 	}
 	if name == "" {
-		name = "目前的喇叭或耳機"
+		name = "目前的裝置"
 	}
 	for _, n := range []string{"1", "2", "5", "6", "7"} {
 		g := strings.ToLower(str(`\FxProperties`, "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},"+n))
@@ -159,7 +168,7 @@ func deviceInfo(id string) (name string, attached, fxOff bool) {
 			attached = true
 		}
 	}
-	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, renderKey+id+`\FxProperties`, registry.QUERY_VALUE|registry.WOW64_64KEY); err == nil {
+	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, mmKey+kind+`\`+id+`\FxProperties`, registry.QUERY_VALUE|registry.WOW64_64KEY); err == nil {
 		n, _, err := k.GetIntegerValue(fxOffName)
 		fxOff = err == nil && n != 0
 		k.Close()
@@ -264,7 +273,7 @@ func startJob(f func() error) {
 
 func startInstall() {
 	startJob(func() error {
-		if engineDir() != "" { // 引擎已經有了，補上音量拉平的元件
+		if engineDir() != "" { // 引擎已經有了，補上缺的小元件
 			return runElevated("--setup", "part")
 		}
 		setJob(func() { job.step = "download" })
@@ -350,7 +359,7 @@ func runElevated(args, step string) error {
 	case exitHash:
 		return errors.New("安裝檔被改過，已經停止安裝")
 	case exitDyn:
-		return errors.New("音量拉平的元件放不進去，防毒軟體可能擋住了。其他調整道都正常")
+		return errors.New("小元件放不進去，防毒軟體可能擋住了。沒有寫需要小元件的調整道都正常")
 	}
 	return errors.New("沒有完成，請再按一次")
 }
@@ -450,13 +459,16 @@ func setupElevated(args []string) int {
 	if dir == "" {
 		return exitRun
 	}
-	if !dynReady(dir) {
-		plug := filepath.Join(dir, "VSTPlugins")
-		_ = os.MkdirAll(plug, 0o755)
-		p := filepath.Join(plug, dynName)
+	plug := filepath.Join(dir, "VSTPlugins")
+	_ = os.MkdirAll(plug, 0o755)
+	for name, data := range parts {
+		if partReady(dir, name) {
+			continue
+		}
+		p := filepath.Join(plug, name)
 		_ = os.Remove(p + ".old")
 		_ = os.Rename(p, p+".old") // 舊的正在使用時刪不掉，先改名
-		if os.WriteFile(p, dynDLL, 0o644) != nil || !dynReady(dir) {
+		if os.WriteFile(p, data, 0o644) != nil || !partReady(dir, name) {
 			return exitDyn
 		}
 	}
@@ -478,7 +490,7 @@ func removeElevated() int {
 	if engineDir() != "" {
 		return exitRun
 	}
-	for _, n := range []string{dynName, dynName + ".old"} {
+	for _, n := range []string{dynName, dynName + ".old", micName, micName + ".old"} {
 		_ = os.Remove(filepath.Join(dir, "VSTPlugins", n))
 	}
 	_ = os.Remove(filepath.Join(dir, "VSTPlugins"))

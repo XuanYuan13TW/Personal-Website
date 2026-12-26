@@ -56,9 +56,9 @@ func TestConfig(t *testing.T) {
 }
 
 func TestDevice(t *testing.T) {
-	t.Log("目前裝置", defaultDevice())
+	t.Log("目前裝置", defaultDevice(eRender), defaultDevice(eCapture))
 	for _, id := range []string{"{11111111-2222-3333-4444-555555555501}", "{11111111-2222-3333-4444-555555555502}"} {
-		n, a, off := deviceInfo(id)
+		n, a, off := deviceInfo("Render", id)
 		t.Log(id, n, "接上", a, "關閉音效", off)
 	}
 	t.Logf("%+v", readState())
@@ -71,10 +71,10 @@ func TestSetup(t *testing.T) {
 	}
 	p := filepath.Join(dir, "VSTPlugins", dynName)
 	os.WriteFile(p, []byte("舊版"), 0o644)
-	if dynReady(dir) {
+	if partReady(dir, dynName) {
 		t.Fatal("沒看出是舊版")
 	}
-	if c := setupElevated(nil); c != 0 || !dynReady(dir) {
+	if c := setupElevated(nil); c != 0 || !partReady(dir, dynName) {
 		t.Fatal("元件沒換成功", c)
 	}
 }
