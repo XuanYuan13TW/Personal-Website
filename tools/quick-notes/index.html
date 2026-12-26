@@ -53,6 +53,7 @@
       color: #fff; padding: var(--pad); line-height: var(--lh); font-size: var(--fs); overflow: hidden; outline: none;
       font-family: Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif;
     }
+    .paper textarea:focus { box-shadow: none !important; outline: none !important; background: transparent !important; }
     .paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
     .paper.typing canvas { pointer-events: none; }
     .paper.drawing textarea { pointer-events: none; }
@@ -309,7 +310,7 @@
       $("prev").disabled = cur === 0; $("next").disabled = cur === note.pages.length - 1;
       checkFull();
     }
-    function checkFull() { $("full").textContent = ta.scrollHeight > ta.clientHeight + 2 ? "這頁寫滿了，按「＋ 新增下一頁」接著寫" : ""; }
+    function checkFull() { $("full").textContent = ta.scrollHeight > paper.clientHeight + 2 ? "這頁寫滿了，按「＋ 新增下一頁」接著寫" : ""; }
     ta.addEventListener("input", () => { note.pages[cur].text = ta.value; touch(); checkFull(); save(); });
     $("title").addEventListener("input", () => { note.title = $("title").value.trim() || md(note.created) + " 筆記"; touch(); save(); });
 
@@ -413,30 +414,42 @@
     window.addEventListener("hashchange", route);
     window.addEventListener("resize", () => { sizePaper(); if (note) checkFull(); });
 
-    // 手機點輸入、鍵盤打開時，系統會想把整張紙捲進畫面，紙比畫面高就會跑到最下面。
-    // 點了之後 1.5 秒內維持原本的位置，游標被鍵盤擋住才往上捲到剛好看得到。手指一碰畫面就放手
+    // 手機打開鍵盤時，系統會把輸入框整個捲進畫面。輸入框跟紙一樣高，畫面就會衝到最下面。
+    // 所以點了之後 1.5 秒內，輸入框先縮到游標那一行，下面的字由 ghost 照原樣補上，系統就沒有理由捲。
+    // 游標會被鍵盤擋住時才往上捲到剛好看得到。手指一碰畫面就恢復原狀
     if (matchMedia("(pointer: coarse)").matches) {
-      let y0 = 0, until = 0;
-      const ghost = document.createElement("div"), mark = document.createElement("span");
-      ghost.style.cssText = "position:absolute;left:0;top:0;width:100%;visibility:hidden;pointer-events:none;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;padding:var(--pad);line-height:var(--lh);font-size:var(--fs);font-family:" + getComputedStyle(ta).fontFamily + ";letter-spacing:" + getComputedStyle(ta).letterSpacing;
-      paper.appendChild(ghost);
+      const GAP = 24;   // 游標下面留一點空間
+      let y0 = 0, until = 0, timer = 0, touching = false;
+      const ghost = document.createElement("div"), mark = document.createElement("span"), cs = getComputedStyle(ta);
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.style.cssText = "position:absolute;left:0;top:0;width:100%;visibility:hidden;pointer-events:none;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;padding:var(--pad);line-height:var(--lh);font-size:var(--fs);font-family:" + cs.fontFamily + ";letter-spacing:" + cs.letterSpacing;
+      paper.insertBefore(ghost, ta);
+      const free = () => { until = 0; clearTimeout(timer); ta.style.height = ""; ghost.style.visibility = "hidden"; ghost.textContent = ""; };
       const keep = () => {
         if (Date.now() > until || document.activeElement !== ta) return;
-        ghost.textContent = ta.value.slice(0, ta.selectionEnd); mark.textContent = "\u200b"; ghost.appendChild(mark);
+        const at = ta.selectionEnd;
+        ghost.textContent = ""; ghost.append(ta.value.slice(0, at), mark, ta.value.slice(at) + "\u200b");
+        const low = mark.offsetTop + mark.offsetHeight + GAP;   // 游標底部加空間，從紙的上緣算
+        if (low < paper.clientHeight) {
+          ta.style.height = low + "px"; ta.scrollTop = 0;
+          ghost.style.color = cs.color; ghost.style.clipPath = "inset(" + low + "px 0 0 0)"; ghost.style.visibility = "visible";
+        } else { ta.style.height = ""; ghost.style.visibility = "hidden"; }
         const vv = window.visualViewport, h = vv ? Math.min(innerHeight, vv.height) : innerHeight;
-        const caret = paper.getBoundingClientRect().top + scrollY + mark.offsetTop + mark.offsetHeight;   // 游標底部在整頁的位置
-        const y = Math.max(y0, caret + 24 - h);
-        ghost.textContent = "";
+        const y = Math.max(y0, paper.getBoundingClientRect().top + scrollY + low - h);
         if (Math.abs(scrollY - y) > 1) scrollTo(0, y);
       };
-      const hold = () => { until = Date.now() + 1500; keep(); };
-      document.addEventListener("touchstart", () => { until = 0; y0 = scrollY; }, { capture: true, passive: true });
-      ta.addEventListener("focus", hold);
-      ta.addEventListener("click", hold);
+      const hold = () => { until = Date.now() + 1500; clearTimeout(timer); timer = setTimeout(free, 1500); keep(); };
+      document.addEventListener("touchstart", () => { free(); touching = true; y0 = scrollY; }, { capture: true, passive: true });
+      // 手指點的等 click 才縮，太早縮會讓這一下點不到輸入框
+      ta.addEventListener("focus", () => { if (!touching) { y0 = scrollY; hold(); } });
+      ta.addEventListener("click", () => { touching = false; hold(); });
+      document.addEventListener("click", () => { touching = false; });
+      ta.addEventListener("input", keep);
+      ta.addEventListener("blur", free);
       window.addEventListener("scroll", keep);
       window.addEventListener("resize", keep);
       if (window.visualViewport) visualViewport.addEventListener("resize", keep);
-      window.addEventListener("hashchange", () => { y0 = 0; });
+      window.addEventListener("hashchange", () => { free(); y0 = 0; });
     }
     route();
   </script>
