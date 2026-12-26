@@ -56,6 +56,7 @@ public class StopwatchWidget extends AppWidgetProvider {
 
     static void render(Context c) {
         W.syncBoot(c);
+        TimerNote.update(c);
         try { ComboWidget.renderAll(c); } catch (Throwable ignored) { }
         try { TimerComboWidget.renderAll(c); } catch (Throwable ignored) { }
         SharedPreferences p = W.prefs(c);
