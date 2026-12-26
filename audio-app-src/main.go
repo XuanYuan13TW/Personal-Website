@@ -7,8 +7,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
@@ -68,19 +71,44 @@ func main() {
 		}
 	}
 
+	reopen, hidden := slices.Contains(os.Args, "--reopen"), slices.Contains(os.Args, "--tray")
 	m, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13AudioMutex"))
 	if err == windows.ERROR_ALREADY_EXISTS {
-		if len(os.Args) > 1 && os.Args[1] == "--reopen" { // 更新後重開：等舊的關掉
+		if reopen { // 更新後重開：等舊的關掉
 			m = waitMutexGone(m)
 		}
-		if m == 0 || len(os.Args) < 2 || os.Args[1] != "--reopen" {
-			showExisting()
+		if m == 0 || !reopen {
+			if !hidden {
+				showExisting()
+			}
 			return
 		}
 	}
 	defer windows.CloseHandle(m)
 
+	runtime.LockOSThread() // 圖示和畫面的訊息都在這個執行緒收
 	cleanupOldExe()
+	fixAutoStart()
+	var (
+		view    atomic.Pointer[webview2.WebView]
+		updated atomic.Bool
+		opened  atomic.Bool
+		want    = !hidden
+	)
+	t := newTray(func() { want = true; opened.Store(true) })
+	defer t.remove()
+	autoUpdate(func() {
+		updated.Store(true)
+		if v := view.Load(); v != nil {
+			(*v).Dispatch(func() { (*v).Eval("window.azUpdated && azUpdated()") })
+		} else if hidden && !opened.Load() && restartSelf("--reopen", "--tray") { // 只有圖示時沒人在用，直接換新版
+			_, _, _ = procPostMessage.Call(t.hwnd, wmTrayQuit, 0, 0)
+		}
+	})
+	if !t.wait(&want) {
+		return
+	}
+
 	w, h := windowSize()
 	v := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
@@ -97,6 +125,26 @@ func main() {
 	defer v.Destroy()
 
 	hwnd := uintptr(v.Window())
+	t.open = func() {
+		showWindow(hwnd)
+		v.Eval("window.azShown && azShown(true," + strconv.FormatBool(updated.Load()) + ")")
+	}
+	t.stop = func() { v.Eval("window.azMicStop && azMicStop()") }
+	t.changed = func() { v.Eval("window.azAutoDraw && azAutoDraw(" + strconv.FormatBool(autoStart()) + ")") }
+	t.after = func() { v.Dispatch(func() {}) } // 選單開著時漏接的工作補做
+	catchClose(hwnd, func() {
+		_, _, _ = procShowWindow.Call(hwnd, 0)
+		v.Eval("window.azShown && azShown(false)")
+		if t.sharing {
+			t.balloon("電腦聲音還在放進麥克風", "對方還聽得到。要停止，在右下角的圖示按右鍵。")
+		} else if firstHide() {
+			t.balloon("十三震天響收到右下角了", "點圖示打開畫面。要關掉程式，在圖示按右鍵選「結束」。")
+		}
+	})
+	_ = v.Bind("azNew", func() bool { return updated.Load() })
+	_ = v.Bind("azAuto", func() bool { return autoStart() })
+	_ = v.Bind("azAutoSet", func(on bool) string { return errText(setAutoStart(on)) })
+	_ = v.Bind("azSharing", func(on bool) { t.setSharing(on) })
 	_ = v.Bind("azState", func() state { return readState() })
 	_ = v.Bind("azInstall", func() { startInstall() })
 	_ = v.Bind("azPick", func() { startPick() })
@@ -131,11 +179,10 @@ func main() {
 			v.Dispatch(func() { v.Terminate() })
 		}
 	})
-	autoUpdate(func() { v.Dispatch(func() { v.Eval("window.azUpdated && azUpdated()") }) })
-
 	v.SetHtml(page())
+	view.Store(&v)
 	v.Run()
-	micSet(micOptions{}) // 視窗關掉就停止分享
+	micSet(micOptions{}) // 結束程式就停止分享
 }
 
 // 等前一個視窗關掉，最多 10 秒
@@ -151,17 +198,6 @@ func waitMutexGone(m windows.Handle) windows.Handle {
 	}
 	_ = windows.CloseHandle(m)
 	return 0
-}
-
-func showExisting() {
-	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("webview"))), uintptr(unsafe.Pointer(utf16(appTitle))))
-	if h == 0 {
-		return
-	}
-	if ic, _, _ := procIsIconic.Call(h); ic != 0 {
-		_, _, _ = procShowWindow.Call(h, 9)
-	}
-	_, _, _ = procForeground.Call(h)
 }
 
 // 照螢幕縮放決定視窗大小，小螢幕不超出去

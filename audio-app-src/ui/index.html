@@ -96,6 +96,7 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
   <h1>十三震天響</h1>
   <span id="chip" role="status">檢查中…</span>
   <span class="sp"></span>
+  <label class="check" id="autoRow" title="打勾後，開機時會在右下角放好圖示，不會跳出視窗"><input type="checkbox" id="auto"> 開機時啟動</label>
   <button id="ab" title="按住時聽原本的聲音，放開就回來。專業名稱：A/B 比較（Bypass）">按住聽原音</button>
   <button id="power" aria-pressed="true">音效：開</button>
   <div id="tabs" role="tablist" aria-label="功能">
@@ -156,7 +157,7 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
     <div class="mrow"><span>正在放進去的聲音</span><div class="bar meter"><i id="micBar"></i></div></div>
     <div class="mrow"><button id="micTest">錄 5 秒，聽聽看別人聽到什麼</button><span class="sub" id="micTestMsg">按下後說幾句話，同時放音樂。</span></div>
     <p class="txt"><b>用 Discord 要多做一步：</b>到「使用者設定、語音與視訊」，把噪音抑制（Krisp）、回音消除、自動增益都關掉。不關的話，它會把音樂當成雜音刪掉。其他通話軟體也一樣。</p>
-    <p class="txt"><b>停止分享：</b>取消打勾，或關掉十三震天響。縮小視窗會繼續分享。每次打開程式都從沒打勾開始，不會偷偷分享。</p>
+    <p class="txt"><b>停止分享：</b>取消打勾，或在右下角的圖示按右鍵選「停止」。按叉叉只會收到右下角，會繼續分享。每次打開程式都從沒打勾開始，不會偷偷分享。</p>
   </div>
   </div>
 
@@ -176,6 +177,8 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
       <dt>換了耳機就沒效果</dt><dd>每個喇叭和耳機要各勾一次。插上新耳機，再按一次「選擇喇叭或耳機」。</dd>
       <dt>只有某個程式沒效果</dt><dd>有些音樂軟體有「獨佔模式」或 ASIO，會繞過 Windows 的音效。到那個軟體的設定關掉就好。</dd>
       <dt>聲音怪怪的，像在浴室</dt><dd>你同時開了兩套音效。把杜比、DTS、耳機軟體的音效關掉，留一套就好。</dd>
+      <dt>按叉叉之後，程式去哪了</dt><dd>收到右下角的通知區。找不到就按那裡的小箭頭，點 13 的圖示會打開畫面。要完全關掉，在圖示按右鍵選「結束」。</dd>
+      <dt>要不要勾「開機時啟動」</dt><dd>不勾也沒關係，調好的聲音開機後一樣有效。勾了之後右下角隨時有圖示，換設定比較快。</dd>
       <dt>關掉這個程式，效果還在嗎</dt><dd>還在。重新開機也在。不想要的時候，把右上角的音效切成關。</dd>
     </dl>
     <div class="row" style="margin-top:14px"><button id="pick">選擇喇叭或耳機</button><button id="restore">還原 Equalizer APO 原本的設定</button><button id="remove">移除音效引擎</button></div>
@@ -407,6 +410,15 @@ $("#pick").onclick = async () => { if (tab === "mix") showTab("tune"); await api
 $("#apo").onclick = e => { e.preventDefault(); api("azSite")(); };
 $("#restore").onclick = e => sure(e.target, "確定還原？", async () => { const r = await api("azRestore")(); toast(r || "已還原成你原本的設定"); poll(); });
 $("#remove").onclick = e => sure(e.target, "確定移除？", async () => { if (tab === "mix") showTab("tune"); await api("azRemove")(); poll(); toast("移除後請重新開機一次"); });
+/* 開機時啟動，和收到右下角時的處理 */
+let away = false;
+window.azAutoDraw = v => { $("#auto").checked = !!v; };
+$("#auto").onchange = async e => {
+  const want = e.target.checked, r = await api("azAutoSet")(want); if (r) toast("沒有改成功：" + r);
+  const now = !!await api("azAuto")(); azAutoDraw(now); if (!r && now === want) toast(want ? "開機時會自動啟動，放在右下角" : "開機時不會自動啟動");
+};
+window.azShown = (yes, updated) => { away = !yes; if (away) { stopDemo(); setHold(false); return; } poll(); api("azAuto")().then(azAutoDraw); if (updated) azUpdated(); };
+window.azMicStop = () => { if ($("#micOn").checked) $("#micOn").click(); };
 window.azUpdated = () => toast("新版準備好了", "重新開啟", () => { save(); api("azReopen")(); });
 
 /* 音量混合器：看得到這一區時每 0.4 秒更新一次 */
@@ -433,7 +445,7 @@ async function pollMix() {
   });
   let e = $("#mixNone"); if (now.length < 2) { if (!e) { e = el("p", "need"); e.id = "mixNone"; box.after(e); } e.textContent = now.length ? "現在沒有程式在播聲音。" : "找不到喇叭或耳機。"; } else if (e) e.remove();
 }
-setInterval(() => { if (mixSeen && !document.hidden) pollMix(); }, 400);
+setInterval(() => { if (mixSeen && !away && !document.hidden) pollMix(); }, 400);
 
 /* 把電腦聲音放進麥克風 */
 let apps = [], micWant = false, micKey = "", micFirst = false;
@@ -460,8 +472,9 @@ function drawMic() {
     not: "適合一邊通話一邊分享遊戲和影片。這裡選你的通話軟體，例如 Discord，朋友就不會聽到自己的回音。" }[mic.mode]);
   drawMicState();
 }
+let shared = false;
 function drawMicState() {
-  $("#live").hidden = !(st.mic && st.mic.on);
+  const share = !!(st.mic && st.mic.on); $("#live").hidden = !share; if (share !== shared) { shared = share; api("azSharing")(share); }
   const m = st.mic || {}, box = $("#micOn"), g = $("#micGuide"); let msg = "", todo = "";
   if (!st.supported && st.ver) msg = "這台電腦不支援。";
   else if (!st.engine) msg = "要先裝好上面的音效引擎。";
@@ -533,7 +546,7 @@ $("#demoStop").onclick = stopDemo;
     cur = cleanSet(d.cur); slots = cleanSlots(d.slots); mic = cleanMic(d.mic); showTab(d.tab, true); on = d.on !== false;
     scene = d.scene === "flat" || SCENES.some(s => s.k === d.scene) ? d.scene : ""; slot = Number.isInteger(d.slot) && slots[d.slot] && slots[d.slot].set ? d.slot : -1;
   }
-  ready = true; showTab(tab, true); draw(); drawMic(); loadApps(); await poll(); setInterval(poll, 1500);
+  ready = true; showTab(tab, true); draw(); drawMic(); loadApps(); await poll(); setInterval(() => { if (!away || (st.mic && st.mic.on) || st.busy) poll(); }, 1500); azAutoDraw(await api("azAuto")()); if (await api("azNew")()) azUpdated();
 })();
 </script>
 </body>
