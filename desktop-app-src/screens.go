@@ -1,4 +1,4 @@
-// 桌布模式選螢幕：偵測接了哪些螢幕，記住選了哪些（登錄檔 WallMonitor）。
+// 桌布模式選螢幕：偵測接了哪些螢幕，桌布和工具各記住選了哪些（登錄檔 WallMonitor、ToolMonitor）。
 package main
 
 import (
@@ -9,7 +9,10 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const wallMonitorKey = "WallMonitor"
+const (
+	wallMonitorKey = "WallMonitor"
+	toolMonitorKey = "ToolMonitor"
+)
 
 var (
 	procEnumMonitors   = user32.NewProc("EnumDisplayMonitors")
@@ -63,17 +66,18 @@ func monitors() []monitor {
 }
 
 // 螢幕的代號和型號。讀不到代號就用裝置名稱
-func monitorID(device string) (id, name string) {
+func monitorID(device string) (id, name, path string) {
 	dd := displayDevice{}
 	dd.Size = uint32(unsafe.Sizeof(dd))
 	procEnumDevices.Call(uintptr(unsafe.Pointer(utf16(device))), 0, uintptr(unsafe.Pointer(&dd)), 1)
-	model, inst := splitMonitorID(windows.UTF16ToString(dd.ID[:]))
+	path = windows.UTF16ToString(dd.ID[:])
+	model, inst := splitMonitorID(path)
 	if model == "" {
-		return device, ""
+		return device, "", path
 	}
 	id = model + "#" + inst
 	if c, ok := monNames[id]; ok {
-		return c[0], c[1]
+		return c[0], c[1], path
 	}
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Enum\DISPLAY\`+model+`\`+inst+`\Device Parameters`, registry.QUERY_VALUE); err == nil {
 		if b, _, err := k.GetBinaryValue("EDID"); err == nil {
@@ -82,20 +86,20 @@ func monitorID(device string) (id, name string) {
 		k.Close()
 	}
 	monNames[id] = [2]string{id, name}
-	return id, name
+	return id, name, path
 }
 
-// 目前接著的螢幕，On 是要放桌布的
+// 目前接著的螢幕，標好桌布和工具各放哪些
 func wallScreens() []screenInfo {
 	monMu.Lock()
 	defer monMu.Unlock()
 	l := []screenInfo{}
 	for _, m := range monitors() {
 		s := screenInfo{X: m.R.Left, Y: m.R.Top, W: m.R.Right - m.R.Left, H: m.R.Bottom - m.R.Top, Primary: m.Primary}
-		s.ID, s.Name = monitorID(m.Device)
+		s.ID, s.Name, s.Path = monitorID(m.Device)
 		l = append(l, s)
 	}
-	return arrangeScreens(l, savedWallScreen())
+	return arrangeScreens(l, savedScreens(wallMonitorKey), savedTools())
 }
 
 func mainScreenRect() rect {
@@ -104,20 +108,44 @@ func mainScreenRect() rect {
 	return rect{0, 0, int32(cx), int32(cy)}
 }
 
-func savedWallScreen() string {
+func savedScreens(key string) string {
 	k, err := registry.OpenKey(registry.CURRENT_USER, settingsKey, registry.QUERY_VALUE)
 	if err != nil {
 		return ""
 	}
 	defer k.Close()
-	s, _, _ := k.GetStringValue(wallMonitorKey)
+	s, _, _ := k.GetStringValue(key)
 	return s
 }
 
-// 桌布每 2 秒會看一次，選了之後自己搬過去
-func setWallScreens(want string) []screenInfo {
+// 工具還沒選過時跟桌布同一個螢幕
+func savedTools() string {
+	if s := savedScreens(toolMonitorKey); s != "" {
+		return s
+	}
+	return savedScreens(wallMonitorKey)
+}
+
+// what 是 pic（桌布）或 tool（工具），各選各的。桌布程序每 2 秒會看一次，自己搬過去
+func setWallScreens(what, want string) []screenInfo {
+	l := wallScreens()
 	if k, _, err := registry.CreateKey(registry.CURRENT_USER, settingsKey, registry.SET_VALUE); err == nil {
-		_ = k.SetStringValue(wallMonitorKey, cleanChoice(want, savedWallScreen(), wallScreens()))
+		if what == "tool" {
+			_ = k.SetStringValue(toolMonitorKey, cleanChoice(want, savedTools(), l))
+		} else {
+			// 先把工具目前的位置記下來，換桌布時工具才不會跟著跑
+			if savedScreens(toolMonitorKey) == "" {
+				for _, s := range l {
+					if s.Tool {
+						_ = k.SetStringValue(toolMonitorKey, cleanChoice(s.ID, "", l))
+					}
+				}
+				if len(l) > 0 && l[0].ToolAll {
+					_ = k.SetStringValue(toolMonitorKey, allScreens)
+				}
+			}
+			_ = k.SetStringValue(wallMonitorKey, cleanChoice(want, savedScreens(wallMonitorKey), l))
+		}
 		k.Close()
 	}
 	return wallScreens()

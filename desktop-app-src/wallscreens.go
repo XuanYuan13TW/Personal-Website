@@ -2,7 +2,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -41,17 +40,22 @@ func wallView() webview2.WebView {
 	return nil
 }
 
-// 告訴網頁自己在哪個螢幕、哪些螢幕有桌布，工具只顯示在指定螢幕時用
+// 告訴網頁這個螢幕要放桌布、工具還是都放
 func wallScreenJS(l []screenInfo, me string) string {
-	on := []string{}
-	for _, s := range l {
-		if s.On {
-			on = append(on, s.ID)
+	s, ok := findScreen(l, me)
+	return fmt.Sprintf("window.__zzScreen=%q;window.__zzPic=%v;window.__zzTool=%v;window.zzPlace&&zzPlace();", me, !ok || s.Pic, !ok || s.Tool)
+}
+
+// 網頁來要這個螢幕原本的桌布
+func bindDeskWall(v webview2.WebView) {
+	_ = v.Bind("zzDeskWall", func(had string) deskWall {
+		for _, s := range wallScreens() {
+			if s.rect() == wallAt.get() {
+				return screenDeskWall(s, had)
+			}
 		}
-	}
-	a, _ := json.Marshal(me)
-	b, _ := json.Marshal(on)
-	return "window.__zzScreen=" + string(a) + ";window.__zzScreensOn=" + string(b) + ";"
+		return deskWall{Sig: had}
+	})
 }
 
 // 每 2 秒：核對位置、看有沒有被視窗蓋住。每 6 小時重新載入。
@@ -110,7 +114,8 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 				me = s.ID
 			}
 		}
-		if js := wallScreenJS(list, me); js != told || i%10 == 0 {
+		// 頁面重新載入後會回到剛開啟時的設定，所以看得到時每 4 秒再說一次
+		if js := wallScreenJS(list, me); js != told || !c && i%2 == 0 {
 			told = js
 			v.Dispatch(func() { v.Eval(js) })
 		}
@@ -205,6 +210,7 @@ func runExtraWall(id string) {
 	defer v.Destroy()
 	hwnd := uintptr(v.Window())
 	procShowWindow.Call(hwnd, swHide)
+	wallAt.set(s.rect())
 	attachToDesktop(hwnd, s.rect())
 	procShowWindow.Call(hwnd, swShowNoActive)
 	go keepWall(v, hwnd, s.rect(), func() (rect, []screenInfo, bool) {
@@ -214,6 +220,7 @@ func runExtraWall(id string) {
 		return now.rect(), l, ok && now.On && wallHost() == host
 	})
 	_ = v.Bind("openExternal", func(u string) {})
+	bindDeskWall(v)
 	v.Init(wallScript)
 	v.Init(wallScreenJS(wallScreens(), id))
 	if trialPage != "" {
@@ -232,7 +239,7 @@ func wallLogPath() string { return filepath.Join(dataDir(""), "wall_trial.log") 
 func resetWallLog() {
 	if trialPage != "" {
 		_ = os.WriteFile(wallLogPath(), nil, 0o644)
-		logWall("桌布啟動，版本 %d，選擇 %q", appVersion, savedWallScreen())
+		logWall("桌布啟動，版本 %d，桌布 %q，工具 %q", appVersion, savedScreens(wallMonitorKey), savedTools())
 	}
 }
 

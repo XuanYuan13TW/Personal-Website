@@ -224,6 +224,11 @@ func desktopCovered(screen rect) bool {
 
 // 結束後讓 Windows 重畫原本的桌布
 func refreshWallpaper() {
+	// 每個螢幕能設不同的桌布，重設會把全部換成同一張，所以兩個以上只請桌面重畫
+	if len(wallScreens()) > 1 {
+		redrawDesktop()
+		return
+	}
 	buf := make([]uint16, 520)
 	procSystemParamsInfo.Call(spiGetWall, uintptr(len(buf)), uintptr(unsafe.Pointer(&buf[0])), 0)
 	procSystemParamsInfo.Call(spiSetWall, 0, uintptr(unsafe.Pointer(&buf[0])), 2)
@@ -330,6 +335,7 @@ func runWallpaper() {
 	if me.ID == "" {
 		placed = mainScreenRect()
 	}
+	wallAt.set(placed)
 	attachToDesktop(hwnd, placed)
 	procShowWindow.Call(hwnd, swShowNoActive)
 	kids := wallKids{}
@@ -440,6 +446,7 @@ func runWallpaper() {
 	})
 
 	_ = v.Bind("openExternal", func(u string) {})
+	bindDeskWall(v)
 	v.Init(wallScript)
 	v.Init(first)
 	if trialPage != "" {

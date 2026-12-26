@@ -14,8 +14,12 @@ type screenInfo struct {
 	W       int32  `json:"w"`
 	H       int32  `json:"h"`
 	Primary bool   `json:"primary"`
-	On      bool   `json:"on"`  // 這個螢幕要放桌布
-	All     bool   `json:"all"` // 選的是「全部螢幕」
+	Pic     bool   `json:"pic"`     // 這個螢幕要放桌布
+	Tool    bool   `json:"tool"`    // 這個螢幕要放工具
+	PicAll  bool   `json:"picAll"`  // 桌布選的是「全部螢幕」
+	ToolAll bool   `json:"toolAll"` // 工具選的是「全部螢幕」
+	On      bool   `json:"on"`      // 桌布或工具有一個要放，就要開視窗
+	Path    string `json:"-"`       // 系統用的完整名稱，查這個螢幕原本的桌布用
 }
 
 func (s screenInfo) rect() rect { return rect{s.X, s.Y, s.X + s.W, s.Y + s.H} }
@@ -23,27 +27,36 @@ func (s screenInfo) rect() rect { return rect{s.X, s.Y, s.X + s.W, s.Y + s.H} }
 // 選了哪些螢幕：* 是全部，不然是用 | 隔開的代號
 const allScreens = "*"
 
-// 由左到右、由上到下排，並標出哪些要放桌布。選過的都沒接著時用主螢幕
-func arrangeScreens(l []screenInfo, want string) []screenInfo {
+// 由左到右、由上到下排，並標出桌布和工具各放哪些。選過的都沒接著時用主螢幕
+func arrangeScreens(l []screenInfo, pic, tool string) []screenInfo {
 	sort.SliceStable(l, func(i, j int) bool {
 		if l[i].X != l[j].X {
 			return l[i].X < l[j].X
 		}
 		return l[i].Y < l[j].Y
 	})
-	any, main := false, 0
+	p, t := pickScreens(l, pic), pickScreens(l, tool)
 	for i := range l {
-		l[i].All = want == allScreens
-		l[i].On = l[i].All || inList(want, l[i].ID)
-		any = any || l[i].On
-		if l[i].Primary {
+		l[i].Pic, l[i].Tool = p[i], t[i]
+		l[i].PicAll, l[i].ToolAll = pic == allScreens, tool == allScreens
+		l[i].On = p[i] || t[i]
+	}
+	return l
+}
+
+func pickScreens(l []screenInfo, want string) []bool {
+	on, any, main := make([]bool, len(l)), false, 0
+	for i, s := range l {
+		on[i] = want == allScreens || inList(want, s.ID)
+		any = any || on[i]
+		if s.Primary {
 			main = i
 		}
 	}
 	if !any && len(l) > 0 {
-		l[main].On = true
+		on[main] = true
 	}
-	return l
+	return on
 }
 
 func inList(list, id string) bool {
