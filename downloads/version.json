@@ -14,10 +14,10 @@
     "notes": "桌面小工具新增只開導航"
   },
   "audio": {
-    "version": 1,
-    "name": "測試版 1.0",
+    "version": 2,
+    "name": "測試版 1.1",
     "url": "downloads/%E5%8D%81%E4%B8%89%E9%9C%87%E5%A4%A9%E9%9F%BF.exe",
-    "sha256": "d0dcc434ad380a5159aa53615ebfc2f5d6fce5024eb7fd3da88c69c6ea330070",
-    "notes": "第一版"
+    "sha256": "df208485e3c6a48d5d88be38873c65672e9ced7a2a852123136c7ac4e10f292c",
+    "notes": "每條調整道都標上專業名稱"
   }
 }
