@@ -4,10 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 	"unsafe"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -42,6 +44,23 @@ func TestTray(t *testing.T) {
 	_, _, _ = user32.NewProc("SendMessageW").Call(w, wmClose, 0, 0)
 	if ok, _, _ := user32.NewProc("IsWindow").Call(w); closed != 1 || ok == 0 {
 		t.Fatal("視窗被關掉了", closed, ok)
+	}
+	// 沒開畫面時從選單切換
+	keep := loadSettings()
+	defer saveSettings(keep)
+	defer os.Remove(quickPath())
+	saveSettings(`{"slot":2,"on":false}`)
+	tr.setQuick(quickMenu{Now: "flat", Items: []quickItem{{"flat", "原本", "# a"}, {"fps", "槍戰", "# 十三震天響 b"}, {"s0", "空", ""}}})
+	want = false
+	tr.do(trayPick+1, false)
+	b, _ := os.ReadFile(filepath.Join(configDir(), ownFile))
+	t.Log(want, string(b), loadSettings(), windows.UTF16ToString(tr.nid.tip[:]))
+	if !want && (string(b) != "# 十三震天響 b" || !strings.Contains(loadSettings(), `"pick":"fps"`) || !strings.Contains(loadSettings(), `"slot":2`) || tr.quick.Now != "fps") {
+		t.Fatal("沒有切換")
+	}
+	tr.do(trayPick+2, false) // 空的不動
+	if tr.quick.Now == "s0" {
+		t.Fatal("空的不能套用")
 	}
 	tr.setSharing(true)
 	tr.setSharing(false)

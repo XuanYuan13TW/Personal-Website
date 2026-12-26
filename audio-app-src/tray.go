@@ -3,7 +3,9 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"unsafe"
@@ -24,6 +26,7 @@ const (
 	trayStop     = 2
 	trayAuto     = 3
 	trayExit     = 4
+	trayPick     = 100         // 100 起是推薦和自訂
 	gwlpWndProc  = ^uintptr(3) // -4
 	wmClose      = 0x10
 	wmLButtonUp  = 0x202
@@ -94,6 +97,18 @@ type winMsg struct {
 	private uint32
 }
 
+// 右鍵選單上的推薦和自訂，畫面每次存檔時更新，也存一份給沒開畫面時用
+type quickMenu struct {
+	Now   string      `json:"now"`
+	Items []quickItem `json:"items"`
+}
+
+type quickItem struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Cfg  string `json:"cfg"` // 空的代表這格還沒存
+}
+
 // 全部在畫面的執行緒上用
 type tray struct {
 	hwnd    uintptr
@@ -103,6 +118,8 @@ type tray struct {
 	changed func() // 開機啟動改了，通知畫面
 	after   func() // 選單關掉之後
 	sharing bool
+	pick    func(key string) // 切換推薦或自訂
+	quick   quickMenu
 }
 
 func setText(dst []uint16, s string) {
@@ -119,9 +136,48 @@ func (t *tray) notify(op uintptr, flags uint32) bool {
 func (t *tray) add() bool { return t.notify(0, nifAll) }
 func (t *tray) remove()   { t.notify(2, 0) }
 
+func quickPath() string { return filepath.Join(dataDir(), "menu.json") }
+
+func (t *tray) setQuick(q quickMenu) {
+	t.quick = q
+	if b, err := json.Marshal(q); err == nil {
+		_ = writeAtomic(quickPath(), b)
+	}
+	t.setSharing(t.sharing)
+}
+
+// 還沒有畫面時的切換：直接寫給引擎，並記下來讓畫面打開時跟上
+func (t *tray) pickQuiet(key string) {
+	for _, it := range t.quick.Items {
+		if it.Key != key || it.Cfg == "" {
+			continue
+		}
+		if err := applyConfig(it.Cfg); err != nil { // 還沒裝好引擎，打開畫面看怎麼做
+			t.open()
+			return
+		}
+		set := map[string]any{}
+		_ = json.Unmarshal([]byte(loadSettings()), &set)
+		if set == nil {
+			set = map[string]any{}
+		}
+		set["pick"] = key
+		if b, err := json.Marshal(set); err == nil {
+			saveSettings(string(b))
+		}
+		t.quick.Now = key
+		t.setQuick(t.quick)
+	}
+}
+
 func (t *tray) setSharing(on bool) {
 	t.sharing = on
 	s := appTitle
+	for _, it := range t.quick.Items {
+		if it.Key == t.quick.Now {
+			s += "（" + it.Name + "）"
+		}
+	}
 	if on {
 		s += "：正在把電腦聲音放進麥克風"
 	}
@@ -141,6 +197,19 @@ func (t *tray) menu() {
 		_, _, _ = procAppendMenu.Call(m, flags, id, uintptr(unsafe.Pointer(utf16(text))))
 	}
 	add(0, trayOpen, "打開十三震天響")
+	for i, it := range t.quick.Items {
+		if i == 0 || strings.HasPrefix(it.Key, "s") && !strings.HasPrefix(t.quick.Items[i-1].Key, "s") {
+			add(0x800, 0, "")
+		}
+		flag, name := uintptr(0), strings.ReplaceAll(it.Name, "&", "&&")
+		if it.Cfg == "" {
+			flag, name = 1, name+"（空的）"
+		} else if it.Key == t.quick.Now {
+			flag = 8
+		}
+		add(flag, uintptr(trayPick+i), name)
+	}
+	add(0x800, 0, "")
 	if t.sharing {
 		add(0, trayStop, "停止把電腦聲音放進麥克風")
 	}
@@ -164,6 +233,10 @@ func (t *tray) menu() {
 }
 
 func (t *tray) do(cmd uintptr, auto bool) {
+	if i := int(cmd) - trayPick; i >= 0 && i < len(t.quick.Items) {
+		t.pick(t.quick.Items[i].Key)
+		return
+	}
 	switch cmd {
 	case trayOpen:
 		t.open()
@@ -185,6 +258,10 @@ func (t *tray) do(cmd uintptr, auto bool) {
 
 func newTray(open func()) *tray {
 	t := &tray{open: open}
+	t.pick = t.pickQuiet
+	if b, err := os.ReadFile(quickPath()); err == nil {
+		_ = json.Unmarshal(b, &t.quick)
+	}
 	hinst, _, _ := procGetModule.Call(0)
 	created, _, _ := procRegisterMsg.Call(uintptr(unsafe.Pointer(utf16("TaskbarCreated"))))
 	proc := windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
@@ -217,7 +294,7 @@ func newTray(open func()) *tray {
 	t.hwnd, _, _ = procCreateWindow.Call(0, name, name, 0, 0, 0, 0, 0, 0, 0, hinst, 0)
 
 	side, _, _ := procMetrics.Call(49) // 小圖示的大小，跟著螢幕縮放
-	ico, _, _ := procLoadImage.Call(hinst, 1, 1, side, side, 0)
+	ico, _, _ := procLoadImage.Call(hinst, 2, 1, side, side, 0)
 	if ico == 0 {
 		ico, _, _ = procLoadImage.Call(0, 32512, 1, 0, 0, 0x8000) // 系統預設圖示
 	}
@@ -225,6 +302,7 @@ func newTray(open func()) *tray {
 	t.nid.size = uint32(unsafe.Sizeof(t.nid))
 	setText(t.nid.tip[:], appTitle)
 	t.add()
+	t.setSharing(false)
 	return t
 }
 
@@ -278,6 +356,32 @@ func showExisting() {
 	} else if h := find("webview", appTitle); h != 0 { // 1.4 以前沒有圖示
 		showWindow(h)
 	}
+}
+
+// 換過圖示後，Windows 還會記著舊圖。每次換圖示請它重讀一次，桌面和工作列的捷徑也一起
+func refreshIcons() {
+	const iconVer = "2" // 換圖示時加 1
+	p := filepath.Join(dataDir(), "icon_ver")
+	if b, _ := os.ReadFile(p); string(b) == iconVer+exePath {
+		return
+	}
+	_ = os.WriteFile(p, []byte(iconVer+exePath), 0o644)
+	go func() {
+		changed := windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify")
+		files := []string{exePath}
+		for _, d := range []string{
+			filepath.Join(os.Getenv("APPDATA"), `Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar`),
+			filepath.Join(os.Getenv("USERPROFILE"), "Desktop"),
+		} {
+			m, _ := filepath.Glob(filepath.Join(d, "*十三震天響*.lnk"))
+			files = append(files, m...)
+		}
+		for _, f := range files {
+			_, _, _ = changed.Call(0x2000, 0x1005, uintptr(unsafe.Pointer(utf16(f))), 0) // 這個檔案變了
+		}
+		_, _, _ = changed.Call(0x8000000, 0x1000, 0, 0) // 圖示重讀
+		_ = exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "ie4uinit.exe"), "-show").Run()
+	}()
 }
 
 // 第一次收到右下角時說一聲

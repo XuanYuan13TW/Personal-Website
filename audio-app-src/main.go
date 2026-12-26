@@ -99,6 +99,7 @@ func main() {
 	)
 	t := newTray(func() { want = true; opened.Store(true) })
 	defer t.remove()
+	refreshIcons()
 	// 剛更新重開過，10 分鐘內不再自動重開，免得一直循環
 	justReopened := func() bool { return reopen && time.Since(born) < 10*time.Minute }
 	autoUpdate(func() {
@@ -118,7 +119,8 @@ func main() {
 		AutoFocus: true,
 		DataPath:  filepath.Join(dataDir(), "webview"),
 		WindowOptions: webview2.WindowOptions{
-			Title: appTitle, Width: w, Height: h, IconId: 1, Center: true,
+			Title: appTitle, Width: w, Height: h, IconId: 2, // 1 是 manifest，2 是圖示
+			Center: true,
 		},
 	})
 	if v == nil {
@@ -135,6 +137,12 @@ func main() {
 	}
 	t.stop = func() { v.Eval("window.azMicStop && azMicStop()") }
 	t.changed = func() { v.Eval("window.azAutoDraw && azAutoDraw(" + strconv.FormatBool(autoStart()) + ")") }
+	t.pick = func(key string) {
+		v.Eval("window.azPick && azPick(" + strconv.Quote(key) + ")")
+		if s := readState(); !s.Engine || s.Foreign { // 還沒裝好，打開畫面看怎麼做
+			t.open()
+		}
+	}
 	t.after = func() { v.Dispatch(func() {}) } // 選單開著時漏接的工作補做
 	catchClose(hwnd, func() {
 		_, _, _ = procShowWindow.Call(hwnd, 0)
@@ -148,6 +156,7 @@ func main() {
 	_ = v.Bind("azNew", func() bool { return updated.Load() })
 	_ = v.Bind("azAuto", func() bool { return autoStart() })
 	_ = v.Bind("azAutoSet", func(on bool) string { return errText(setAutoStart(on)) })
+	_ = v.Bind("azTray", func(q quickMenu) { t.setQuick(q) })
 	_ = v.Bind("azSharing", func(on bool) { t.setSharing(on) })
 	_ = v.Bind("azState", func() state { return readState() })
 	_ = v.Bind("azInstall", func() { startInstall() })
