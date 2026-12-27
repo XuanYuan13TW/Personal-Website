@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 45,
-    "name": "測試版 4.19",
+    "version": 47,
+    "name": "測試版 4.20",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "6bf0b2c87e08343be0e4ad0ebeeabb8c3a548a94d02e7ded43cf568b6838dff7",
-    "notes": "桌面精靈新增十三工具、四格快捷欄和快捷鍵"
+    "sha256": "1c1490b5ef317b9c2973a3d90253159d1b5e1d6d729b8a02e25913463fe865b0",
+    "notes": "下載其他程式時自己選資料夾，也能搬到別的資料夾"
   },
   "android": {
     "versionCode": 82,
