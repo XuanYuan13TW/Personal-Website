@@ -1,0 +1,12 @@
+{
+  "pcCleaner": {
+    "url": "downloads/%E5%9E%83%E5%9C%BE%E6%B8%85%E7%90%86%E5%B7%A5%E5%85%B7.exe",
+    "sha256": "528bb0e4eefc28af00ef612c71bb13714af66560918a52845bd5556bc6c9c88b",
+    "size": 462336
+  },
+  "phoneCleaner": {
+    "url": "downloads/%E6%89%8B%E6%A9%9F%E6%B8%85%E7%90%86%E5%B7%A5%E5%85%B7.apk",
+    "sha256": "d5eb7e2054e234135701bbb55f003d0fbafb7ddb6e4cf41961b77964a6eba1d9",
+    "size": 811599
+  }
+}

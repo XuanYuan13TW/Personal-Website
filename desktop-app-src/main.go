@@ -285,6 +285,7 @@ func runMain() {
 	_ = v.Bind("zzWallState", func() bool { return wallRunning() })
 	_ = v.Bind("zzWallToggle", func() bool { return toggleWallpaper() })
 	_ = v.Bind("zzWallScreens", func() []screenInfo { return wallScreens() })
+	bindOtherApps(v)
 	_ = v.Bind("zzWallPick", func(what, ids string) []screenInfo { return setWallScreens(what, ids) })
 	if trialPage != "" {
 		_ = v.Bind("zzWallLog", func() string { return readWallLog() })

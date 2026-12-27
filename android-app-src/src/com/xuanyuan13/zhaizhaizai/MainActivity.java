@@ -35,6 +35,9 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     static final String HOST = "xuanyuan13tw.github.io";
     static final String HOME = "https://" + HOST + "/Personal-Website/";
+    /** 試用版用不同的套件名稱，跟正式版並存。首頁改開試用頁，不自動更新（build.sh 的 TRIAL=1） */
+    static boolean trial(android.content.Context c) { return c.getPackageName().endsWith(".trial"); }
+    static String home(android.content.Context c) { return trial(c) ? HOME + "trial.html" : HOME; }
     static final int REQ_FILE = 13, REQ_SOUND = 14, REQ_CAM = 15;
     android.webkit.PermissionRequest pendingCam;
 
@@ -93,7 +96,7 @@ public class MainActivity extends Activity {
         if (state == null || web.restoreState(state) == null) {
             String last = state == null ? null : state.getString("zz_url");
             Uri data = last != null ? Uri.parse(last) : getIntent() != null ? getIntent().getData() : null;
-            web.loadUrl(data != null && isOwn(data) ? data.toString() : HOME);
+            web.loadUrl(data != null && isOwn(data) ? data.toString() : home(this));
         }
     }
 
@@ -299,6 +302,21 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() { public void run() { DriveActivity.openMaps(MainActivity.this); } });
             }
 
+            // 手機清理工具：有裝就打開，沒裝回 missing，再叫 getCleaner 下載安裝
+            @android.webkit.JavascriptInterface
+            public String openCleaner() { return OtherApp.open(MainActivity.this); }
+
+            @android.webkit.JavascriptInterface
+            public void getCleaner() {
+                OtherApp.get(MainActivity.this, new OtherApp.Report() {
+                    public void say(final String msg, final boolean end) {
+                        runOnUiThread(new Runnable() { public void run() {
+                            if (web != null) web.evaluateJavascript("window.onZZApp&&window.onZZApp('phone'," + org.json.JSONObject.quote(msg) + "," + end + ")", null);
+                        } });
+                    }
+                });
+            }
+
             @android.webkit.JavascriptInterface
             public void checkUpdate() {
                 Updater.checkNow(MainActivity.this, new Updater.Report() {
@@ -335,6 +353,8 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView v, String url) {
                 bar.setVisibility(View.GONE);
                 if (!mainFrameFailed) offline.setVisibility(View.GONE);
+                // 試用版從別頁回到正式首頁時，換回試用頁
+                if (trial(MainActivity.this)) v.evaluateJavascript("if(!window.__zzTrialPage&&/\\/Personal-Website\\/(index\\.html)?$/i.test(location.pathname))location.replace('" + home(MainActivity.this) + "'+location.hash)", null);
             }
 
             // 手機記憶體不足時，系統會關掉網頁程序。不處理的話整個 App 會跟著閃退

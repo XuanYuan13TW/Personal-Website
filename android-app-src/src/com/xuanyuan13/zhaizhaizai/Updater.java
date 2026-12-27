@@ -60,7 +60,7 @@ public class Updater extends BroadcastReceiver {
 
     /** 每次開 App、從背景切回來都呼叫：背景檢查，有新版就下載 */
     static void check(final Activity a) {
-        if (busy) return;
+        if (busy || MainActivity.trial(a)) return;
         final Context app = a.getApplicationContext();
         busy = true;
         new Thread(new Runnable() {
@@ -78,6 +78,7 @@ public class Updater extends BroadcastReceiver {
     /** 「一鍵更新軟體」：不管多久前查過都馬上查，結果用 report 回報 */
     static void checkNow(final Activity a, final Report report) {
         final Context app = a.getApplicationContext();
+        if (MainActivity.trial(a)) { report.say("這是試用版，不會自動更新"); return; }
         if (busy) { report.say("正在檢查更新，請稍候"); return; }
         busy = true;
         report.say("檢查更新中…");
@@ -164,38 +165,44 @@ public class Updater extends BroadcastReceiver {
         if (f == null) return;
         ready = null;
         try {
-            PackageInstaller pi = c.getPackageManager().getPackageInstaller();
-            PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-            sp.setAppPackageName(c.getPackageName());
-            if (silent && Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-            int id = pi.createSession(sp);
-            PackageInstaller.Session s = pi.openSession(id);
-            InputStream in = new FileInputStream(f);
-            OutputStream out = s.openWrite("base.apk", 0, f.length());
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            s.fsync(out);
-            out.close();
-            in.close();
-            Intent cb = new Intent(c, Updater.class).setAction(ACTION);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 /* FLAG_MUTABLE */ : 0);
-            s.commit(PendingIntent.getBroadcast(c, id, cb, flags).getIntentSender());
-            s.close();
+            commit(c, f, c.getPackageName(), silent);
             agreed = false;   // 這次的同意用掉了，按取消後不會在背景又跳出來
         } catch (Exception e) {
             ready = f;
         }
     }
 
+    /** 把 APK 交給系統安裝，pkg 是它的套件名稱 */
+    static void commit(Context c, File f, String pkg, boolean silent) throws Exception {
+        PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        sp.setAppPackageName(pkg);
+        if (silent && Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int id = pi.createSession(sp);
+        PackageInstaller.Session s = pi.openSession(id);
+        InputStream in = new FileInputStream(f);
+        OutputStream out = s.openWrite("base.apk", 0, f.length());
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        s.fsync(out);
+        out.close();
+        in.close();
+        Intent cb = new Intent(c, Updater.class).setAction(ACTION).putExtra("other", !pkg.equals(c.getPackageName()));
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 /* FLAG_MUTABLE */ : 0);
+        s.commit(PendingIntent.getBroadcast(c, id, cb, flags).getIntentSender());
+        s.close();
+    }
+
     @Override
     public void onReceive(Context c, Intent i) {
+        boolean other = i.getBooleanExtra("other", false);   // 裝的是別的 App（手機清理工具）
         int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
             // 使用者自己按取消不用說，其他原因（空間不夠、檔案有問題）要講，不然看起來像沒反應
             if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED)
                 android.widget.Toast.makeText(c.getApplicationContext(), status == PackageInstaller.STATUS_FAILURE_STORAGE
-                        ? "手機空間不夠，更新沒有裝成功" : "更新沒有裝成功，請稍後再試", android.widget.Toast.LENGTH_LONG).show();
+                        ? "手機空間不夠，沒有裝成功" : other ? "沒有裝成功，請稍後再試" : "更新沒有裝成功，請稍後再試", android.widget.Toast.LENGTH_LONG).show();
             return;
         }
         Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
@@ -215,8 +222,8 @@ public class Updater extends BroadcastReceiver {
             b = new Notification.Builder(c);
         }
         b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("宅十三助手測試版有新內容，請更新")
-                .setContentText("點一下安裝更新")
+                .setContentTitle(other ? "手機清理工具下載好了" : "宅十三助手測試版有新內容，請更新")
+                .setContentText(other ? "點一下安裝" : "點一下安裝更新")
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 0, confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         nm.notify(9, b.build());

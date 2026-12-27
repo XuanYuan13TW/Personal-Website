@@ -3,7 +3,7 @@
 <head>
     <!-- 試用頁：試新功能用，確認後併回 index.html 再刪掉 -->
     <meta name="robots" content="noindex">
-    <script>history.replaceState(null, "", "./" + location.hash);</script>
+    <script>window.__zzTrialPage = 1; history.replaceState(null, "", "./" + location.hash);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>宅宅仔十三</title>
@@ -75,7 +75,7 @@
             list-style: none;
             margin: 0.9rem 0 0;
             padding: 0;
-            max-height: 220px;
+            max-height: 178px;   /* 五筆。再高中間那欄會超過月曆，背景跟著被撐大 */
             overflow-y: auto;
             text-align: left;
         }
@@ -503,7 +503,7 @@
                         <li><a href="videos.html">影音專區</a></li>
                     </ul>
                 </li>
-                <li><a href="toolkit.html">十三工具包</a></li>
+                <li><a href="toolkit-trial.html">十三工具包</a></li>
                 <li><a href="game-guides.html">遊戲攻略專區</a></li>
                 <li class="nav-drop">
                     <button type="button" class="nav-parent" aria-haspopup="true" aria-expanded="false">大推專區<span class="caret">▾</span></button>
@@ -685,7 +685,7 @@
                     <a href="writing.html">寫作專區</a><span class="footer-map-sep">·</span>
                     <a href="art.html">繪圖專區</a><span class="footer-map-sep">·</span>
                     <a href="videos.html">影音專區</a><span class="footer-map-sep">·</span>
-                    <a href="toolkit.html">十三工具包</a><span class="footer-map-sep">·</span>
+                    <a href="toolkit-trial.html">十三工具包</a><span class="footer-map-sep">·</span>
                     <a href="game-guides.html">遊戲攻略專區</a><span class="footer-map-sep">·</span>
                     <a href="recommend.html">大推專區</a><span class="footer-map-sep">·</span>
                     <a href="https://xuanyuan13tw.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a><span class="footer-map-sep">·</span>
@@ -2287,7 +2287,7 @@
         (function () {
             const $ = id => document.getElementById(id), APP = window.ZZ13App;
             const SKIP = ["fx-twd", "zzTimer", "zzSwLaps", "zzAlarmKeep"];   // 匯率快取、正在跑的計時，不用帶。zzAlarmKeep 另外處理
-            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", "bill-splitter-v1": "分帳", "bill-quick": "分帳", "bill-tab": "分帳", "lucky-wheel-v1": "抽籤轉盤", zzNetCmp: "網路檢測", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
+            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", "bill-splitter-v1": "分帳", "bill-quick": "分帳", "bill-tab": "分帳", "lucky-wheel-v1": "抽籤轉盤", zzNetCmp: "網路檢測", zzFavTools: "工具置頂", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
             const p2 = n => String(n).padStart(2, "0");
             const parse = t => { try { return JSON.parse(t) || {}; } catch (e) { return {}; } };
             let walls = {}, wall = "";   // 自訂桌布圖片（IndexedDB），打開視窗時先讀好
@@ -2499,6 +2499,7 @@
         })();
     </script>
     <script src="js/wall-panel-trial.js?v=4"></script>
+    <script src="js/other-apps-trial.js?v=1"></script>
     <script>
         // 重新整理按鈕只在電腦版和手機 App（沒有網址列），放在十三工具上面
         if (window.zzWallToggle || window.openWidget || window.ZZ13App) {

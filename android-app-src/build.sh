@@ -18,9 +18,15 @@ SITE=${SITE:-..}
 rm -rf $OUT && mkdir -p $OUT/cls $OUT/gen assets
 cp "$SITE/js/tw-holidays.js" assets/tw-holidays.js   # 小工具的連假資料跟網站同一份
 python3 gen_themes.py res $OUT/res $OUT/gen/com/xuanyuan13/zhaizhaizai   # 各配色的小工具版面
+# TRIAL=1：試用版。套件名稱多 .trial，跟正式版並存
+PKG=()
+if [ "${TRIAL:-}" = 1 ]; then
+  PKG=(--rename-manifest-package com.xuanyuan13.zhaizhaizai.trial)
+  sed -i 's|<string name="app_name">[^<]*|<string name="app_name">十三試用版|' $OUT/res/values/strings.xml
+fi
 "$AAPT2" compile --dir $OUT/res -o $OUT/res.zip
 "$AAPT2" link -o $OUT/base.apk -I "$FW" --manifest AndroidManifest.xml \
-  --min-sdk-version 24 --target-sdk-version 34 --version-code $VCODE --version-name "$VNAME" -A assets --java $OUT/gen $OUT/res.zip
+  "${PKG[@]}" --min-sdk-version 24 --target-sdk-version 34 --version-code $VCODE --version-name "$VNAME" -A assets --java $OUT/gen $OUT/res.zip
 javac -nowarn -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -classpath "$ANDROID_JAR" -d $OUT/cls $(find src $OUT/gen -name '*.java') 2>&1 | grep -v "warning\|^Picked up\|^Note" || true
 [ -f $OUT/cls/com/xuanyuan13/zhaizhaizai/MainActivity.class ] || { echo "Java 編譯失敗"; exit 1; }
 (cd $OUT/cls && zip -q -r ../classes.jar .)

@@ -1,0 +1,481 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <!-- 試用頁：試新功能用，確認後併回 toolkit.html 再刪掉 -->
+    <meta name="robots" content="noindex">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>宅宅仔十三－十三工具包</title>
+    <link rel="stylesheet" href="styles.css?v=20261225a">
+    <link rel="icon" href="images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .toolkit-hero {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+            margin-top: 70px;
+        }
+
+
+
+        .toolkit-header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .toolkit-header h2 {
+            font-size: 2.5rem;
+            color: #F5DEB3;
+            margin-bottom: 0.5rem;
+            letter-spacing: 0.15em;
+            text-shadow: 0 0 20px rgba(245, 222, 179, 0.3);
+        }
+
+        .toolkit-header p {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1rem;
+            letter-spacing: 0.1em;
+        }
+
+        .toolkit-divider {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin: 1rem auto;
+            max-width: 300px;
+        }
+
+        .toolkit-divider-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(to right, transparent, #F5DEB3);
+        }
+
+        .toolkit-divider-line.right {
+            background: linear-gradient(to left, transparent, #F5DEB3);
+        }
+
+        .toolkit-divider-diamond {
+            width: 8px;
+            height: 8px;
+            background: #F5DEB3;
+            transform: rotate(45deg);
+            box-shadow: 0 0 10px rgba(245, 222, 179, 0.4);
+        }
+
+        .toolkit-search {
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .toolkit-search input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px 20px 12px 44px;
+            background: rgba(3, 11, 19, 0.8);
+            border: 1px solid rgba(245, 222, 179, 0.2);
+            border-radius: 999px;
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+            transition: all 0.3s;
+            letter-spacing: 0.05em;
+        }
+
+        .toolkit-search input:focus {
+            border-color: rgba(245, 222, 179, 0.5);
+            box-shadow: 0 0 20px rgba(245, 222, 179, 0.08);
+        }
+
+        .toolkit-search input::placeholder {
+            color: rgba(255, 255, 255, 0.35);
+        }
+
+        .toolkit-search::before {
+            content: '🔍';
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1rem;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .no-result-msg {
+            display: none;
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 0.9rem;
+            letter-spacing: 0.1em;
+            margin-top: 1rem;
+        }
+
+        .toolkit-section { width: 100%; margin-bottom: 2.4rem; position: relative; z-index: 1; }
+        .toolkit-section-title {
+            font-size: 1.2rem; color: #F5DEB3; letter-spacing: 0.15em;
+            margin: 0 0 1rem 0; padding-bottom: 0.6rem;
+            border-bottom: 1px solid rgba(245, 222, 179, 0.25);
+        }
+
+        .toolkit-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1.2rem;
+            max-width: 1000px;
+            width: 100%;
+            margin: 0 auto;
+            box-sizing: border-box;
+            padding: 0 1rem;
+        }
+
+        .toolkit-grid > .tool-card { box-sizing: border-box; flex: 0 1 calc((100% - 3.6rem) / 4); min-width: 200px; }
+
+        .tool-card {
+            position: relative;
+            background: linear-gradient(135deg, rgba(3, 11, 19, 0.9), rgba(22, 27, 34, 0.95));
+            border: 1px solid rgba(245, 222, 179, 0.15);
+            border-radius: 10px;
+            padding: 1.4rem 1rem;
+            text-align: center;
+            overflow: hidden;
+            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tool-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(to right, transparent, #F5DEB3, transparent);
+            transform: scaleX(0);
+            transition: transform 0.35s;
+        }
+
+        .tool-card:hover {
+            transform: translateY(-6px);
+            border-color: rgba(245, 222, 179, 0.4);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), 0 0 20px rgba(245, 222, 179, 0.06);
+        }
+
+        .tool-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .tool-card:hover .tool-icon {
+            transform: scale(1.1);
+        }
+
+        .tool-icon {
+            font-size: 2rem;
+            display: block;
+            transition: transform 0.35s;
+            position: relative;
+            z-index: 1;
+        }
+
+        .tool-card-title {
+            font-size: 0.95rem;
+            color: #F5DEB3;
+            letter-spacing: 0.08em;
+            font-weight: 600;
+            position: relative;
+            z-index: 1;
+            line-height: 1.4;
+        }
+
+        .tool-card-tag {
+            display: inline-block;
+            padding: 0.2rem 0.7rem;
+            border: 1px solid rgba(245, 222, 179, 0.25);
+            border-radius: 999px;
+            font-size: 0.7rem;
+            color: rgba(245, 222, 179, 0.7);
+            letter-spacing: 0.12em;
+            position: relative;
+            z-index: 1;
+            transition: all 0.3s;
+        }
+
+        .tool-card:hover .tool-card-tag {
+            background: rgba(245, 222, 179, 0.1);
+            border-color: #F5DEB3;
+            color: #F5DEB3;
+        }
+
+        .tool-card-safe {
+            display: inline-block;
+            margin-top: 0.5rem;
+            padding: 0.2rem 0.7rem;
+            border: 1px solid rgba(46, 204, 113, 0.6);
+            border-radius: 999px;
+            font-size: 0.7rem;
+            color: #2ecc71;
+            background: rgba(46, 204, 113, 0.1);
+            letter-spacing: 0.08em;
+            position: relative;
+            z-index: 1;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: rgba(255, 255, 255, 0.5);
+            text-decoration: none;
+            font-size: 0.85rem;
+            letter-spacing: 0.1em;
+            margin-top: 3rem;
+            padding: 0.6rem 1.5rem;
+            border: 1px solid rgba(245, 222, 179, 0.2);
+            border-radius: 999px;
+            transition: all 0.3s;
+        }
+
+        .back-link:hover {
+            color: #F5DEB3;
+            border-color: rgba(245, 222, 179, 0.5);
+            background: rgba(245, 222, 179, 0.05);
+        }
+
+        @media (max-width: 768px) {
+            .toolkit-header h2 {
+                font-size: 1.8rem;
+            }
+
+            .toolkit-grid { gap: 1rem; }
+            .toolkit-grid > .tool-card { flex-basis: calc((100% - 1rem) / 2); min-width: 0; }
+        }
+
+        @media (max-width: 480px) {
+            .toolkit-grid { gap: 0.7rem; padding: 0 0.6rem; }
+            .toolkit-grid > .tool-card { flex-basis: calc((100% - 0.7rem) / 2); padding: 1rem 0.5rem; }
+            .tool-card .tool-icon { font-size: 1.8rem; }
+            .tool-card .tool-card-title { font-size: 0.85rem; letter-spacing: 0.02em; word-break: break-word; }
+            .tool-card .tool-card-tag { font-size: 0.65rem; padding: 0.15rem 0.5rem; }
+            .tool-card .tool-card-safe { font-size: 0.62rem; padding: 0.15rem 0.45rem; }
+        }
+    </style>
+    <script src="js/theme.js?v=20261225f"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo-container">
+            <a href="index.html"><img src="images/13.png" alt="網站Logo"></a>
+            <h1 class="logo cyberpunk-text">宅宅仔十三</h1>
+        </div>
+        <button class="menu-toggle">☰</button>
+        <ul class="nav-links">
+            <li><a href="index.html">首頁</a></li>
+            <li class="nav-drop">
+                <button type="button" class="nav-parent" aria-haspopup="true" aria-expanded="false">圖文專區<span class="caret">▾</span></button>
+                <ul class="nav-sub">
+                    <li><a href="writing.html">寫作專區</a></li>
+                    <li><a href="art.html">繪圖專區</a></li>
+                    <li><a href="videos.html">影音專區</a></li>
+                </ul>
+            </li>
+            <li><a href="toolkit.html" class="active">十三工具包</a></li>
+            <li><a href="game-guides.html">遊戲攻略專區</a></li>
+            <li class="nav-drop">
+                <button type="button" class="nav-parent" aria-haspopup="true" aria-expanded="false">大推專區<span class="caret">▾</span></button>
+                <ul class="nav-sub">
+                    <li><a href="recommend-sites.html">大推網站</a></li>
+                    <li><a href="recommend-software.html">大推軟體</a></li>
+                    <li><a href="top-shopping-picks.html">大推購物</a></li>
+                </ul>
+            </li>
+            <li><a href="https://xuanyuan13tw.github.io/hometown-of-lost-TCG/" target="_blank" rel="noopener">大學專題</a></li>
+            <li><a href="design-service.html">找我設計</a></li>
+        </ul>
+    </nav>
+
+    <section class="toolkit-hero">
+
+        <div class="toolkit-header">
+            <h2>十三工具包</h2>
+            <div class="toolkit-divider">
+                <div class="toolkit-divider-line"></div>
+                <div class="toolkit-divider-diamond"></div>
+                <div class="toolkit-divider-line right"></div>
+            </div>
+        </div>
+
+        <div class="toolkit-search">
+            <input type="text" id="toolSearch" placeholder="搜尋工具名稱或標籤…" oninput="filterTools()">
+        </div>
+
+        <div class="toolkit-grid" id="toolGrid">
+            <a href="tools/discord-text-format/index.html" class="tool-card" data-keywords="discord dc 文字格式 編輯器 粗體 斜體 文字編輯 字數 字元 行數 計算">
+                <span class="tool-icon">💬</span>
+                <div class="tool-card-title">文字計算/DC文字格式預覽</div>
+                <span class="tool-card-tag">文字編輯</span>
+            </a>
+
+            <a href="tools/qr-code/index.html" class="tool-card" data-keywords="qr 碼 qrcode 產生 掃描 解析">
+                <span class="tool-icon">📱</span>
+                <div class="tool-card-title">QR CODE</div>
+                <span class="tool-card-tag">QR 碼</span>
+            </a>
+
+            <a href="tools/text-converter/index.html" class="tool-card" data-keywords="簡繁 轉換 全形 半形 中文 文字轉換">
+                <span class="tool-icon">🔄</span>
+                <div class="tool-card-title">簡繁．全形半形轉換器</div>
+                <span class="tool-card-tag">文字轉換</span>
+            </a>
+
+            <a href="tools/filename-chinese-convert/index.html" class="tool-card" data-keywords="檔名 檔案名稱 重新命名 簡繁 繁簡 批次 下載 zip 多檔">
+                <span class="tool-icon">📂</span>
+                <div class="tool-card-title">檔名簡繁轉換</div>
+                <span class="tool-card-tag">檔案工具</span>
+            </a>
+
+            <a href="tools/image-subtitle-card/index.html" class="tool-card" data-keywords="圖片 字卡 字幕 文字編輯 字型 粗體 斜體 底線 刪除線 邊框 陰影 顏色">
+                <span class="tool-icon">🖼️</span>
+                <div class="tool-card-title">給圖片上字幕/字卡</div>
+                <span class="tool-card-tag">圖片編輯</span>
+            </a>
+
+            <a href="tools/workday-calculator/index.html" class="tool-card" data-keywords="工作天 工作日 計算 日期 國定假日 補假 上班日">
+                <span class="tool-icon">📅</span>
+                <div class="tool-card-title">工作天計算器</div>
+                <span class="tool-card-tag">日期計算</span>
+            </a>
+
+            <a href="tools/currency-converter/index.html" class="tool-card" data-keywords="匯率 換算 外幣 台幣 日圓 美金 韓元 越南盾 出國 旅遊">
+                <span class="tool-icon">💱</span>
+                <div class="tool-card-title">匯率換算器</div>
+                <span class="tool-card-tag">生活計算</span>
+            </a>
+
+            <a href="tools/bill-splitter/index.html" class="tool-card" data-keywords="分帳 分攤 均分 聚餐 旅遊 團購 墊錢 計算">
+                <span class="tool-icon">🧾</span>
+                <div class="tool-card-title">分帳計算機</div>
+                <span class="tool-card-tag">生活計算</span>
+            </a>
+
+            <a href="tools/image-resizer/index.html" class="tool-card" data-keywords="圖片 壓縮 改尺寸 縮圖 批次 resize jpg webp png zip">
+                <span class="tool-icon">🗜️</span>
+                <div class="tool-card-title">圖片壓縮．改尺寸</div>
+                <span class="tool-card-tag">圖片編輯</span>
+            </a>
+
+            <a href="tools/color-picker/index.html" class="tool-card" data-keywords="色碼 取色 顏色 hex rgb hsl 配色 調色盤 設計">
+                <span class="tool-icon">🎨</span>
+                <div class="tool-card-title">色碼取色器</div>
+                <span class="tool-card-tag">設計工具</span>
+            </a>
+
+            <a href="tools/color-chart/index.html" class="tool-card" data-keywords="色碼表 色碼 顏色 hex rgb 色階 配色 css 色名 設計">
+                <span class="tool-icon">🌈</span>
+                <div class="tool-card-title">色碼表</div>
+                <span class="tool-card-tag">設計工具</span>
+            </a>
+
+            <a href="tools/quick-notes/index.html" class="tool-card" data-keywords="筆記 記事 便條 隨手 手寫 畫筆 備忘 memo note">
+                <span class="tool-icon">📝</span>
+                <div class="tool-card-title">隨手筆記</div>
+                <span class="tool-card-tag">記事工具</span>
+            </a>
+
+            <a href="tools/alarm/index.html" class="tool-card" data-keywords="鬧鐘 起床 叫醒 貪睡 鈴聲 提醒 alarm 手機">
+                <span class="tool-icon">⏰</span>
+                <div class="tool-card-title">鬧鐘（僅支援手機）</div>
+                <span class="tool-card-tag">時間工具</span>
+            </a>
+
+            <a href="tools/solid-wallpaper/index.html" class="tool-card" data-keywords="純色 桌布 背景 手機 電腦 wallpaper 色盤 色卡 顏色 莫蘭迪 馬卡龍 設計">
+                <span class="tool-icon">🖼️</span>
+                <div class="tool-card-title">純色桌布產生器</div>
+                <span class="tool-card-tag">設計工具</span>
+            </a>
+
+            <a href="tools/lucky-wheel/index.html" class="tool-card" data-keywords="抽籤 轉盤 隨機 分組 抽獎 輪盤 決定">
+                <span class="tool-icon">🎡</span>
+                <div class="tool-card-title">抽籤轉盤</div>
+                <span class="tool-card-tag">隨機抽選</span>
+            </a>
+
+            <a href="downloads/十三震天響.exe" download class="tool-card" data-keywords="十三震天響 音效 音量 等化器 eq 杜比 dolby 低音 重低音 人聲 環繞 耳機 喇叭 腳步聲 遊戲 電影 聽歌 麥克風 混音 discord 直播 windows exe 下載 電腦">
+                <span class="tool-icon">🔊</span>
+                <div class="tool-card-title">十三震天響．電腦音效調整（Windows EXE）</div>
+                <span class="tool-card-tag">下載工具</span>
+            </a>
+
+            <a href="https://drive.google.com/file/d/1KxxwxZohakCglXXXWLKzE4jI_tCVShsO/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="手機 清理 垃圾 安卓 android apk 下載 無毒 安全">
+                <span class="tool-icon">📲</span>
+                <div class="tool-card-title">手機清理工具（Android APK）</div>
+                <span class="tool-card-tag">下載工具</span>
+                <span class="tool-card-safe">✅ 無毒．安全下載</span>
+            </a>
+
+            <a href="https://drive.google.com/file/d/1ewi7q0wAKFhs9aiIHZKpavGZJSFkYWTi/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="電腦 垃圾 清理 windows exe 下載 無毒 安全">
+                <span class="tool-icon">🧹</span>
+                <div class="tool-card-title">電腦清理工具（Windows EXE）</div>
+                <span class="tool-card-tag">下載工具</span>
+                <span class="tool-card-safe">✅ 無毒．安全下載</span>
+            </a>
+        </div>
+        <p class="no-result-msg" id="noResultMsg">找不到符合的工具</p>
+
+        <a href="index.html" class="back-link">← 返回首頁</a>
+    </section>
+
+    <footer class="footer">
+        <div class="footer-blocks">
+            <div class="footer-block" style="background: #3498db; width: 100px; height: 100px; left: 10%; top: 20%;"></div>
+            <div class="footer-block" style="background: #2ecc71; width: 80px; height: 80px; right: 15%; top: 10%;"></div>
+            <div class="footer-block" style="background: #e74c3c; width: 120px; height: 60px; left: 30%; bottom: 20%;"></div>
+            <div class="footer-block" style="background: #f1c40f; width: 70px; height: 70px; right: 25%; bottom: 30%;"></div>
+        </div>
+        <div class="footer-content">
+            <p>版權所有：&copy; 2026 宅宅仔十三</p>
+        </div>
+    </footer>
+
+    <script src="js/site.js?v=20261225b"></script>
+    <script>
+
+        function filterTools() {
+            const words = document.getElementById('toolSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);   // 空格分開的每個詞都要有
+            const cards = document.querySelectorAll('.tool-card');
+            let visible = 0;
+            cards.forEach(card => {
+                const text = (card.textContent + ' ' + (card.dataset.keywords || '')).toLowerCase(), match = words.every(w => text.includes(w));
+                card.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+            document.querySelectorAll('.toolkit-section').forEach(sec => {
+                const any = [...sec.querySelectorAll('.tool-card')].some(c => c.style.display !== 'none');
+                sec.style.display = any ? '' : 'none';
+            });
+            document.getElementById('noResultMsg').style.display = visible === 0 ? 'block' : 'none';
+        }
+        // 從別頁按返回時，瀏覽器會留著搜尋的字，清單也要跟著篩
+        addEventListener('pageshow', () => setTimeout(filterTools, 0));
+    </script>
+<script src="js/tool-fav-trial.js?v=1"></script>
+<script src="js/desktop-download.js?v=20261219e"></script>
+<script src="js/back-to-top.js"></script>
+</body>
+</html>

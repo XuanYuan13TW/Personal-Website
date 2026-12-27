@@ -47,14 +47,22 @@ func comCall(self unsafe.Pointer, fn uintptr, a ...uintptr) int32 {
 	return int32(r)
 }
 
+// 這條執行緒準備好用 COM，回傳用完要叫的收尾
+func comThread() func() {
+	runtime.LockOSThread()
+	hr, _, _ := procCoInit.Call(0, 2)
+	return func() {
+		if int32(hr) >= 0 {
+			procCoUninit.Call()
+		}
+		runtime.UnlockOSThread()
+	}
+}
+
 // IDesktopWallpaper：每個螢幕的桌布檔案、擺法、底色
 func askDeskWall(monitorPath string) (file, fit, color string) {
 	fit, color = "fill", "#000000"
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	if hr, _, _ := procCoInit.Call(0, 2); int32(hr) >= 0 {
-		defer procCoUninit.Call()
-	}
+	defer comThread()()
 	var obj *[24]uintptr // 指到函式表的指標
 	var self unsafe.Pointer
 	hr, _, _ := procCoCreate.Call(uintptr(unsafe.Pointer(&clsidDeskWall)), 0, 4, uintptr(unsafe.Pointer(&iidDeskWall)), uintptr(unsafe.Pointer(&self)))
