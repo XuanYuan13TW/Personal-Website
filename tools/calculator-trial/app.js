@@ -194,9 +194,9 @@
     const disp = $("disp");
     function fit(node, max, min) {   // 字太長就縮小，縮到底就換行
         let s = max; node.style.fontSize = s + "px";
-        node.style.whiteSpace = "nowrap";
+        node.style.whiteSpace = "nowrap"; node.style.justifyContent = "flex-start";   // 靠右時往左超出的部分量不到
         while (s > min && node.scrollWidth > node.clientWidth + 1) { s -= s > 24 ? 6 : 2; node.style.setProperty("font-size", s + "px"); }
-        node.style.whiteSpace = "";
+        node.style.whiteSpace = node.style.justifyContent = "";
     }
     function draw() {
         calcs.sci.angle = st.ang; calcs.prog.bits !== st.bits && calcs.prog.setBits(st.bits); if (calcs.prog.base !== st.base) calcs.prog.setBase(st.base);
