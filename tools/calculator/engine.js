@@ -352,6 +352,18 @@
                 this.set(r); this.done = s + " =";
             });
         }
+        // 目前算式的完整算法和結果，不動到正在算的內容。還沒按等號也先算出來，尾巴多的運算符號和空括號不算
+        peek() {
+            const c = Object.assign(Object.create(Calc.prototype), this);
+            c.frames = this.frames.map(f => ({ items: f.items.slice(), ops: f.ops.slice() }));
+            c.onHistory = null; c.rep = null;
+            if (c.done === null && !c.err) {
+                while (!c.have && c.frames.length > 1 && !c.top.items.length) c.frames.pop();
+                if (!c.have && c.top.ops.length) { const it = c.top.items.pop(); c.top.ops.pop(); c.cur = it.v; c.txt = it.t; c.ent = null; c.have = true; }
+                c.eq();
+            }
+            return { expr: c.line.replace(/ ?=$/, ""), result: c.display };
+        }
         text(f) {
             const its = f.items.slice(), ops = f.ops.slice(), B = this.K.bin;
             return () => its.map((it, i) => it.t() + (ops[i] ? " " + B[ops[i]].s + " " : "")).join("").trim();

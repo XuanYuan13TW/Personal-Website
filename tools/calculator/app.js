@@ -194,9 +194,9 @@
     const disp = $("disp");
     function fit(node, max, min) {   // 字太長就縮小，縮到底就換行
         let s = max; node.style.fontSize = s + "px";
-        node.style.whiteSpace = "nowrap";
+        node.style.whiteSpace = "nowrap"; node.style.justifyContent = "flex-start";   // 靠右時往左超出的部分量不到
         while (s > min && node.scrollWidth > node.clientWidth + 1) { s -= s > 24 ? 6 : 2; node.style.setProperty("font-size", s + "px"); }
-        node.style.whiteSpace = "";
+        node.style.whiteSpace = node.style.justifyContent = "";
     }
     function draw() {
         calcs.sci.angle = st.ang; calcs.prog.bits !== st.bits && calcs.prog.setBits(st.bits); if (calcs.prog.base !== st.base) calcs.prog.setBase(st.base);
@@ -397,33 +397,20 @@
 
     // ---- 存成圖片、存成文字 ----
     const stamp = () => { const n = new Date(), p = x => String(x).padStart(2, "0"); return n.getFullYear() + "-" + p(n.getMonth() + 1) + "-" + p(n.getDate()) + "_" + p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds()); };
-        function asText() {
-        const out = ["計算機：" + NAME[mode], "時間：" + new Date().toLocaleString("zh-TW", { hour12: false }), ""];
-        if (calcs[mode]) {
-            const l = C.line;
-            out.push(/=$/.test(l) || !l ? (l + " " + C.display).trim() : "算式：" + l + "\n目前數字：" + C.display);
-            if (mode === "sci") out.push("角度單位：" + { deg: "角度", rad: "弧度", grad: "梯度" }[st.ang]);
-            if (mode === "prog" && !C.err) out.push("", ...BASES.map(([k, t, zh]) => t + " " + zh + "進位：" + C.show(C.cur, k)), "字組：" + SIZE[st.bits] + "（" + st.bits + " 位元）");
-            const m = mems().map(x => C.K.fmt(back(x))), h = st.hist[mode].map(x => x.t + " " + C.K.fmt(back(x.v)));
-            if (m.length) out.push("", "記憶", ...m);
-            if (h.length) out.push("", "歷程紀錄（新的在上面）", ...h);
-        } else if (mode === "graph") out.push(ZZGraphUI.text());
-        else if (mode === "date") {
-            const add = $("dMode").value === "add", v = i => $(i).value.replace(/-/g, "/") || "未選";
-            out.push(add ? v("d3") + (document.querySelector("[name=dOp]:checked").value === "1" ? " 加上 " : " 減去 ") + [["dY", " 年"], ["dM", " 個月"], ["dD", " 天"]].map(([i, t]) => ($(i).value || 0) + t).join(" ") : "從 " + v("d1") + " 到 " + v("d2"));
-            out.push([...$("dOut").childNodes].map(n => n.textContent).join(" "));
-        } else {
-            const u = units(), nm = i => u[i][0] + (u[i][1] !== u[i][0] ? " " + u[i][1] : ""), v = cvVal();
-            if (!u.length) out.push("還沒有匯率資料");
-            else {
-                out.push($("cvN0").textContent + " " + nm(cv.sel[0]) + " = " + $("cvN1").textContent + " " + nm(cv.sel[1]));
-                if (mode === "currency") out.push($("cvFxTxt").textContent);
-                out.push("", "換算成全部單位", ...u.map((x, i) => nm(i) + "：" + cvFmt(calcU(v, cv.sel[cv.on], i))));
-            }
+    // 剪貼簿只放算式，「= 結果」在下一行，不加其他文字（作者 要求）
+    function asText() {
+        if (calcs[mode]) { const p = C.peek(); return !p.expr || p.expr === p.result ? p.result : p.expr + "\n= " + p.result; }
+        if (mode === "graph") return ZZGraphUI.text();
+        if (mode === "date") {
+            const add = $("dMode").value === "add", v = i => $(i).value.replace(/-/g, "/"), r = $("dOut").querySelector("strong");
+            if (!r) return "";
+            const n = [["dY", " 年"], ["dM", " 個月"], ["dD", " 天"]].filter(([i]) => +$(i).value).map(([i, t]) => +$(i).value + t).join(" ") || "0 天", all = r.nextSibling ? "（" + r.nextSibling.textContent + "）" : "";
+            return (add ? v("d3") + (document.querySelector("[name=dOp]:checked").value === "1" ? " + " : " − ") + n : v("d1") + " 到 " + v("d2")) + "\n= " + r.textContent + all;
         }
-        return out.join("\n");
+        const u = units(), nm = i => u[cv.sel[i]][0], o = 1 - cv.on;
+        return u.length ? $("cvN" + cv.on).textContent + " " + nm(cv.on) + "\n= " + $("cvN" + o).textContent + " " + nm(o) : "";
     }
-    $("saveTxt").onclick = () => { ZZCalcExport.copyText(asText()).then(() => toast("已存到剪貼簿，到別的地方貼上就行"), () => toast("瀏覽器擋住剪貼簿，沒有複製成功")); };
+    $("saveTxt").onclick = () => { const s = asText(); if (!s) { toast("還沒有算式能複製"); return; } ZZCalcExport.copyText(s).then(() => toast("已存到剪貼簿，到別的地方貼上就行"), () => toast("瀏覽器擋住剪貼簿，沒有複製成功")); };
     $("savePic").onclick = () => {
         const b = $("savePic"), n = "計算機_" + NAME[mode] + "_" + stamp() + ".png"; if (b.disabled) return;
         b.disabled = true; $("toast").classList.remove("show");

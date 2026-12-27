@@ -302,9 +302,5 @@
 
     if (window.ResizeObserver) new ResizeObserver(redraw).observe($("gPlot"));
     window.addEventListener("load", redraw);
-    window.ZZGraphUI = { show(v) { on = v; if (!v) return; if (!g) { init(); list(); vars(); } redraw(); }, view: V, text: () => {
-        const n = v => +v.toPrecision(6), ab = $("gAna");
-        return g.eqs.map((e, i) => "ƒ" + (i + 1) + "：" + (e.t || "空白") + (e.err ? "（" + e.err + "）" : "")).concat(Object.keys(g.vars).map(k => k + " = " + g.vars[k].v),
-            "畫面範圍：x 從 " + n(ix(0)) + " 到 " + n(ix(W)) + "，y 從 " + n(iy(H)) + " 到 " + n(iy(0)), ab.hidden ? [] : ["", ab.querySelector("h2").textContent, ...[...ab.querySelectorAll("dt")].map(d => d.textContent + "：" + d.nextElementSibling.textContent)]).join("\n");
-    }, pos: () => [ix(0), ix(W), iy(H), iy(0)] };
+    window.ZZGraphUI = { show(v) { on = v; if (!v) return; if (!g) { init(); list(); vars(); } redraw(); }, view: V, text: () => g.eqs.map(e => e.t.trim()).filter(Boolean).join("\n"), pos: () => [ix(0), ix(W), iy(H), iy(0)] };
 })();

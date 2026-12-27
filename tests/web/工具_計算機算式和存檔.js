@@ -17,7 +17,7 @@ let [d]=await Promise.all([g.waitForEvent('download'),g.click('#savePic')]);ok(/
 const png=fs.readFileSync(await d.path()),box=await g.locator('#calc').boundingBox();ok(png.readUInt32BE(16)===Math.ceil(box.width)*2&&png.readUInt32BE(20)<box.height*2,at+' 圖片只有計算機',[png.readUInt32BE(16),png.readUInt32BE(20),box]);
 if(process.env.KEEP)fs.writeFileSync(process.env.KEEP+'/'+at.replace(/ /g,'_')+'.png',png);
 const read=()=>g.evaluate(()=>navigator.clipboard.readText()),lock=async f=>{const p=Q.then(f);Q=p.catch(()=>{});return p};const s=await lock(async()=>{await g.click('#saveTxt');await g.waitForTimeout(150);return read()});ok(/已存到剪貼簿/.test(await g.textContent('#toast')),at+' 提示');
-const s2=await lock(async()=>{await g.evaluate(()=>{navigator.clipboard.writeText('x');navigator.clipboard.writeText=()=>Promise.reject(new Error('擋住'))});await g.click('#saveTxt');await g.waitForTimeout(150);return read()});ok(s2.includes('算式：(1,234,567 + '),at+' 剪貼簿被擋時的備用做法',s2);ok(s.includes('算式：(1,234,567 + ')&&s.includes('目前數字：3'),'txt',s);
+const s2=await lock(async()=>{await g.evaluate(()=>{navigator.clipboard.writeText('x');navigator.clipboard.writeText=()=>Promise.reject(new Error('擋住'))});await g.click('#saveTxt');await g.waitForTimeout(150);return read()});ok(s2===s,at+' 剪貼簿被擋時的備用做法',s2);ok(/^\(1,234,567 \+ .* \+ 3\n= -?[\d,.]+$/.test(s),'剪貼簿',s);
 await c.close()};
 const themes=(process.env.THEMES||'').split(',').filter(Boolean),W=[{width:1280,height:900},{width:320,height:640}];
 await Promise.all(['pixel','normal'].map(async s=>{for(const th of themes.length?themes:[''])for(const v of W)await one(s,th,v)}));

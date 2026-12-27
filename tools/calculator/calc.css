@@ -1,7 +1,6 @@
 /* 計算機。顏色只用全站原本的幾個色，配色切換會自動換。字體在像素風格用 --px-font */
 main.calc { padding: 12px; max-width: 480px; --f: var(--px-font, inherit); }
-main.calc[data-view="graph"], main.calc[data-view="calc"] { max-width: 1080px; }
-main.calc[data-view="date"], main.calc[data-view="conv"] { max-width: 760px; }
+main.calc[data-view="graph"] { max-width: 1080px; }
 .calc section.v { margin: 0; padding: 0; border: 0; }
 .calc button { font: inherit; color: var(--accent); cursor: pointer; touch-action: manipulation; }
 .calc button small { display: block; font-size: .68rem; line-height: 1.25; color: var(--text); opacity: .85; font-weight: 400; font-family: Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
@@ -9,6 +8,7 @@ main.calc[data-view="date"], main.calc[data-view="conv"] { max-width: 760px; }
 .c-head h1 { flex: 1; margin: 0; font-size: 1.5rem; }
 .c-credit { margin: 14px 0 0; }
 .c-save { margin: 14px 0 0; }
+.calc .c-save button { flex: 0 1 auto; padding: 4px 16px; }
 .calc.shot .c-save, .calc.shot .c-credit { display: none; }
 .c-credit a { color: var(--accent); }
 .c-ico { min-width: 44px; height: 40px; padding: 0 10px; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
@@ -131,7 +131,7 @@ main.calc[data-view="date"], main.calc[data-view="conv"] { max-width: 760px; }
 .g-ana dl { margin: 0; }
 .g-ana dt { color: var(--accent); font-weight: 700; margin-top: 7px; }
 .g-ana dd { margin: 0; overflow-wrap: anywhere; }
-.g-pad { margin-top: 12px; }
+.g-pad { margin-top: 12px; max-width: 420px; }
 .g-pad button { min-height: 40px; font-size: 1rem; }
 #gAdd { width: 100%; }
 
@@ -159,6 +159,11 @@ main.calc[data-view="date"], main.calc[data-view="conv"] { max-width: 760px; }
 @media (min-width: 900px) {
   main.calc { padding: 18px; }
   #menuBtn, .side-x { display: none; }
+  /* --w 是按鍵那一欄的寬度，外框跟著縮 */
+  main.calc { --w: 330px; }
+  main.calc[data-mode="sci"], main.calc[data-mode="prog"] { --w: 400px; }
+  main.calc[data-view="calc"] { max-width: calc(var(--w) + 496px); }
+  main.calc[data-view="date"], main.calc[data-view="conv"] { max-width: calc(var(--w) + 232px); }
   .c-body { grid-template-columns: 180px minmax(0, 1fr); }
   .calc .c-modes { display: block; position: static; padding: 0 6px 0 0; max-height: 700px; background: transparent; }
   .calc.menu { min-height: 0; }
