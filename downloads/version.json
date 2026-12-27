@@ -1,17 +1,17 @@
 {
   "windows": {
-    "version": 43,
-    "name": "測試版 4.18",
+    "version": 45,
+    "name": "測試版 4.19",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "239cedde1a7d4d049da58ee4317132a666a79996e33f04326f8776f61d19d090",
-    "notes": "桌布能選螢幕、每個螢幕各自選圖，首頁左下角能打開清理垃圾和十三震天響，新增計算機"
+    "sha256": "6bf0b2c87e08343be0e4ad0ebeeabb8c3a548a94d02e7ded43cf568b6838dff7",
+    "notes": "桌面精靈新增十三工具、四格快捷欄和快捷鍵"
   },
   "android": {
-    "versionCode": 77,
-    "versionName": "測試版 8.3",
+    "versionCode": 78,
+    "versionName": "測試版 8.4",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "51328e7fd5fa2f47648957825862077a003274dfc1567f0e0671be59b6f9c9cb",
-    "notes": "新增計算機、計算機小工具，首頁左下角能打開手機清理工具"
+    "sha256": "6cd01c86f551cac9279ba9a83bd9a6c81c5686a987454c8df7c395cfb4c9929c",
+    "notes": "加油金分析改名記錄加油"
   },
   "audio": {
     "version": 13,

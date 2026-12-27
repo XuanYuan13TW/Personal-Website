@@ -24,7 +24,7 @@ public class ShortcutWidget extends AppWidgetProvider {
             {"nav", "🧭", "只開導航", ""},
             {"scan", "📷", "QR掃描", "tools/qr-code/index.html#scan"},
             {"notes", "📝", "隨手筆記", "tools/quick-notes/index.html"},
-            {"fuel", "⛽", "加油金", "tools/fuel/index.html"},
+            {"fuel", "⛽", "記錄加油", "tools/fuel/index.html"},
             {"net", "📶", "網路檢測", "tools/net-check/index.html"},
             {"calc", "🧮", "計算機", "tools/calculator/index.html"},
             {"export", "💾", "匯出設定", "#export"},

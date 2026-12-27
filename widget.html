@@ -105,6 +105,29 @@
   .wx-week .p { color: #8ecae6; font-size: 11px; text-align: right; }
   .wx-foot { margin-top: 4px; color: var(--muted); font-size: 10px; }
 
+  /* 下方：四格快捷欄和十三工具 */
+  .quick { display: flex; gap: 5px; margin: 0 10px 10px; flex: 0 0 auto; }
+  body.collapsed .quick { display: none; }
+  .tl, .tools-btn { min-width: 0; padding: 5px 0 4px; border-radius: 8px; border: 1px solid rgba(245,222,179,.35); background: rgba(245,222,179,.06); color: #fff; font: 700 11px/1.3 Arial, "Microsoft JhengHei", sans-serif; cursor: pointer; white-space: nowrap; overflow: hidden; }
+  .quick .tl, .tools-btn { flex: 1 1 0; }
+  .tl span { display: block; font-size: 18px; line-height: 22px; }
+  .tl:hover, .tl[aria-pressed="true"] { background: rgba(245,222,179,.2); border-color: #F5DEB3; }
+  .tools-btn { background: #F5DEB3; color: #0D1B2A; border-color: #F5DEB3; font-size: 13px; line-height: 1.2; }
+  .tools-btn:hover { background: #fff0cf; }
+  #p-tools { display: none; }
+  body.picking:not(.collapsed) #p-tools { display: block; }
+  body.picking .tabs, body.picking .hol, body.picking .panel:not(#p-tools) { display: none; }
+  .tools-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .tools-h b { color: #F5DEB3; font-size: 14px; }
+  .tools-h button { width: 26px; height: 26px; border: none; background: transparent; color: #F5DEB3; font-size: 14px; cursor: pointer; }
+  .tools-g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tools-g .tl { padding: 8px 0 7px; font-size: 12px; }
+  .hot-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+  .hot-row button { min-width: 122px; padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(245,222,179,.35); background: transparent; color: #F5DEB3; font: 700 12px Arial, "Microsoft JhengHei", sans-serif; cursor: pointer; }
+  .hot-row button:hover, .hot-row button.on { background: rgba(245,222,179,.16); border-color: #F5DEB3; }
+  #hotMsg { margin: 0 0 6px; min-height: 0; color: #f1c40f; font-size: 11px; }
+  body.locked .bar .ttl::after { content: "　🔒"; }
+
   /* ===== 像素風格（一般風格的在 css/shape.css）：像素字、直角、三角角塊、L 角框，跟主視窗同一套 ===== */
   html[data-style="pixel"] .mono, html[data-style="pixel"] .bar .ttl, html[data-style="pixel"] .clock .d, html[data-style="pixel"] .hol, html[data-style="pixel"] .hol .n, html[data-style="pixel"] .tabs button, html[data-style="pixel"] .btns button, html[data-style="pixel"] .cal-h b, html[data-style="pixel"] .cal-h button, html[data-style="pixel"] .wk span,
   html[data-style="pixel"] .cd-in label, html[data-style="pixel"] .cd-in input, html[data-style="pixel"] .info, html[data-style="pixel"] .memo-h, html[data-style="pixel"] #memo input, html[data-style="pixel"] .set-lab, html[data-style="pixel"] .set-check, html[data-style="pixel"] .wx-pick select, html[data-style="pixel"] #wxText, html[data-style="pixel"] .wx-st b, html[data-style="pixel"] .hol b, html[data-style="pixel"] .set-lab b { font-family: var(--px-font); font-weight: 400 !important; }
@@ -168,6 +191,10 @@
   html[data-style="pixel"] #wxText { font-size: 16px; }
   html[data-style="pixel"] .wx-st div { border-radius: 0; }
   html[data-style="pixel"] .wx-st b { font-size: 14px; }
+  html[data-style="pixel"] .tl, html[data-style="pixel"] .tools-btn, html[data-style="pixel"] .tools-h b, html[data-style="pixel"] .hot-row, html[data-style="pixel"] .hot-row button { font-family: var(--px-font); font-weight: 400; }
+  html[data-style="pixel"] .tl, html[data-style="pixel"] .tools-btn { border-radius: 0; font-size: 12px; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+  html[data-style="pixel"] .tools-btn, html[data-style="pixel"] .tools-h b, html[data-style="pixel"] .hot-row { font-size: 14px; }
+  html[data-style="pixel"] .hot-row button { border-radius: 0; font-size: 12px; }
 </style>
     <script src="js/theme.js?v=20261225f"></script>
 </head>
@@ -245,16 +272,32 @@
     <div class="wx-foot" id="wxFoot"></div>
   </div>
 
+  <div class="panel" id="p-tools">
+    <div class="tools-h"><b id="toolsTitle">十三工具</b><button type="button" id="toolsClose" aria-label="關閉工具清單">✕</button></div>
+    <div class="tools-g" id="toolsGrid"></div>
+  </div>
+
   <div class="panel" id="p-set" hidden>
     <div class="set-row">
       <div class="set-lab">不透明度 <b id="opVal">100%</b></div>
       <input type="range" id="opacity" aria-label="透明度" min="30" max="100" step="5" value="100">
     </div>
     <label class="set-check"><input type="checkbox" id="locked"> 鎖定（滑鼠穿透，點不到）</label>
-    <p class="set-note">鎖定後，滑鼠會直接穿過桌面精靈，點到後面的視窗。要解鎖，請按螢幕右下角通知區的宅十三助手圖示，或在圖示上按兩下。</p>
+    <p class="set-note">鎖定後，滑鼠會直接穿過桌面精靈，點到後面的視窗。要解鎖，請按快捷鍵、螢幕右下角通知區的宅十三助手圖示，或在圖示上按兩下。</p>
     <label class="set-check"><input type="checkbox" id="topmost" checked> 一直顯示在最上層</label>
     <label class="set-check"><input type="checkbox" id="autoStart"> 開機時自動開啟桌面精靈</label>
+    <div id="hotBox" hidden>
+      <div class="set-lab" style="margin-top:12px">快捷鍵</div>
+      <div class="hot-row"><span>叫出／隱藏</span><button type="button" id="hotShow" aria-label="設定叫出或隱藏的快捷鍵"></button></div>
+      <div class="hot-row"><span>鎖定／解鎖</span><button type="button" id="hotLock" aria-label="設定鎖定或解鎖的快捷鍵"></button></div>
+      <p id="hotMsg" role="status"></p>
+      <p class="set-note" style="margin-left:0">點按鈕換成別的組合。桌面精靈開著或隱藏時才有用，按 ✕ 關掉後要重新開啟。下方四格快捷欄，按右鍵換工具。</p>
+    </div>
     <div class="btns" style="margin-top:12px"><button type="button" id="setDone" class="pri">完成</button></div>
+  </div>
+
+  <div class="quick" id="quick" hidden>
+    <button type="button" class="tools-btn" id="toolsBtn" aria-expanded="false" aria-controls="p-tools">十三<br>工具</button>
   </div>
 
 <script src="js/tw-holidays.js"></script>
@@ -439,7 +482,7 @@
   $("setDone").onclick = () => openSettings(false);
   window.onWidgetSettings = st => {
     $("opacity").value = st.opacity; $("opVal").textContent = st.opacity + "%";
-    $("locked").checked = st.locked; $("topmost").checked = st.topmost; $("autoStart").checked = st.autostart;
+    document.body.classList.toggle("locked", st.locked); $("locked").checked = st.locked; $("topmost").checked = st.topmost; $("autoStart").checked = st.autostart;
     $("wPin").classList.toggle("on", st.topmost);
   };
   window.onWidgetHome = () => {};
@@ -525,5 +568,6 @@
     load(); setInterval(load, 20 * 60000);
   })();
 </script>
+<script src="js/widget-tools.js?v=20261228a"></script>
 </body>
 </html>

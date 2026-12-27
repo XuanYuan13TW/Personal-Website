@@ -1,4 +1,4 @@
-// 抓中油目前牌價（92/95/98 無鉛、超級柴油），寫到 data/fuel-price.json 給加油金分析頁用
+// 抓中油目前牌價（92/95/98 無鉛、超級柴油），寫到 data/fuel-price.json 給記錄加油頁用
 import { writeFileSync, readFileSync } from "node:fs";
 
 const URL = "https://vipmbr.cpc.com.tw/cpcstn/listpricewebservice.asmx/getCPCMainProdListPrice";
