@@ -1,4 +1,4 @@
-// 桌面精靈：四格快捷欄、十三工具選單、快捷鍵設定。測試用頁：WPAGE=widget-trial.html
+// 桌面精靈：五格快捷欄、十三工具選單、快捷鍵設定。測試用頁：WPAGE=widget-trial.html
 const { TMP } = require("./lib/paths");
 const { chromium } = require("playwright");
 const URL = "http://localhost:8813/" + (process.env.WPAGE || "widget.html");
@@ -61,7 +61,7 @@ const URL = "http://localhost:8813/" + (process.env.WPAGE || "widget.html");
         shot = (n) => p.screenshot({ path: `${TMP}/精靈-${st}-${n}.png` });
       const cell = (n) => p.locator("#quick .tl").nth(n),
         item = (n) => p.locator("#toolsGrid .tl", { hasText: n });
-      ok(st + " 預設四格", await names(), ["隨手筆記", "計算機", "匯率換算", "網路檢測"]);
+      ok(st + " 預設五格", await names(), ["隨手筆記", "計算機", "匯率換算", "網路檢測", "倒數關機"]);
       ok(
         st + " 沒有字被切掉",
         await p.$$eval("#quick button", (a) => a.filter((x) => x.scrollWidth > x.clientWidth).length),
@@ -82,16 +82,23 @@ const URL = "http://localhost:8813/" + (process.env.WPAGE || "widget.html");
       );
       await shot(2);
       await item("抽籤轉盤").click();
-      ok(st + " 換好", await names(), ["隨手筆記", "計算機", "匯率換算", "抽籤轉盤"]);
+      ok(st + " 換好", await names(), ["隨手筆記", "計算機", "匯率換算", "抽籤轉盤", "倒數關機"]);
       await cell(0).click({ button: "right" });
       await item("抽籤轉盤").click();
-      ok(st + " 已在別格就對調", await names(), ["抽籤轉盤", "計算機", "匯率換算", "隨手筆記"]);
+      ok(st + " 已在別格就對調", await names(), ["抽籤轉盤", "計算機", "匯率換算", "隨手筆記", "倒數關機"]);
       await cell(2).click({ button: "right" });
       await item("清空").click();
-      ok(st + " 清空", await names(), ["抽籤轉盤", "計算機", "選工具", "隨手筆記"]);
+      ok(st + " 清空", await names(), ["抽籤轉盤", "計算機", "選工具", "隨手筆記", "倒數關機"]);
+      await p.evaluate(() => (localStorage.zzWidgetTools = JSON.stringify(["off", "calc", "", "notes"])));
       await p.reload();
       await p.waitForTimeout(700);
-      ok(st + " 重開還在", await names(), ["抽籤轉盤", "計算機", "選工具", "隨手筆記"]);
+      ok(st + " 以前的四格補第五格", await names(), ["倒數關機", "計算機", "選工具", "隨手筆記", "網路檢測"]);
+      await p.evaluate(() =>
+        localStorage.setItem("zzWidgetTools", JSON.stringify(["wheel", "calc", "", "notes", "off"])),
+      );
+      await p.reload();
+      await p.waitForTimeout(700);
+      ok(st + " 重開還在", await names(), ["抽籤轉盤", "計算機", "選工具", "隨手筆記", "倒數關機"]);
       await cell(2).click();
       ok(st + " 空格點了就選", await p.textContent("#toolsTitle"), "第 3 格放什麼");
       await p.click("#toolsClose");

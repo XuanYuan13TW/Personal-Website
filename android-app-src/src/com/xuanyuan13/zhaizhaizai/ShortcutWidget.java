@@ -15,9 +15,9 @@ import android.widget.RemoteViews;
 
 import java.util.Map;
 
-/** 快捷欄小工具：最多四格，寬度不夠就只顯示前面幾格。每格放什麼在 ShortcutSetup 選，每個小工具各記各的。 */
+/** 快捷欄小工具：最多五格，寬度不夠就只顯示前面幾格。每格放什麼在 ShortcutSetup 選，每個小工具各記各的。 */
 public class ShortcutWidget extends AppWidgetProvider {
-    static final int CELLS = 4;
+    static final int CELLS = 5;
     /** 代號、圖示、短名稱、網址（空的由 target 處理）。前 TOOLS 個是十三工具，後面是十三工具包。代號會存起來，不要改。 */
     static final String[][] ITEMS = {
             {"drive", "🚗", "藍牙導航", ""},
@@ -46,13 +46,13 @@ public class ShortcutWidget extends AppWidgetProvider {
             {"wheel", "🎡", "抽籤轉盤", "tools/lucky-wheel/index.html"},
     };
     static final int TOOLS = 10;
-    static final String DEFAULT = "nav,scan,notes,alarm";
-    /** 顯示 1、2、3、4 格各需要的寬度（dp）。 */
-    static final int[] WIDTHS = {40, 120, 200, 270};
+    static final String DEFAULT = "nav,scan,notes,alarm,calc";
+    /** 顯示 1 到 5 格各需要的寬度（dp）。 */
+    static final int[] WIDTHS = {40, 120, 200, 235, 270};
 
-    private static final int[] CELL = {R.id.sc_c1, R.id.sc_c2, R.id.sc_c3, R.id.sc_c4};
-    private static final int[] ICON = {R.id.sc_i1, R.id.sc_i2, R.id.sc_i3, R.id.sc_i4};
-    private static final int[] TEXT = {R.id.sc_t1, R.id.sc_t2, R.id.sc_t3, R.id.sc_t4};
+    private static final int[] CELL = {R.id.sc_c1, R.id.sc_c2, R.id.sc_c3, R.id.sc_c4, R.id.sc_c5};
+    private static final int[] ICON = {R.id.sc_i1, R.id.sc_i2, R.id.sc_i3, R.id.sc_i4, R.id.sc_i5};
+    private static final int[] TEXT = {R.id.sc_t1, R.id.sc_t2, R.id.sc_t3, R.id.sc_t4, R.id.sc_t5};
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, build(c, id)); }
@@ -77,15 +77,23 @@ public class ShortcutWidget extends AppWidgetProvider {
         return -1;
     }
 
-    /** 四格各放 ITEMS 的第幾個。沒選過或代號不認得就用預設。 */
+    /** 五格各放 ITEMS 的第幾個。沒選過或代號不認得就用預設，別格已經有的跳過（以前只存四格）。 */
     static int[] picked(Context c, int id) {
         String[] k = W.prefs(c).getString("sc_" + id, DEFAULT).split(","), d = DEFAULT.split(",");
         int[] r = new int[CELLS];
+        for (int i = 0; i < CELLS; i++) r[i] = i < k.length ? find(k[i]) : -1;
         for (int i = 0; i < CELLS; i++) {
-            r[i] = i < k.length ? find(k[i]) : -1;
-            if (r[i] < 0) r[i] = find(d[i]);
+            if (r[i] >= 0) continue;
+            int x = find(d[i]);
+            for (int j = 0; has(r, x); j++) x = find(d[j]);
+            r[i] = x;
         }
         return r;
+    }
+
+    private static boolean has(int[] r, int item) {
+        for (int x : r) if (x == item) return true;
+        return false;
     }
 
     /** 第 cell 格改放 item。別格已經有同一樣就互換。 */
@@ -116,14 +124,16 @@ public class ShortcutWidget extends AppWidgetProvider {
     static Px fill(Context c, int[] r, int n, int w) {
         Px v = new Px(c, R.layout.widget_shortcut);
         float dp = c.getResources().getDisplayMetrics().density;
-        int side = n > 1 ? 9 : 4;   // 兩格以上避開角落的裝飾，一格時留給字
-        v.setViewPadding(R.id.sc_root, Math.round(side * dp), Math.round(4 * dp), Math.round(side * dp), Math.round(4 * dp));
+        // 避開角落的裝飾，一格時留給字。五格最擠，只讓開右下角
+        boolean full = n == CELLS;
+        int left = n == 1 || full ? 4 : 9, right = full ? 11 : left, top = full ? 1 : 4, bottom = full ? 9 : 4;
+        v.setViewPadding(R.id.sc_root, Math.round(left * dp), Math.round(top * dp), Math.round(right * dp), Math.round(bottom * dp));
         for (int i = 0; i < CELLS; i++) {
             v.setViewVisibility(CELL[i], i < n ? View.VISIBLE : View.GONE);
             if (i >= n) continue;
             v.setTextViewText(ICON[i], ITEMS[r[i]][1]);
             v.setTextViewText(TEXT[i], ITEMS[r[i]][2]);
-            v.max(TEXT[i], (w - side * 2) / n);
+            v.max(TEXT[i], (w - left - right) / n);
             v.setOnClickPendingIntent(CELL[i], target(c, r[i]));
         }
         return v.done();

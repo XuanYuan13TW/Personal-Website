@@ -1,8 +1,8 @@
-// 桌面精靈下方那一列：四格快捷欄（點一下打開，按右鍵換工具）和十三工具選單。設定頁的快捷鍵也在這裡
+// 桌面精靈下方那一列：五格快捷欄（點一下打開，按右鍵換工具）和十三工具選單。設定頁的快捷鍵也在這裡
 // 工具開在電腦版的新視窗，舊版電腦版沒有 widgetOpen，整列不顯示
 (function () {
   if (typeof window.widgetOpen !== "function") return;
-  const KEY = "zzWidgetTools", DEFAULT = ["notes", "calc", "currency", "net"], $ = id => document.getElementById(id), body = document.body;
+  const KEY = "zzWidgetTools", DEFAULT = ["notes", "calc", "currency", "net", "off"], $ = id => document.getElementById(id), body = document.body;
   // 代號會存起來，不要改。前 TOOLS 個是十三工具，後面是十三工具包
   const ITEMS = [
     ["scan", "📷", "QR掃描", "tools/qr-code/index.html#scan"],
@@ -31,7 +31,10 @@
   const find = k => ITEMS.find(i => i[0] === k);
   function read() {
     let a; try { a = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
-    return Array.isArray(a) ? DEFAULT.map((_, i) => find(a[i]) ? a[i] : "") : DEFAULT;
+    if (!Array.isArray(a)) return DEFAULT;
+    // 以前只存四格，第五格補一個別格沒有的
+    if (a.length < DEFAULT.length) a = [...a, DEFAULT.slice().reverse().find(k => !a.includes(k))];
+    return DEFAULT.map((_, i) => find(a[i]) ? a[i] : "");
   }
   const open = i => window.widgetOpen(i[3], i[2]);
   function cell(i, text) {
