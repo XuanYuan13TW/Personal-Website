@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -23,7 +24,6 @@ import (
 
 const (
 	siteURL    = "https://xuanyuan13tw.github.io/Personal-Website/"
-	widgetURL  = siteURL + "widget.html"
 	siteOrigin = "https://xuanyuan13tw.github.io"
 	sitePath   = "/Personal-Website/"
 	appTitle   = "宅十三助手"
@@ -32,7 +32,7 @@ const (
 	runName    = "ZhaiZhaiZai13Widget"
 
 	widgetW    = 300 // 以 96 DPI 計算的寬高，實際會依螢幕縮放
-	widgetH    = 480
+	widgetH    = 540
 	widgetFold = 132
 	margin     = 12
 )
@@ -275,7 +275,11 @@ func startWidgetProcess() {
 // ---------- 主程式 ----------
 
 func runMain() {
-	v := newView(appTitle, 1366, 860, "")
+	url, title, w, h := homeURL(), appTitle, uint(1366), uint(860)
+	if u, t := toolArg(); u != "" { // 從桌面精靈打開的工具
+		url, title, w, h = u, t, 1100, 780
+	}
+	v := newView(title, w, h, "")
 	if v == nil {
 		return
 	}
@@ -335,7 +339,7 @@ func runMain() {
 	if trialPage != "" {
 		v.Init(trialScript())
 	}
-	load(v, homeURL())
+	load(v, url)
 	opened := time.Now()
 	renewWallpaper()
 	if startTrack() {
@@ -796,6 +800,21 @@ func runWidget() {
 		t.setTip(st)
 		pushSettings()
 	}
+	toggleShow := func() {
+		if vis, _, _ := procIsWindowVisible.Call(hwnd); vis != 0 {
+			procShowWindow.Call(hwnd, swHide)
+			return
+		}
+		procShowWindow.Call(hwnd, swShowNoActive)
+		procSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // 沒勾最上層時也先拉到前面
+		applyLook(hwnd, st)
+	}
+	hot := loadHotkeys()
+	pushHot := func() {
+		if j, err := json.Marshal(hot); err == nil {
+			v.Eval("window.onWidgetHot && window.onWidgetHot(" + string(j) + ")")
+		}
+	}
 	setLocked := func(on bool) {
 		st.Locked = on
 		update()
@@ -833,14 +852,20 @@ func runWidget() {
 		for _, o := range []int{100, 90, 80, 70, 60, 50, 40, 30} {
 			add(sub, mfString|chk(st.Opacity == o), uintptr(cmdOpacity+o), fmt.Sprintf("%d%%", o))
 		}
-		add(m, mfString|chk(st.Locked), cmdLock, "鎖定（滑鼠穿透，點不到）")
+		keyHint := func(k hotkey) string {
+			if k.Key == 0 || !k.OK {
+				return ""
+			}
+			return "\t" + k.Text
+		}
+		add(m, mfString|chk(st.Locked), cmdLock, "鎖定（滑鼠穿透，點不到）"+keyHint(hot.Lock))
 		add(m, mfString|mfPopup, sub, fmt.Sprintf("不透明度（目前 %d%%）", st.Opacity))
 		add(m, mfString|chk(st.Topmost), cmdTop, "一直顯示在最上層")
 		vis, _, _ := procIsWindowVisible.Call(hwnd)
 		if vis != 0 {
-			add(m, mfString, cmdShow, "隱藏桌面精靈")
+			add(m, mfString, cmdShow, "隱藏桌面精靈"+keyHint(hot.Show))
 		} else {
-			add(m, mfString, cmdShow, "顯示桌面精靈")
+			add(m, mfString, cmdShow, "顯示桌面精靈"+keyHint(hot.Show))
 		}
 		add(m, mfString, cmdHome, "回到右下角")
 		add(m, mfSeparator, 0, "")
@@ -860,12 +885,7 @@ func runWidget() {
 			st.Topmost = !st.Topmost
 			update()
 		case cmd == cmdShow:
-			if vis != 0 {
-				procShowWindow.Call(hwnd, swHide)
-			} else {
-				procShowWindow.Call(hwnd, swShowNoActive)
-				applyLook(hwnd, st)
-			}
+			toggleShow()
 		case cmd == cmdHome:
 			procShowWindow.Call(hwnd, swShowNoActive)
 			placeBottomRight(hwnd, widgetH)
@@ -893,6 +913,15 @@ func runWidget() {
 				setLocked(!st.Locked)
 			}
 			return 0
+		case msg == wmHotkey:
+			switch wp {
+			case hotShow:
+				toggleShow()
+			case hotLock:
+				st.Locked = !st.Locked
+				update()
+			}
+			return 0
 		case msg == taskbarCreated && taskbarCreated != 0:
 			addIcon() // 檔案總管重新啟動後把圖示加回來
 			return 0
@@ -904,6 +933,8 @@ func runWidget() {
 	wc.CbSize = uint32(unsafe.Sizeof(wc))
 	procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
 	t.msgWnd, _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16("ZhaiZhaiZai13Tray"))), uintptr(unsafe.Pointer(utf16("ZhaiZhaiZai13Tray"))), 0, 0, 0, 0, 0, 0, 0, hinst, 0)
+	hot.register(t.msgWnd)
+	defer hot.release(t.msgWnd)
 	addIcon()
 	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
 	if st.Locked {
@@ -987,6 +1018,33 @@ func runWidget() {
 		v.Dispatch(func() { st.Opacity = o; update() })
 	})
 	_ = v.Bind("widgetSetLocked", func(on bool) { v.Dispatch(func() { setLocked(on) }) })
+	_ = v.Bind("widgetOpen", func(path, name string) { openTool(path, name) })
+	_ = v.Bind("widgetHotGet", func() { v.Dispatch(pushHot) })
+	// 設定新組合時先放掉舊的，不然按下去會先觸發
+	_ = v.Bind("widgetHotPause", func(on bool) {
+		v.Dispatch(func() {
+			if on {
+				hot.release(t.msgWnd)
+			} else {
+				hot.register(t.msgWnd)
+			}
+			pushHot()
+		})
+	})
+	_ = v.Bind("widgetHotSet", func(id int, mods, key uint32) {
+		v.Dispatch(func() {
+			if (id == hotShow || id == hotLock) && (key == 0 || hotValid(mods, key)) {
+				if key == 0 {
+					mods = 0
+				}
+				k := hot.at(id)
+				k.Mods, k.Key = mods, key
+				saveHotkey(id, *k)
+			}
+			hot.register(t.msgWnd)
+			pushHot()
+		})
+	})
 	_ = v.Bind("widgetGetAutoStart", func() bool { return autoStartEnabled() })
 	_ = v.Bind("widgetSetAutoStart", func(on bool) { setAutoStart(on); st.Auto = autoStartEnabled() })
 	v.Init(linkScript)
@@ -994,7 +1052,7 @@ func runWidget() {
 		v.Init("window.__zzShared=1") // 網頁看到這個才開放寫月曆備註，不然會存在主視窗看不到的地方
 	}
 	followLook(v, func() { restart("", "") })
-	load(v, widgetURL)
+	load(v, widgetHome())
 	v.Run()
 }
 

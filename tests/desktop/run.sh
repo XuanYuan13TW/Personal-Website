@@ -7,8 +7,8 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cp -r "$HERE"/{logic,track,update} "$T/"
 fail=0
 
-echo "== 使用時間、倒數關機、螢幕挑選"
-cp "$SRC"/{usagelog,offstep,screenpick}.go "$T/logic/"
+echo "== 使用時間、倒數關機、螢幕挑選、快捷鍵"
+cp "$SRC"/{usagelog,offstep,screenpick,hotkey}.go "$T/logic/"
 (cd "$T/logic" && printf 'module logic\ngo 1.24\n' > go.mod && go test ./...) || fail=1
 
 echo "== 背景記錄的啟動和交接"

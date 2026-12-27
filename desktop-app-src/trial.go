@@ -7,6 +7,14 @@ var trialPage string
 
 func homeURL() string { return siteURL + trialPage }
 
+// 試用版的桌面精靈開 widget-trial.html
+func widgetHome() string {
+	if trialPage != "" {
+		return siteURL + "widget-trial.html"
+	}
+	return siteURL + "widget.html"
+}
+
 // 從別頁回到首頁時，換回試用頁
 func trialScript() string {
 	return fmt.Sprintf(`if(/\/Personal-Website\/(index\.html)?$/i.test(location.pathname))location.replace(%q+location.hash);`, homeURL())
