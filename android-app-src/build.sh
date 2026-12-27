@@ -21,7 +21,8 @@ python3 gen_themes.py res $OUT/res $OUT/gen/com/xuanyuan13/zhaizhaizai   # 各�
 # TRIAL=1：試用版。套件名稱多 .trial，跟正式版並存
 PKG=()
 if [ "${TRIAL:-}" = 1 ]; then
-  PKG=(--rename-manifest-package com.xuanyuan13.zhaizhaizai.trial)
+  # 資源表的套件名稱要一起改，不然程式用名稱找不到版面（配色、月曆格子、天氣每日預報）
+  PKG=(--rename-manifest-package com.xuanyuan13.zhaizhaizai.trial --rename-resources-package com.xuanyuan13.zhaizhaizai.trial)
   sed -i 's|<string name="app_name">[^<]*|<string name="app_name">十三試用版|' $OUT/res/values/strings.xml
 fi
 python3 gen_festivals.py "$SITE" $OUT/gen/com/xuanyuan13/zhaizhaizai   # 節日名稱跟網站同一份

@@ -26,6 +26,7 @@ public class ShortcutWidget extends AppWidgetProvider {
             {"notes", "📝", "隨手筆記", "tools/quick-notes/index.html"},
             {"fuel", "⛽", "加油金", "tools/fuel/index.html"},
             {"net", "📶", "網路檢測", "tools/net-check/index.html"},
+            {"calc", "🧮", "計算機", "tools/calculator/index.html"},
             {"export", "💾", "匯出設定", "#export"},
             {"period", "🌸", "月經日記", "tools/period-diary/index.html"},
             {"dctext", "💬", "DC文字", "tools/discord-text-format/index.html"},
@@ -43,7 +44,7 @@ public class ShortcutWidget extends AppWidgetProvider {
             {"solid", "🖼", "純色桌布", "tools/solid-wallpaper/index.html"},
             {"wheel", "🎡", "抽籤轉盤", "tools/lucky-wheel/index.html"},
     };
-    static final int TOOLS = 8;
+    static final int TOOLS = 9;
     static final String DEFAULT = "nav,scan,notes,alarm";
     /** 顯示 1、2、3、4 格各需要的寬度（dp）。 */
     static final int[] WIDTHS = {40, 120, 200, 270};

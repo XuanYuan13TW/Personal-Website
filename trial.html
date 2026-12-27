@@ -2207,6 +2207,7 @@
             <button type="button" class="note-fab drive-fab" id="navFab" aria-label="只開導航"><span aria-hidden="true">🧭</span>只開導航</button>
             <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
             <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+            <a href="tools/calculator/index.html" class="note-fab" aria-label="計算機"><span aria-hidden="true">🧮</span>計算機</a>
             <a href="tools/fuel/index.html" class="note-fab" aria-label="加油金分析"><span aria-hidden="true">⛽</span>加油金分析</a>
             <a href="tools/net-check/index.html" class="note-fab" aria-label="網路檢測"><span aria-hidden="true">📶</span>網路檢測</a>
             <a href="tools/app-time/index.html" class="note-fab exe-fab" hidden aria-label="程式使用時間"><span aria-hidden="true">🖥️</span>程式使用時間</a>
@@ -2287,7 +2288,7 @@
         (function () {
             const $ = id => document.getElementById(id), APP = window.ZZ13App;
             const SKIP = ["fx-twd", "zzTimer", "zzSwLaps", "zzAlarmKeep"];   // 匯率快取、正在跑的計時，不用帶。zzAlarmKeep 另外處理
-            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", "bill-splitter-v1": "分帳", "bill-quick": "分帳", "bill-tab": "分帳", "lucky-wheel-v1": "抽籤轉盤", zzNetCmp: "網路檢測", zzFavTools: "工具置頂", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
+            const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "加油紀錄", zzCalc: "計算機", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", "bill-splitter-v1": "分帳", "bill-quick": "分帳", "bill-tab": "分帳", "lucky-wheel-v1": "抽籤轉盤", zzNetCmp: "網路檢測", zzFavTools: "工具置頂", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
             const p2 = n => String(n).padStart(2, "0");
             const parse = t => { try { return JSON.parse(t) || {}; } catch (e) { return {}; } };
             let walls = {}, wall = "";   // 自訂桌布圖片（IndexedDB），打開視窗時先讀好
