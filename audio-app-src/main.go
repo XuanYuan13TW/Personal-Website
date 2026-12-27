@@ -84,6 +84,10 @@ func main() {
 
 	born := time.Now()
 	reopen, hidden := slices.Contains(os.Args, "--reopen"), slices.Contains(os.Args, "--tray")
+	told := slices.Contains(os.Args, "--told")
+	if reopen && !hidden && !slices.Contains(os.Args, "--show") { // 自動更新後只回到右下角，不跳出畫面。舊版不會帶 --show
+		hidden, told = true, true
+	}
 	m, err := windows.CreateMutex(nil, false, utf16("ZhaiZhaiZai13AudioMutex"))
 	if err == windows.ERROR_ALREADY_EXISTS {
 		if reopen { // 更新後重開：等舊的關掉
@@ -133,7 +137,7 @@ func main() {
 		}
 	}
 	autoUpdate(onUpdated)
-	if slices.Contains(os.Args, "--told") {
+	if told {
 		t.balloon("十三震天響更新好了", "已換成"+verName()+"，收在右下角。點圖示打開畫面。")
 	}
 	if !t.wait(&want) {
@@ -231,12 +235,14 @@ func main() {
 		}()
 	})
 	_ = v.Bind("azJustReopened", justReopened)
-	_ = v.Bind("azReopen", func(toTray, tell bool) string {
+	_ = v.Bind("azReopen", func(show, tell bool) string {
 		if t.pop.hwnd != 0 {
 			return "wait"
 		}
 		args := []string{"--reopen"}
-		if toTray || tell { // 原本收在右下角，或正在用別的程式
+		if show { // 自己按按鈕更新的才打開畫面
+			args = append(args, "--show")
+		} else {
 			args = append(args, "--tray")
 		}
 		if tell {

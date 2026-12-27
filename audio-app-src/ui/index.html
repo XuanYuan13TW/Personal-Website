@@ -180,7 +180,7 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
       <dt>聲音怪怪的，像在浴室</dt><dd>你同時開了兩套音效。把杜比、DTS、耳機軟體的音效關掉，留一套就好。</dd>
       <dt>按叉叉之後，程式去哪了</dt><dd>收到右下角的通知區。找不到就按那裡的小箭頭，點 13 的圖示會打開畫面。要完全關掉，在圖示按右鍵選「結束」。</dd>
       <dt>要不要勾「開機時啟動」</dt><dd>不勾也沒關係，調好的聲音開機後一樣有效。勾了之後右下角隨時有圖示，換設定比較快。</dd>
-      <dt>怎麼更新</dt><dd>不用動手。每次啟動都會檢查，開著時每半小時也會看一次。有新版會馬上自己更新再重新開啟，你的設定都會留著。正在分享麥克風時會等你用完。想馬上看有沒有新版，按右上角的「檢查更新」。</dd>
+      <dt>怎麼更新</dt><dd>不用動手。每次啟動都會檢查，開著時每半小時也會看一次。有新版會馬上自己更新，更新後留在右下角的圖示，不會跳出畫面，你的設定都會留著。正在分享麥克風時會等你用完。想馬上看有沒有新版，按右上角的「檢查更新」。</dd>
       <dt>關掉這個程式，效果還在嗎</dt><dd>還在。重新開機也在。不想要的時候，把右上角的音效切成關。</dd>
     </dl>
     <div class="row" style="margin-top:14px"><button id="pick">選擇喇叭或耳機</button><button id="restore">還原 Equalizer APO 原本的設定</button><button id="remove">移除音效引擎</button></div>
@@ -446,20 +446,20 @@ addEventListener("pointerdown", () => { pressing = true; }, true);
 ["pointerup", "pointercancel", "blur"].forEach(n => addEventListener(n, () => { pressing = false; }, true));
 let newer = false, told = false, going = false;
 const inUse = () => pressing || shared || st.busy || $("#micTest").disabled || $("#exp").disabled || (document.activeElement && document.activeElement.matches("#slots input"));
-async function reopen() {
-  if (going) return; going = true; toast("正在更新，馬上重新開啟…"); await save();
-  // 你正在用別的程式時，重開後留在右下角，不搶走畫面
-  setTimeout(async () => { const r = await api("azReopen")(away, !away && !document.hasFocus()); if (r === "wait") going = false; else if (r !== "ok") { going = false; newer = false; toast("新版開不起來，先用目前這一版"); } }, away ? 0 : 1200);
+async function reopen(byHand) {
+  if (going) return; going = true; toast(byHand ? "正在更新，馬上重新開啟…" : "正在更新，會收到右下角的圖示…"); await save();
+  // 自動更新重開後留在右下角，不跳出畫面。自己按按鈕的才重新打開
+  setTimeout(async () => { const show = !!byHand && !away && document.hasFocus(), r = await api("azReopen")(show, !away && !show); if (r === "wait") going = false; else if (r !== "ok") { going = false; newer = false; toast("新版開不起來，先用目前這一版"); } }, away ? 0 : 1200);
 }
 async function tryUpdate() {
   if (!newer || going) return;
   if (!inUse() && !await api("azJustReopened")()) { reopen(); return; }
-  if (!away && !told) { told = true; toast("新版準備好了", "重新開啟", reopen); }
+  if (!away && !told) { told = true; toast("新版準備好了", "重新開啟", () => reopen(true)); }
 }
 $("#check").onclick = e => { e.target.disabled = true; e.target.textContent = "檢查中…"; api("azCheck")(); };
 window.azChecked = r => {
   const b = $("#check"); b.disabled = false; b.textContent = "檢查更新";
-  if (r === "done") { newer = true; if (inUse()) { told = true; toast("新版準備好了，重新開啟會中斷目前的工作", "重新開啟", reopen); } else reopen(); }
+  if (r === "done") { newer = true; if (inUse()) { told = true; toast("新版準備好了，重新開啟會中斷目前的工作", "重新開啟", () => reopen(true)); } else reopen(true); }
   else toast(r === "latest" ? "已經是最新版" + (st.ver ? "：" + st.ver : "") : r === "blocked" ? "新版被擋下來了，請看防毒軟體有沒有跳通知" : "檢查失敗。確認網路有通，程式也不要放在 Program Files");
 };
 window.azUpdated = () => { newer = true; tryUpdate(); };
