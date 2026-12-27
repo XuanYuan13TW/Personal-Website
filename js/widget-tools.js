@@ -15,7 +15,6 @@
     ["feedback", "💬", "意見回饋", "feedback.html"],
     ["export", "💾", "匯出設定", "#export"],
     ["dctext", "💬", "DC文字", "tools/discord-text-format/index.html"],
-    ["qr", "📱", "QR CODE", "tools/qr-code/index.html"],
     ["convert", "🔄", "簡繁轉換", "tools/text-converter/index.html"],
     ["filename", "📂", "檔名轉換", "tools/filename-chinese-convert/index.html"],
     ["subtitle", "🖼️", "圖片字卡", "tools/image-subtitle-card/index.html"],
@@ -32,6 +31,7 @@
   function read() {
     let a; try { a = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
     if (!Array.isArray(a)) return DEFAULT;
+    a = a.map(k => k !== "qr" ? k : a.includes("scan") ? "" : "scan");   // 以前的 QR CODE 跟 QR掃描是同一頁
     // 以前只存四格，第五格補一個別格沒有的
     if (a.length < DEFAULT.length) a = [...a, DEFAULT.slice().reverse().find(k => !a.includes(k))];
     return DEFAULT.map((_, i) => find(a[i]) ? a[i] : "");

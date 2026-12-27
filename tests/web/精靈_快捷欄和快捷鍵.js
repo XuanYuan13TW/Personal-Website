@@ -93,6 +93,18 @@ const URL = "http://localhost:8813/" + (process.env.WPAGE || "widget.html");
       await p.reload();
       await p.waitForTimeout(700);
       ok(st + " 以前的四格補第五格", await names(), ["倒數關機", "計算機", "選工具", "隨手筆記", "網路檢測"]);
+      for (const [a, w] of [
+        [["qr", "calc", "", "notes", "off"], "QR掃描"],
+        [["qr", "scan", "", "notes", "off"], "選工具"],
+      ]) {
+        await p.evaluate((a) => localStorage.setItem("zzWidgetTools", JSON.stringify(a)), a);
+        await p.reload();
+        await p.waitForTimeout(700);
+        ok(st + " 以前選的 QR CODE", (await names())[0], w);
+      }
+      await cell(0).click({ button: "right" });
+      ok(st + " 清單只剩一個 QR", await item("QR").count(), 1);
+      await p.click("#toolsClose");
       await p.evaluate(() =>
         localStorage.setItem("zzWidgetTools", JSON.stringify(["wheel", "calc", "", "notes", "off"])),
       );

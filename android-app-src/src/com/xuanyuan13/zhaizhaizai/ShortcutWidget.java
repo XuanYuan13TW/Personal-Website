@@ -31,7 +31,6 @@ public class ShortcutWidget extends AppWidgetProvider {
             {"export", "💾", "匯出設定", "#export"},
             {"period", "🌸", "月經日記", "tools/period-diary/index.html"},
             {"dctext", "💬", "DC文字", "tools/discord-text-format/index.html"},
-            {"qr", "📱", "QR CODE", "tools/qr-code/index.html"},
             {"convert", "🔄", "簡繁轉換", "tools/text-converter/index.html"},
             {"filename", "📂", "檔名轉換", "tools/filename-chinese-convert/index.html"},
             {"subtitle", "🖼", "圖片字卡", "tools/image-subtitle-card/index.html"},
@@ -81,7 +80,11 @@ public class ShortcutWidget extends AppWidgetProvider {
     static int[] picked(Context c, int id) {
         String[] k = W.prefs(c).getString("sc_" + id, DEFAULT).split(","), d = DEFAULT.split(",");
         int[] r = new int[CELLS];
-        for (int i = 0; i < CELLS; i++) r[i] = i < k.length ? find(k[i]) : -1;
+        java.util.Arrays.fill(r, -1);
+        for (int i = 0; i < CELLS && i < k.length; i++) {
+            int x = find(k[i].equals("qr") ? "scan" : k[i]);   // 以前的 QR CODE 跟 QR掃描是同一頁
+            if (!has(r, x)) r[i] = x;
+        }
         for (int i = 0; i < CELLS; i++) {
             if (r[i] >= 0) continue;
             int x = find(d[i]);
