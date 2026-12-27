@@ -23,6 +23,7 @@ import android.widget.Toast;
  * 開啟藍牙+導航（以前叫行車模式）。藍牙、定位、Google 地圖、神盾測速任一個開著就算「開啟中」，點了問要不要關閉；
  * 全關著就問要不要開啟。首頁按鈕（ZZ13App.driveMode）和桌面小工具都開這個畫面。
  * 「只開導航」按鈕（ZZ13App.navOnly）只用 openMaps，不碰藍牙和神盾。
+ * 「只開藍牙」（ZZ13App.btOnly、快捷欄）用 btIntent 開這個畫面，只跳系統的藍牙詢問，不碰其他的。
  * 別的 App 有沒有在跑讀不到，所以地圖和神盾用「我們開過、還沒關」記在 prefs drive_apps。
  */
 public class DriveActivity extends Activity {
@@ -32,7 +33,8 @@ public class DriveActivity extends Activity {
     static final String ITEMS = "藍牙、導航、Google 地圖、神盾測速";
     static final int REQ_BT_PERM = 21, REQ_BT_ON = 22, REQ_BT_OFF = 23;
     final Handler h = new Handler(Looper.getMainLooper());
-    boolean started, closing, waitShield, mapsDone;
+    static final String BT_ONLY = "bt_only";
+    boolean started, closing, waitShield, mapsDone, btOnly;
     final Runnable mapsRun = new Runnable() { public void run() { maps(); } };
 
     // ---- 狀態 ----
@@ -66,12 +68,23 @@ public class DriveActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (b != null && b.getBoolean("started")) {
-            started = true; closing = b.getBoolean("closing"); asking = b.getBoolean("asking");
+            started = true; closing = b.getBoolean("closing"); asking = b.getBoolean("asking"); btOnly = b.getBoolean(BT_ONLY);
             // 畫面被系統重建：還在等藍牙那個詢問就接著等，不然直接結束，免得留一個看不見的視窗擋住點擊
             if (!asking) finish();
             return;
         }
-        ask();
+        begin(getIntent());
+    }
+
+    static Intent btIntent(Context c) { return new Intent(c, DriveActivity.class).setAction(BT_ONLY); }
+
+    void begin(Intent i) {
+        btOnly = i != null && BT_ONLY.equals(i.getAction());
+        if (!btOnly) { ask(); return; }
+        started = true;
+        if (adapter(this) == null) { say("這支手機沒有藍牙"); finish(); }
+        else if (btOn(this)) { say("藍牙已經開著"); finish(); }
+        else bluetooth();
     }
 
     // 上次的詢問還開著（按了主畫面鍵沒選）又點一次：照現在的狀態重新問
@@ -80,7 +93,7 @@ public class DriveActivity extends Activity {
         super.onNewIntent(i);
         if (started) return;
         if (dlg != null) { dlg.setOnDismissListener(null); dlg.dismiss(); }
-        ask();
+        begin(i);
     }
 
     AlertDialog dlg;
@@ -106,7 +119,7 @@ public class DriveActivity extends Activity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putBoolean("started", started); o.putBoolean("closing", closing); o.putBoolean("asking", asking); }
+    protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putBoolean("started", started); o.putBoolean("closing", closing); o.putBoolean("asking", asking); o.putBoolean(BT_ONLY, btOnly); }
 
     @Override
     protected void onDestroy() {
@@ -127,7 +140,8 @@ public class DriveActivity extends Activity {
         if (req != REQ_BT_PERM) return;
         asking = false;
         boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
-        if (closing) { if (ok) btOff(); else { say("沒有藍牙權限，先略過藍牙"); locationOff(); } }
+        if (btOnly) { if (ok) bluetooth(); else { say("沒有藍牙權限，沒辦法開藍牙"); finish(); } }
+        else if (closing) { if (ok) btOff(); else { say("沒有藍牙權限，先略過藍牙"); locationOff(); } }
         else { if (ok) bluetooth(); else { say("沒有藍牙權限，先略過藍牙"); apps(); } }
     }
 
@@ -135,7 +149,8 @@ public class DriveActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         asking = false;
-        if (req == REQ_BT_ON) apps();
+        if (btOnly) { if (res == RESULT_OK) say("藍牙已開啟"); finish(); }
+        else if (req == REQ_BT_ON) apps();
         else if (req == REQ_BT_OFF) locationOff();
     }
 
@@ -145,7 +160,13 @@ public class DriveActivity extends Activity {
         if (adapter(this) == null || btOn(this)) { apps(); return; }
         if (!btPermOk()) { asking = true; requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, REQ_BT_PERM); return; }
         try { asking = true; startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQ_BT_ON); }
-        catch (Throwable e) { asking = false; apps(); }
+        catch (Throwable e) {
+            asking = false;
+            if (!btOnly) { apps(); return; }
+            try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); say("請在這裡把藍牙打開"); }
+            catch (Throwable ignored) { }
+            finish();
+        }
     }
 
     /** 先開神盾測速讓它在背景跑，再開 Google 地圖駕駛模式蓋在上面（定位由地圖自己要求開）。 */

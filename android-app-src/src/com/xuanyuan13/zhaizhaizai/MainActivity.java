@@ -302,6 +302,11 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() { public void run() { DriveActivity.openMaps(MainActivity.this); } });
             }
 
+            @android.webkit.JavascriptInterface
+            public void btOnly() {
+                runOnUiThread(new Runnable() { public void run() { startActivity(DriveActivity.btIntent(MainActivity.this)); } });
+            }
+
             // 手機清理工具：有裝就打開，沒裝回 missing，再叫 getCleaner 下載安裝
             @android.webkit.JavascriptInterface
             public String openCleaner() { return OtherApp.open(MainActivity.this); }

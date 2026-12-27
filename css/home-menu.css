@@ -27,6 +27,8 @@
 /* 視窗不高時排成兩排，最上面的才不會超出畫面 */
 @media (max-height: 880px) { .fab-items { flex-wrap: wrap-reverse; max-height: calc(100vh - 290px); } }
 .note-fab span { font-size: 1.15rem; }
+/* 畫面很矮的手機：按鈕矮一點，兩排才放得下 */
+@media (max-height: 640px) { .fab-items { gap: 6px; } .note-fab { padding: .4rem .9rem .4rem .75rem; } }
 @media (max-width: 600px) { .fab-dial { right: 14px; bottom: 72px; } .fab-main { width: 50px; height: 50px; } }
 footer { padding-bottom: 90px !important; }
 button.note-fab { border: none; font: inherit; font-weight: 700; cursor: pointer; }

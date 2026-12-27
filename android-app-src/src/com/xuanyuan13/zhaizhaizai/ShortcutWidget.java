@@ -22,6 +22,7 @@ public class ShortcutWidget extends AppWidgetProvider {
     static final String[][] ITEMS = {
             {"drive", "🚗", "藍牙導航", ""},
             {"nav", "🧭", "只開導航", ""},
+            {"bt", "🎧", "只開藍牙", ""},
             {"scan", "📷", "QR掃描", "tools/qr-code/index.html#scan"},
             {"notes", "📝", "隨手筆記", "tools/quick-notes/index.html"},
             {"fuel", "⛽", "記錄加油", "tools/fuel/index.html"},
@@ -44,7 +45,7 @@ public class ShortcutWidget extends AppWidgetProvider {
             {"solid", "🖼", "純色桌布", "tools/solid-wallpaper/index.html"},
             {"wheel", "🎡", "抽籤轉盤", "tools/lucky-wheel/index.html"},
     };
-    static final int TOOLS = 9;
+    static final int TOOLS = 10;
     static final String DEFAULT = "nav,scan,notes,alarm";
     /** 顯示 1、2、3、4 格各需要的寬度（dp）。 */
     static final int[] WIDTHS = {40, 120, 200, 270};
@@ -133,7 +134,7 @@ public class ShortcutWidget extends AppWidgetProvider {
         int req = 7100 + item;
         if (!ITEMS[item][3].isEmpty()) return W.open(c, req, ITEMS[item][3]);
         Intent i = key.equals("nav") ? DriveActivity.navIntent()
-                : new Intent(c, DriveActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                : (key.equals("bt") ? DriveActivity.btIntent(c) : new Intent(c, DriveActivity.class)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

@@ -7,11 +7,11 @@
     "notes": "桌面精靈新增十三工具、四格快捷欄和快捷鍵"
   },
   "android": {
-    "versionCode": 78,
-    "versionName": "測試版 8.4",
+    "versionCode": 79,
+    "versionName": "測試版 8.5",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "6cd01c86f551cac9279ba9a83bd9a6c81c5686a987454c8df7c395cfb4c9929c",
-    "notes": "加油金分析改名記錄加油"
+    "sha256": "515807b6a5b06d820bebad8c47a341e457737cf5963561638348d3a2932084fd",
+    "notes": "新增只開藍牙按鈕"
   },
   "audio": {
     "version": 15,
