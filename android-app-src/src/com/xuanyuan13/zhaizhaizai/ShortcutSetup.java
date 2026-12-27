@@ -13,7 +13,7 @@ import android.widget.ArrayAdapter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 選快捷欄四格要放什麼。放小工具時桌面會打開，之後長按小工具的設定也是開這個。選了馬上存。 */
+/** 選快捷欄五格要放什麼。放小工具時桌面會打開，之後長按小工具的設定也是開這個。選了馬上存。 */
 public class ShortcutSetup extends Activity {
     int id;
     AlertDialog dlg;
@@ -25,7 +25,7 @@ public class ShortcutSetup extends Activity {
         boolean mine = false;
         for (int x : W.ids(this, ShortcutWidget.class)) if (x == id) mine = true;
         if (!mine) { finish(); return; }
-        // 直接按返回也算完成，用預設的四樣，不然桌面會把剛放的小工具收掉
+        // 直接按返回也算完成，用預設的五樣，不然桌面會把剛放的小工具收掉
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
         ShortcutWidget.refresh(this);
         cells();
@@ -41,7 +41,7 @@ public class ShortcutSetup extends Activity {
         return new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title);
     }
 
-    /** 四格目前放什麼，點一格去換。 */
+    /** 五格目前放什麼，點一格去換。 */
     void cells() {
         int[] r = ShortcutWidget.picked(this, id);
         String[] rows = new String[r.length];
