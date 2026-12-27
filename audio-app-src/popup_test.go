@@ -67,6 +67,7 @@ func TestPopup(t *testing.T) {
 
 	p.showAt(1000, 760)
 	check("打開", p.hwnd != 0 && len(p.rows) == 6 && p.rows[0].Name == "整台電腦" && p.rows[0].Peak == .3)
+	check("知道有開著", tr.popupOpen())
 	x, y := p.place()
 	check("在螢幕裡", x >= p.work.l && y >= p.work.t && x+p.w <= p.work.r && y+p.h <= p.work.b, x, y, p.w, p.h, p.work)
 	r := p.rows[1]
@@ -144,7 +145,7 @@ func TestPopup(t *testing.T) {
 	check("沒喇叭", len(p.rows) == 0 && !p.ok)
 	shot("c")
 	send(0x06, 0, 0, 0)
-	check("點別的地方就收", p.hwnd == 0)
+	check("點別的地方就收", p.hwnd == 0 && !tr.popupOpen())
 
 	// 左上角、重開、結束
 	p.showAt(5, 5)

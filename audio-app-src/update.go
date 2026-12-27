@@ -18,8 +18,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = 13 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
-const appVersionName = "測試版 1.11"
+const appVersion = 14 // 每次發布新版 exe 都要加 1，並同步改 downloads/version.json
+const appVersionName = "測試版 1.12"
 
 // checkUpdate 的結果
 const (
@@ -266,7 +266,7 @@ func checkUpdate() int {
 	return updDone
 }
 
-// 每次開啟都馬上檢查一次，之後每 6 小時一次，有更新時呼叫 onUpdated。
+// 每次開啟都馬上檢查一次，之後每半小時一次，有更新時呼叫 onUpdated。
 // 每分鐘看一次 exe 有沒有被換掉，別的程序換過檔也算更新
 func autoUpdate(onUpdated func()) {
 	go func() {
@@ -278,7 +278,9 @@ func autoUpdate(onUpdated func()) {
 				switch checkUpdate() {
 				case updDone:
 					done = true
-				case updLatest, updBlocked: // 被攔下來的，短時間再抓一次也一樣
+				case updLatest:
+					next, fails = m+30, 0
+				case updBlocked: // 被攔下來的，短時間再抓一次也一樣
 					next, fails = m+360, 0
 				default: // 例如剛開機網路還沒通：隔 1、2、4… 分鐘再試，最久一小時一次
 					next = m + min(1<<fails, 60)

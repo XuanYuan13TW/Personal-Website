@@ -49,6 +49,13 @@ var (
 // 試用版建置時用 -X main.trial=1 打開。試用版不改 downloads/version.json，確認後才上市
 var trial string
 
+func verName() string {
+	if trial != "" {
+		return strings.Replace(appVersionName, "測試版", "試用版", 1)
+	}
+	return appVersionName
+}
+
 func utf16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
 func itoa(i int) string      { return strconv.Itoa(i) }
 
@@ -109,14 +116,26 @@ func main() {
 	refreshIcons()
 	// 剛更新重開過，10 分鐘內不再自動重開，免得一直循環
 	justReopened := func() bool { return reopen && time.Since(born) < 10*time.Minute }
-	autoUpdate(func() {
+	onUpdated := func() {
 		updated.Store(true)
 		if v := view.Load(); v != nil {
 			(*v).Dispatch(func() { (*v).Eval("window.azUpdated && azUpdated()") })
-		} else if hidden && !opened.Load() && !justReopened() && restartSelf("--reopen", "--tray") { // 只有圖示時沒人在用，直接換新版
+			return
+		}
+		if !hidden || justReopened() {
+			return
+		}
+		for t.popupOpen() { // 右鍵的小視窗開著，等收起來
+			time.Sleep(2 * time.Second)
+		}
+		if !opened.Load() && restartSelf("--reopen", "--tray") { // 只有圖示時沒人在用，直接換新版
 			_, _, _ = procPostMessage.Call(t.hwnd, wmTrayQuit, 0, 0)
 		}
-	})
+	}
+	autoUpdate(onUpdated)
+	if slices.Contains(os.Args, "--told") {
+		t.balloon("十三震天響更新好了", "已換成"+verName()+"，收在右下角。點圖示打開畫面。")
+	}
 	if !t.wait(&want) {
 		return
 	}
@@ -212,16 +231,22 @@ func main() {
 		}()
 	})
 	_ = v.Bind("azJustReopened", justReopened)
-	_ = v.Bind("azReopen", func(toTray bool) bool {
+	_ = v.Bind("azReopen", func(toTray, tell bool) string {
+		if t.pop.hwnd != 0 {
+			return "wait"
+		}
 		args := []string{"--reopen"}
-		if toTray { // 原本收在右下角，重開後也留在右下角
+		if toTray || tell { // 原本收在右下角，或正在用別的程式
 			args = append(args, "--tray")
 		}
-		ok := restartSelf(args...)
-		if ok {
-			v.Dispatch(func() { v.Terminate() })
+		if tell {
+			args = append(args, "--told")
 		}
-		return ok
+		if !restartSelf(args...) {
+			return "fail"
+		}
+		v.Dispatch(func() { v.Terminate() })
+		return "ok"
 	})
 	v.SetHtml(page())
 	view.Store(&v)

@@ -16,9 +16,10 @@ import (
 
 const (
 	trayClass   = "ZhaiZhaiZai13AudioTray"
-	wmTray      = 0x8000 + 7 // WM_APP+7，圖示被點
-	wmTrayOpen  = 0x8000 + 8 // 別的程序請這裡打開畫面
-	wmTrayQuit  = 0x8000 + 9 // 結束程式
+	wmTray      = 0x8000 + 7  // WM_APP+7，圖示被點
+	wmTrayOpen  = 0x8000 + 8  // 別的程序請這裡打開畫面
+	wmTrayQuit  = 0x8000 + 9  // 結束程式
+	wmTrayBusy  = 0x8000 + 10 // 問右鍵的小視窗有沒有開著
 	runKey      = `Software\Microsoft\Windows\CurrentVersion\Run`
 	approvedKey = `Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`
 	runName     = "ZhaiZhaiZai13Audio"
@@ -237,6 +238,11 @@ func newTray(open func()) *tray {
 		case msg == wmTrayQuit:
 			_, _, _ = procPostQuit.Call(0)
 			return 0
+		case msg == wmTrayBusy:
+			if t.pop.hwnd != 0 {
+				return 1
+			}
+			return 0
 		case msg == created && created != 0: // 剛開機工作列還沒好，或檔案總管重開過
 			t.add()
 			return 0
@@ -339,6 +345,12 @@ func refreshIcons() {
 		_, _, _ = changed.Call(0x8000000, 0x1000, 0, 0) // 圖示重讀
 		_ = exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "ie4uinit.exe"), "-show").Run()
 	}()
+}
+
+// 在別的執行緒問
+func (t *tray) popupOpen() bool {
+	r, _, _ := user32.NewProc("SendMessageW").Call(t.hwnd, wmTrayBusy, 0, 0)
+	return r != 0
 }
 
 // 請正在執行的那一個結束

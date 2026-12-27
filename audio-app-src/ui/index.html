@@ -180,7 +180,7 @@ details { margin-top:26px; } summary { cursor:pointer; color:var(--gold); font-s
       <dt>聲音怪怪的，像在浴室</dt><dd>你同時開了兩套音效。把杜比、DTS、耳機軟體的音效關掉，留一套就好。</dd>
       <dt>按叉叉之後，程式去哪了</dt><dd>收到右下角的通知區。找不到就按那裡的小箭頭，點 13 的圖示會打開畫面。要完全關掉，在圖示按右鍵選「結束」。</dd>
       <dt>要不要勾「開機時啟動」</dt><dd>不勾也沒關係，調好的聲音開機後一樣有效。勾了之後右下角隨時有圖示，換設定比較快。</dd>
-      <dt>怎麼更新</dt><dd>不用動手。每次啟動都會檢查，有新版會自己更新再重新開啟，你的設定都會留著。正在分享麥克風時會等你用完。想馬上看有沒有新版，按右上角的「檢查更新」。</dd>
+      <dt>怎麼更新</dt><dd>不用動手。每次啟動都會檢查，開著時每半小時也會看一次。有新版會馬上自己更新再重新開啟，你的設定都會留著。正在分享麥克風時會等你用完。想馬上看有沒有新版，按右上角的「檢查更新」。</dd>
       <dt>關掉這個程式，效果還在嗎</dt><dd>還在。重新開機也在。不想要的時候，把右上角的音效切成關。</dd>
     </dl>
     <div class="row" style="margin-top:14px"><button id="pick">選擇喇叭或耳機</button><button id="restore">還原 Equalizer APO 原本的設定</button><button id="remove">移除音效引擎</button></div>
@@ -440,16 +440,20 @@ $("#auto").onchange = async e => {
 };
 window.azShown = (yes, updated) => { away = !yes; if (away) { stopDemo(); setHold(false); tryUpdate(); return; } told = false; poll(); api("azAuto")().then(azAutoDraw); if (updated) azUpdated(); };
 window.azMicStop = () => { if ($("#micOn").checked) $("#micOn").click(); };
-/* 新版抓好了：剛啟動或收在右下角時自動重開。正在分享麥克風、安裝、錄音或打字時先等 */
-const born = Date.now(); let newer = false, told = false, going = false;
-const inUse = () => shared || st.busy || $("#micTest").disabled || $("#exp").disabled || (document.activeElement && document.activeElement.matches("#slots input"));
+/* 新版抓好了就馬上自動重開。正在分享麥克風、安裝、錄音、打字或拉調整道時先等，弄完就換 */
+let pressing = false;
+addEventListener("pointerdown", () => { pressing = true; }, true);
+["pointerup", "pointercancel", "blur"].forEach(n => addEventListener(n, () => { pressing = false; }, true));
+let newer = false, told = false, going = false;
+const inUse = () => pressing || shared || st.busy || $("#micTest").disabled || $("#exp").disabled || (document.activeElement && document.activeElement.matches("#slots input"));
 async function reopen() {
   if (going) return; going = true; toast("正在更新，馬上重新開啟…"); await save();
-  setTimeout(async () => { if (!await api("azReopen")(away)) { going = false; newer = false; toast("新版開不起來，先用目前這一版"); } }, away ? 0 : 1200);
+  // 你正在用別的程式時，重開後留在右下角，不搶走畫面
+  setTimeout(async () => { const r = await api("azReopen")(away, !away && !document.hasFocus()); if (r === "wait") going = false; else if (r !== "ok") { going = false; newer = false; toast("新版開不起來，先用目前這一版"); } }, away ? 0 : 1200);
 }
 async function tryUpdate() {
   if (!newer || going) return;
-  if (!inUse() && (away || Date.now() - born < 180000) && !await api("azJustReopened")()) { reopen(); return; }
+  if (!inUse() && !await api("azJustReopened")()) { reopen(); return; }
   if (!away && !told) { told = true; toast("新版準備好了", "重新開啟", reopen); }
 }
 $("#check").onclick = e => { e.target.disabled = true; e.target.textContent = "檢查中…"; api("azCheck")(); };
