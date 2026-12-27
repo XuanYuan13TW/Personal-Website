@@ -143,6 +143,58 @@ const U = "http://localhost:8813/";
       }),
     ),
   );
+  // 電腦版 4.20：自己選資料夾、右鍵選單
+  for (const st of ["pixel", "normal"]) {
+    const p = await mk("exe", st, { width: 1280, height: 800 }),
+      T = st + " 選位置 ";
+    await p.addInitScript(() => {
+      window.__w = { path: "", old: false };
+      window.zzAppWhere = async () => __w;
+      window.zzAppShow = async (x) => {
+        __log.push("show " + x);
+      };
+      window.zzAppMove = async (x) => {
+        __log.push("move " + x);
+      };
+    });
+    await p.goto(U + "index.html", { waitUntil: "domcontentloaded" });
+    await p.waitForTimeout(700);
+    const B = p.locator(".other-app").last(),
+      M = p.locator(".oa-menu"),
+      log = () => p.evaluate(() => __log.splice(0).join());
+    await B.click();
+    await p.waitForTimeout(80);
+    ok(T + "沒裝先問", (await B.textContent()).includes("選資料夾"), await B.textContent());
+    await B.click();
+    ok(T + "第二下叫出選資料夾", (await log()) === "open cleaner,get cleaner" && (await B.isDisabled()), 0);
+    await p.evaluate(() => onZZApp("cleaner", "沒有選資料夾，已取消", true));
+    await p.waitForTimeout(5200);
+    ok(T + "取消後變回來", (await B.textContent()).includes("清理") && !(await B.isDisabled()), 0);
+    await B.click({ button: "right" });
+    ok(T + "沒裝的選單", (await M.textContent()) === "還沒安裝⬇ 選資料夾並下載", await M.textContent());
+    await p.keyboard.press("Escape");
+    ok(T + "Esc 關掉", !(await M.count()), 0);
+    await p.evaluate(() => {
+      __r = "opened";
+      __w = { path: "C:\\Users\\某人\\AppData\\Local\\ZhaiZhaiZai13\\apps\\垃圾清理工具.exe", old: true };
+    });
+    await B.click();
+    await p.waitForTimeout(80);
+    ok(T + "舊位置會提醒", (await B.textContent()).includes("右鍵"), await B.textContent());
+    await B.click({ button: "right" });
+    const r = await M.boundingBox(),
+      q = await B.boundingBox();
+    ok(T + "選單在畫面裡、在按鈕上面", r.x >= 0 && r.x + r.width <= 1280 && r.y >= 0 && r.y + r.height <= q.y, r);
+    await p.screenshot({ path: `${TMP}/oa-menu-${st}.png` });
+    await M.locator("button").first().click();
+    await B.click({ button: "right" });
+    await M.locator("button").last().click();
+    ok(T + "打開資料夾、搬移", (await log()).endsWith("show cleaner,move cleaner") && (await B.isDisabled()), 0);
+    await p.evaluate(() => onZZApp("cleaner", "已搬好", true));
+    await p.locator(".other-app").first().click({ button: "right" });
+    await p.mouse.click(640, 200);
+    ok(T + "點旁邊關掉", !(await M.count()), 0);
+  }
   for (const k of ["web", "oldapp"]) {
     const p = await mk(k, "pixel", { width: 390, height: 800 });
     await p.goto(U + "index.html", { waitUntil: "domcontentloaded" });
