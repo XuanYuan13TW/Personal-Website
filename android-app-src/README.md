@@ -14,7 +14,7 @@ Android App，開啟後直接載入 https://xuanyuan13tw.github.io/Personal-Webs
     SITE=.. VCODE=3 VNAME=1.2 ./build.sh
 
 需要 javac、apktool 2.10.0 內附的 aapt2 與 android-framework.jar、API 35 的 android.jar、dalvik-exchange、zipalign、apksigner。
-更新版要用同一把簽章金鑰，手機才能直接覆蓋安裝。產生的 build/ZhaiZhaiZai13.apk 放到 ../downloads/ 覆蓋即可。
+更新版要用同一把簽章金鑰，手機才能直接覆蓋安裝。簽章密碼不在這個 repo：用環境變數 `KS_PASS` 傳入，或放在金鑰旁邊的同名 `.pass` 檔（例如 `zhaizhaizai13.jks` 配 `zhaizhaizai13.pass`）。金鑰和密碼檔都不要提交。產生的 build/ZhaiZhaiZai13.apk 放到 ../downloads/ 覆蓋即可。
 
 ## 桌面小工具的像素風（6.7 起）
 
