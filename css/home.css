@@ -64,7 +64,7 @@ body {
     list-style: none;
     margin: 0.9rem 0 0;
     padding: 0;
-    max-height: 220px;
+    max-height: 178px;   /* 五筆。再高中間那欄會超過月曆，背景跟著被撐大 */
     overflow-y: auto;
     text-align: left;
 }

@@ -1,17 +1,17 @@
 {
   "windows": {
-    "version": 38,
-    "name": "測試版 4.16",
+    "version": 43,
+    "name": "測試版 4.18",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "600446a171d7a9338aa361c0cf35b17ab6e52012b8818f5ac0b1c6264979eeda",
-    "notes": "打開程式時，舊的桌布會自動換成新版"
+    "sha256": "239cedde1a7d4d049da58ee4317132a666a79996e33f04326f8776f61d19d090",
+    "notes": "桌布能選螢幕、每個螢幕各自選圖，首頁左下角能打開清理垃圾和十三震天響，新增計算機"
   },
   "android": {
-    "versionCode": 73,
-    "versionName": "測試版 8.0",
+    "versionCode": 77,
+    "versionName": "測試版 8.3",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "7f9e5e84a1fcfe6d8aa99ed7928b25020f94288aa49bf44a7e53972329d40321",
-    "notes": "桌面小工具新增快捷欄，四格自己選"
+    "sha256": "51328e7fd5fa2f47648957825862077a003274dfc1567f0e0671be59b6f9c9cb",
+    "notes": "新增計算機、計算機小工具，首頁左下角能打開手機清理工具"
   },
   "audio": {
     "version": 13,
