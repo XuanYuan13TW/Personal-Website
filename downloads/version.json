@@ -7,11 +7,11 @@
     "notes": "桌面精靈新增十三工具、四格快捷欄和快捷鍵"
   },
   "android": {
-    "versionCode": 81,
-    "versionName": "測試版 8.6",
+    "versionCode": 82,
+    "versionName": "測試版 8.7",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "ecf818274ccb573cb4cdb894517ad8e6b4fa4495a42e95bea600e5efc54f2849",
-    "notes": "快捷欄改成五格"
+    "sha256": "42517a0cd79304d636c02ce1daccc4734d746ca1bd99bb908bad0265351e5aca",
+    "notes": "快捷欄拿掉重複的 QR CODE"
   },
   "audio": {
     "version": 15,
