@@ -1,4 +1,4 @@
-// 存成圖片、存成文字。圖片只畫計算機這一塊，不含網頁上方連結和頁尾。
+// 存成圖片、把文字存到剪貼簿。圖片只畫計算機這一塊，不含網頁上方連結和頁尾。
 // 做法：把計算機的畫面連同樣式和字體放進 SVG，再畫到 canvas。顏色、風格跟螢幕上一樣。
 (function () {
     "use strict";
@@ -94,5 +94,18 @@
         return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error("empty")), "image/png"));
     }
 
-    window.ZZCalcExport = { picture, download, text: (s, name) => download(new Blob([s], { type: "text/plain;charset=utf-8" }), name) };
+    // 瀏覽器擋住剪貼簿時，改用選取文字再複製
+    function copyText(s) {
+        const old = () => {
+            const t = document.createElement("textarea"), back = document.activeElement;
+            t.value = s; t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+            document.body.appendChild(t); t.select();
+            const done = document.execCommand("copy");
+            t.remove(); if (back && back.focus) back.focus({ preventScroll: true });
+            if (!done) throw new Error("copy");
+        };
+        return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(s).catch(old) : new Promise(ok => ok(old()));
+    }
+
+    window.ZZCalcExport = { picture, download, copyText };
 })();

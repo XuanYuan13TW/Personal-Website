@@ -7,7 +7,7 @@
   <title>計算機 — 宅宅仔十三</title>
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
-  <link rel="stylesheet" href="calc.css?v=2">
+  <link rel="stylesheet" href="calc.css?v=3">
   <script src="../../js/theme.js?v=20261225f"></script>
 </head>
 <body>
@@ -27,7 +27,7 @@
         <!-- 標準、科學、程式設計人員 -->
         <section class="v" id="vCalc" hidden>
           <div class="screen" id="screen">
-            <div class="line" id="line" aria-label="算式"></div>
+            <div class="line" id="line" aria-label="算式"><span></span></div>
             <div class="disp" id="disp" role="status" aria-live="polite" aria-label="結果">0</div>
           </div>
           <div class="bases" id="bases" role="group" aria-label="進位" hidden></div>
@@ -64,7 +64,7 @@
             <div class="g-side">
               <div class="bar">
                 <button type="button" id="gOptBtn" aria-expanded="false">圖表設定</button>
-                <button type="button" id="gSave">存成圖片</button>
+                <button type="button" id="gSave">只存圖表</button>
               </div>
               <div class="g-opt" id="gOpt" hidden></div>
               <div id="gEqs"></div>
@@ -115,16 +115,21 @@
         <div id="sideList"></div>
       </aside>
     </div>
+    <div class="bar c-save">
+      <button type="button" id="savePic">存成圖片</button>
+      <button type="button" id="saveTxt" title="把算式、結果和紀錄複製到剪貼簿">存成文字（剪貼簿）</button>
+    </div>
     <p class="muted small c-credit">計算核心：<a href="https://github.com/MikeMcl/decimal.js" target="_blank" rel="noopener">decimal.js</a> © 2025 Michael Mclaughlin，<a href="vendor/decimal-LICENCE.txt">MIT 授權</a>。匯率來源：<a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">ExchangeRate-API</a>。</p>
   </main>
   <div class="toast" id="toast" role="status"></div>
   <script src="vendor/decimal.min.js?v=1"></script>
-  <script src="engine.js?v=1"></script>
+  <script src="engine.js?v=2"></script>
   <script src="units.js?v=1"></script>
   <script src="graph-math.js?v=1"></script>
   <script src="../../js/ask.js?v=20261225a"></script>
   <script src="../../js/app-bridge.js?v=20261225a"></script>
-  <script src="graph.js?v=1"></script>
-  <script src="app.js?v=1"></script>
+  <script src="graph.js?v=2"></script>
+  <script src="export.js?v=1"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

@@ -74,7 +74,7 @@
         inv: [sup("1/", "") + "x", "倒數"], sqr: [sup("x", "2"), "平方"], sqrt: ["√x", "平方根"], "/": ["÷", "除"], "*": ["×", "乘"], "-": ["−", "減"], "+": ["+", "加"],
         neg: ["±", "正負號"], ".": [".", "小數點", "n"], "=": ["=", "等於", "eq"],
         "2nd": ["2nd", "切換第二組功能"], pi: ["π", "圓周率"], e: ["e", "自然常數"], abs: ["|x|", "絕對值"], exp10: ["exp", "輸入 10 的次方"], mod: ["mod", "餘數"],
-        "(": ["(", "左括號"], ")": [")", "右括號"], fact: ["n!", "階乘"], "^": [sup("x", "y"), "x 的 y 次方"], pow10: [sup("10", "x"), "10 的 x 次方"], log: ["log", "常用對數"], ln: ["ln", "自然對數"],
+        "(": ["(", "左括號", "par"], ")": [")", "右括號", "par"], fact: ["n!", "階乘"], "^": [sup("x", "y"), "x 的 y 次方"], pow10: [sup("10", "x"), "10 的 x 次方"], log: ["log", "常用對數"], ln: ["ln", "自然對數"],
         cube: [sup("x", "3"), "立方"], cbrt: ["<sup>3</sup>√x", "立方根"], yroot: ["<sup>y</sup>√x", "x 開 y 次方根"], pow2: [sup("2", "x"), "2 的 x 次方"], logb: ["log<sub>y</sub>x", "以 y 為底的對數"], exp: [sup("e", "x"), "e 的 x 次方"],
         lsh: ["«", "左移"], rsh: ["»", "右移"], prmod: ["%", "餘數"], not: ["NOT", "每個位元反過來"]
     };
@@ -82,7 +82,7 @@
     ["00", "000", "0000"].forEach(z => { K[z] = [z, "一次輸入 " + z.length + " 個 0", "n z"]; });
     "ABCDEF".split("").forEach(c => { K[c] = [c, "十六進位 " + c, "n"]; });
     const PAD = {
-        std: [4, "pct ce c bk inv sqr sqrt / 7 8 9 * 4 5 6 - 1 2 3 + neg 0 . =t 00 000 0000"],
+        std: [4, "pct ce c bk ( ) inv sqr sqrt / 7 8 9 * 4 5 6 - 1 2 3 + neg 0 . =t 00 000 0000"],
         sci: [5, "2nd pi e c bk sqr inv abs exp10 mod sqrt ( ) fact / ^ 7 8 9 * pow10 4 5 6 - log 1 2 3 + ln neg 0 . =t pct 00 000 0000"],
         sci2: [5, "2nd pi e c bk cube inv abs exp10 mod cbrt ( ) fact / yroot 7 8 9 * pow2 4 5 6 - logb 1 2 3 + exp neg 0 . =t pct 00 000 0000"],
         prog: [5, "A lsh rsh c bk B ( ) prmod / C 7 8 9 * D 4 5 6 - E 1 2 3 + F neg 0 . =t not 00 000 0000"]
@@ -203,7 +203,9 @@
         const txt = C.display, e = !!C.err;
         disp.textContent = txt; disp.classList.toggle("err", e);
         if (e) { disp.style.fontSize = ""; } else fit(disp, 48, 20);
-        $("line").textContent = C.line; $("line").scrollLeft = 1e6;
+        const ln = $("line"); ln.firstElementChild.textContent = C.line; ln.classList.remove("long");
+        if (ln.scrollHeight > ln.clientHeight + 1 || ln.clientHeight > 52) ln.classList.add("long");   // 超過兩行先縮小字，再長就往下長，不截斷
+        ln.scrollTop = 1e6;
         const has = mems().length > 0;
         $("mem").querySelectorAll("button").forEach(b => { const k = b.dataset.k; b.disabled = (e && k !== "ml") || (!has && (k === "mc" || k === "mr")); });
         const p = $("pad"), q = k => p.querySelector('[data-k="' + CSS.escape(k) + '"]');
@@ -393,6 +395,41 @@
         drawConv();
     }
 
+    // ---- 存成圖片、存成文字 ----
+    const stamp = () => { const n = new Date(), p = x => String(x).padStart(2, "0"); return n.getFullYear() + "-" + p(n.getMonth() + 1) + "-" + p(n.getDate()) + "_" + p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds()); };
+        function asText() {
+        const out = ["計算機：" + NAME[mode], "時間：" + new Date().toLocaleString("zh-TW", { hour12: false }), ""];
+        if (calcs[mode]) {
+            const l = C.line;
+            out.push(/=$/.test(l) || !l ? (l + " " + C.display).trim() : "算式：" + l + "\n目前數字：" + C.display);
+            if (mode === "sci") out.push("角度單位：" + { deg: "角度", rad: "弧度", grad: "梯度" }[st.ang]);
+            if (mode === "prog" && !C.err) out.push("", ...BASES.map(([k, t, zh]) => t + " " + zh + "進位：" + C.show(C.cur, k)), "字組：" + SIZE[st.bits] + "（" + st.bits + " 位元）");
+            const m = mems().map(x => C.K.fmt(back(x))), h = st.hist[mode].map(x => x.t + " " + C.K.fmt(back(x.v)));
+            if (m.length) out.push("", "記憶", ...m);
+            if (h.length) out.push("", "歷程紀錄（新的在上面）", ...h);
+        } else if (mode === "graph") out.push(ZZGraphUI.text());
+        else if (mode === "date") {
+            const add = $("dMode").value === "add", v = i => $(i).value.replace(/-/g, "/") || "未選";
+            out.push(add ? v("d3") + (document.querySelector("[name=dOp]:checked").value === "1" ? " 加上 " : " 減去 ") + [["dY", " 年"], ["dM", " 個月"], ["dD", " 天"]].map(([i, t]) => ($(i).value || 0) + t).join(" ") : "從 " + v("d1") + " 到 " + v("d2"));
+            out.push([...$("dOut").childNodes].map(n => n.textContent).join(" "));
+        } else {
+            const u = units(), nm = i => u[i][0] + (u[i][1] !== u[i][0] ? " " + u[i][1] : ""), v = cvVal();
+            if (!u.length) out.push("還沒有匯率資料");
+            else {
+                out.push($("cvN0").textContent + " " + nm(cv.sel[0]) + " = " + $("cvN1").textContent + " " + nm(cv.sel[1]));
+                if (mode === "currency") out.push($("cvFxTxt").textContent);
+                out.push("", "換算成全部單位", ...u.map((x, i) => nm(i) + "：" + cvFmt(calcU(v, cv.sel[cv.on], i))));
+            }
+        }
+        return out.join("\n");
+    }
+    $("saveTxt").onclick = () => { ZZCalcExport.copyText(asText()).then(() => toast("已存到剪貼簿，到別的地方貼上就行"), () => toast("瀏覽器擋住剪貼簿，沒有複製成功")); };
+    $("savePic").onclick = () => {
+        const b = $("savePic"), n = "計算機_" + NAME[mode] + "_" + stamp() + ".png"; if (b.disabled) return;
+        b.disabled = true; $("toast").classList.remove("show");
+        ZZCalcExport.picture().then(x => { ZZCalcExport.download(x, n); if (!window.ZZ13App) toast("已存成圖片"); }).catch(() => toast("這個瀏覽器存不了圖片，請改用 Chrome 或 Edge")).then(() => { b.disabled = false; });
+    };
+
     // ---- 鍵盤、複製貼上 ----
     const KEYS = { "/": "/", "*": "*", "-": "-", "+": "+", "=": "=", Enter: "=", Escape: "c", Delete: "ce", Backspace: "bk", ".": ".", ",": ".", F9: "neg", "(": "(", ")": ")" };
     const KSTD = { "%": "pct", "@": "sqrt", q: "sqr", r: "inv" }, KSCI = { "^": "^", y: "^", "!": "fact", s: "sin", o: "cos", t: "tan", l: "log", n: "ln", p: "pi", e: "e", "@": "sqrt", q: "sqr", r: "inv", "#": "cube", "|": "abs", x: "exp10", d: "mod", "%": "pct" };
@@ -413,7 +450,6 @@
         if (e.key === "Enter" && e.target.tagName === "SUMMARY") return;
         if (conv) { if (k === "c") k = "ce"; if (!/^([\d.]|ce|bk|neg)$/.test(k) && k !== "-") return; e.preventDefault(); cvPress(k === "-" ? "neg" : k); return; }
         if (k === "ce" && mode !== "std") k = "c";
-        if (mode === "std" && /^[()]$/.test(k)) return;
         const b = $("pad").querySelector('[data-k="' + CSS.escape(k) + '"]');
         if (b && b.disabled) return;
         if (C.err && !b) return;

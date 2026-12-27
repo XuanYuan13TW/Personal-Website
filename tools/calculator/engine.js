@@ -289,7 +289,7 @@
         // 算出目前可以先算的部分。p 是下一個運算的優先順序，-1 代表全部算完
         reduce(f, p) {
             const B = this.K.bin, N = this.K.norm, its = f.items;
-            const V = [], O = [], pr = o => this.kind === "std" ? 0 : B[o].p;
+            const V = [], O = [], pr = o => B[o].p;
             const pop = () => { const b = V.pop(), a = V.pop(); V.push(N(B[O.pop()].f(a, b))); };
             its.forEach((it, i) => {
                 V.push(it.v);
@@ -304,14 +304,10 @@
                 const v = this.cur, t = this.done === null ? this.textFn() : (() => this.K.fmt(v));
                 const pendingOnly = this.done === null && !this.have && this.top.ops.length > 0;
                 this.start();
-                const f = this.top, p = this.kind === "std" ? 0 : this.K.bin[o].p;
+                const f = this.top, p = this.K.bin[o].p;
                 if (pendingOnly) f.ops[f.ops.length - 1] = o;   // 連按兩個運算符號，用後面那個
                 else { f.items.push({ v, t }); f.ops.push(o); }
                 const r = this.reduce(f, p);
-                if (this.kind === "std" && f.items.length > 1) {   // 標準模式由左往右算
-                    this.log(this.text(f, true), r);
-                    f.items = [{ v: r, t: () => this.K.fmt(r) }]; f.ops = [o];
-                }
                 this.cur = r; this.ent = null; this.txt = null; this.paren = false; this.have = false;
             });
         }
@@ -320,6 +316,7 @@
                 if (this.done !== null) this.start();
                 else if (this.have) this.op("*");
                 if (this.frames.length > 25) return;
+                this.rep = null;
                 this.frames.push({ items: [], ops: [] });
                 this.cur = this.K.zero; this.ent = null; this.txt = null; this.paren = false; this.have = false;
             });
@@ -337,7 +334,7 @@
         eq() {
             this.run(() => {
                 let f;
-                if (this.done !== null || (this.kind === "std" && this.rep && !this.top.ops.length)) {   // 再按一次等號，重複上一個運算
+                if (this.done !== null || (this.kind === "std" && this.rep && this.frames.length === 1 && !this.top.ops.length)) {   // 再按一次等號，重複上一個運算
                     if (!this.rep) return;
                     const v = this.cur;
                     this.start();
@@ -355,8 +352,8 @@
                 this.set(r); this.done = s + " =";
             });
         }
-        text(f, dropOp) {
-            const its = f.items.slice(), ops = dropOp ? f.ops.slice(0, its.length - 1) : f.ops.slice(), B = this.K.bin;
+        text(f) {
+            const its = f.items.slice(), ops = f.ops.slice(), B = this.K.bin;
             return () => its.map((it, i) => it.t() + (ops[i] ? " " + B[ops[i]].s + " " : "")).join("").trim();
         }
         log(t, v) { if (this.onHistory) this.onHistory(t(), v); }
@@ -364,8 +361,11 @@
         // ---- 顯示 ----
         get line() {
             if (this.done !== null) return this.done;
-            let s = this.frames.map(f => this.text(f)()).join(" ( ").replace(/\( +\(/g, "( (");
-            if (this.txt) s += (s ? " " : "") + this.txt();
+            // 完整算式：前面所有步驟、還沒關的括號，加上正在輸入的數字
+            const add = (s, t) => s + (s && t && !s.endsWith("(") ? " " : "") + t;
+            let s = this.frames.map(f => this.text(f)()).reduce((a, t) => add(a, "(") + t);
+            if (this.txt) s = add(s, this.txt());
+            else if (this.have && s && !this.err) s = add(s, this.display);
             return s.trim();
         }
         get display() {
