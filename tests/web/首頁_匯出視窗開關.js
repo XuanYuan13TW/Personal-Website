@@ -1,0 +1,22 @@
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 411, height: 850 } });
+  const er = [];
+  p.on("pageerror", (e) => er.push(e.message));
+  const st = () => p.evaluate(() => [document.getElementById("cfgMask").hidden, location.hash]);
+  const u = "http://localhost:8813/index.html";
+  await p.goto(u + "#export", { waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(800);
+  console.log("冷開", await st());
+  await p.click("#cfgClose");
+  console.log("關閉", await st());
+  await p.goto(u + "#export");
+  await p.waitForTimeout(400);
+  console.log("已在首頁再點", await st());
+  await p.goto(u, { waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(500);
+  console.log("一般", await st());
+  console.log("錯誤", er);
+  await b.close();
+})();

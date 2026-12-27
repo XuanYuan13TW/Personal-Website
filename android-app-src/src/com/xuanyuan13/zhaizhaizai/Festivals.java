@@ -2,7 +2,7 @@ package com.xuanyuan13.zhaizhaizai;
 
 import java.util.Calendar;
 
-/** 節日：農曆節日看農曆月日，公曆節日看國曆月日（跟網站首頁月曆同一份清單）。 */
+/** 節日：農曆節日看農曆月日，公曆節日看國曆月日。名稱在建置時由 gen_festivals.py 從網站的 js/festivals.js 產生。 */
 class Festivals {
     /** 回傳 {"農" 或 "公", 短名}，沒有節日回傳 null。 */
     static String[] of(Calendar day) {
@@ -10,7 +10,7 @@ class Festivals {
         try {
             int[] l = Lunar.of(y, m, d);
             if (l[2] == 0) {
-                String f = lunarName(l[0], l[1]);
+                String f = FestivalNames.lunar(l[0], l[1]);
                 if (f != null) return new String[]{"農", f};
                 if (l[0] == 12) {
                     Calendar n = Calendar.getInstance();
@@ -22,44 +22,9 @@ class Festivals {
         } catch (Throwable ignored) { }
         if (m == 4 && d == Lunar.qingming(y)) return new String[]{"農", "清明"};
         if (m == 12 && d == Lunar.dongzhi(y)) return new String[]{"農", "冬至"};
-        String s = solarName(m, d);
+        String s = FestivalNames.solar(m, d);
         if (s != null) return new String[]{"公", s};
         if (m == 5 && d > 7 && d <= 14 && day.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) return new String[]{"公", "母親節"};
-        return null;
-    }
-
-    static String lunarName(int m, int d) {
-        switch (m * 100 + d) {
-            case 101: return "春節";
-            case 115: return "元宵";
-            case 505: return "端午";
-            case 707: return "七夕";
-            case 715: return "中元";
-            case 815: return "中秋";
-            case 909: return "重陽";
-            case 1208: return "臘八";
-            case 1216: return "尾牙";
-        }
-        return null;
-    }
-
-    static String solarName(int m, int d) {
-        switch (m * 100 + d) {
-            case 101: return "元旦";
-            case 214: return "情人";
-            case 228: return "228";
-            case 308: return "婦女節";
-            case 312: return "植樹";
-            case 329: return "青年";
-            case 404: return "兒童節";
-            case 501: return "勞動節";
-            case 808: return "父親節";
-            case 928: return "教師節";
-            case 1010: return "國慶";
-            case 1025: return "光復節";
-            case 1031: return "萬聖";
-            case 1225: return "聖誕節";
-        }
         return null;
     }
 }

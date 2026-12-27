@@ -24,6 +24,7 @@ if [ "${TRIAL:-}" = 1 ]; then
   PKG=(--rename-manifest-package com.xuanyuan13.zhaizhaizai.trial)
   sed -i 's|<string name="app_name">[^<]*|<string name="app_name">十三試用版|' $OUT/res/values/strings.xml
 fi
+python3 gen_festivals.py "$SITE" $OUT/gen/com/xuanyuan13/zhaizhaizai   # 節日名稱跟網站同一份
 "$AAPT2" compile --dir $OUT/res -o $OUT/res.zip
 "$AAPT2" link -o $OUT/base.apk -I "$FW" --manifest AndroidManifest.xml \
   "${PKG[@]}" --min-sdk-version 24 --target-sdk-version 34 --version-code $VCODE --version-name "$VNAME" -A assets --java $OUT/gen $OUT/res.zip
