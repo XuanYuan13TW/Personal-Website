@@ -81,17 +81,55 @@ const P = "index.html";
       ok(st + " 螢幕 1 另一張", c1.per.L.img === "lib:tech-grid" && c1.per.M.img === "lib:tech-circuit", c1);
       await is("選了圖就放上去", "1桌布,2桌布工具");
       ok(st + " 兩個都放存成全部", (await m.evaluate(() => __w.pic)) === "*", 0);
-      await m.$eval("#wpAlpha", (x) => {
-        x.value = 40;
-        x.oninput();
-      });
+      const al = (n, v) =>
+          m.$eval(
+            `#wpTints .wp-row:nth-child(${n}) input[type=range]`,
+            (x, v) => {
+              x.value = v;
+              x.oninput();
+            },
+            v,
+          ),
+        als = () => m.$$eval("#wpTints input[type=range]", (a) => a.map((x) => x.value).join());
+      ok(st + " 疊色一個螢幕一列", (await als()) === "0,0", await als());
+      await al(1, 40);
       await pk("wpFor", 1);
       c1 = await C();
       ok(
         st + " 拉完馬上換螢幕，疊色存對",
-        c1.per.L.alpha === 40 && c1.per.M.alpha === 0 && (await m.inputValue("#wpAlpha")) === "0",
+        c1.per.L.alpha === 40 && c1.per.M.alpha === 0 && (await als()) === "40,0",
         c1,
       );
+      // 沒先選螢幕，直接連著調兩列
+      await al(1, 55);
+      await al(2, 30);
+      await m.$eval("#wpTints .wp-row:nth-child(2) input[type=color]", (x) => {
+        x.value = "#ff0000";
+        x.oninput();
+      });
+      const prev = await m.$eval("#wpPrevTint", (x) => x.style.background);
+      await m.waitForTimeout(400);
+      c1 = await C();
+      ok(
+        st + " 兩列各存各的，圖片不變",
+        c1.per.L.alpha === 55 &&
+          c1.per.L.tint === "#000000" &&
+          c1.per.M.alpha === 30 &&
+          c1.per.M.tint === "#ff0000" &&
+          c1.per.L.img === "lib:tech-grid" &&
+          c1.per.M.img === "lib:tech-circuit" &&
+          (await als()) === "55,30",
+        c1,
+      );
+      ok(
+        st + " 預覽跟著正在調的螢幕",
+        prev === "rgba(255, 0, 0, 0.3)" && (await m.isChecked("#wpFor label:nth-of-type(2) input")),
+        prev,
+      );
+      if (process.env.SHOT) {
+        await m.locator("#wpTints").scrollIntoViewIfNeeded();
+        await m.screenshot({ path: "/tmp/tint-" + st + ".png" });
+      }
       ok(st + " 預覽換回螢幕 2 的圖", (await im()).includes("tech-circuit"), 0);
       await m.click("#wpTools label >> nth=0");
       c1 = await C();

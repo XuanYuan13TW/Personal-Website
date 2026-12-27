@@ -198,7 +198,7 @@
         ".wp-map div{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.8rem;line-height:1.25;border:2px solid rgba(245,222,179,.45);background:#0d1b2a;color:#F5DEB3;overflow:hidden}",
         ".wp-map b{font-size:1.2rem}",
         ".wp-map div.on{background:#F5DEB3;color:#0D1B2A;border-color:#F5DEB3;font-weight:700}",
-        ".wp-row[hidden],.wp-sec[hidden]{display:none}",
+        "#wpTints .wp-row+.wp-row{margin-top:.6rem}#wpTints b{white-space:nowrap}.wp-row[hidden],.wp-sec[hidden]{display:none}",
         ".wp-tip{font-size:.78rem;color:rgba(255,255,255,.55);margin:.4rem 0 0;line-height:1.6}"
     ].join("");
     document.head.appendChild(css);
@@ -223,19 +223,18 @@
         '<div class="wp-row" id="wpSide" role="group" aria-label="工具位置" style="margin-top:.6rem"><span>位置</span></div>' +
         '<div class="wp-row" style="margin-top:.5rem">為了您的電腦效能著想，不開放顯示秒數。</div>' +
         '</div>' +
-        '<div class="wp-sec" id="wpForSec" hidden><b>下面的圖片和疊色，要設定哪個螢幕</b><div class="wp-row" id="wpFor" role="group" aria-label="要設定哪個螢幕的桌布"></div></div>' +
+        '<div class="wp-sec" id="wpForSec" hidden><b>下面的預覽和桌布圖片，要設定哪個螢幕</b><div class="wp-row" id="wpFor" role="group" aria-label="要設定哪個螢幕的桌布"></div></div>' +
         '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
         '<em data-k="clock" style="left:24%;top:5%;width:24%;height:14%"></em><em data-k="weather" style="left:24%;top:22%;width:24%;height:42%"></em><em data-k="cal" style="left:51%;top:5%;width:27%;height:66%"></em><em data-k="holiday" style="left:51%;top:74%;width:27%;height:14%"></em></div></div>' +
         '<div class="wp-sec"><b>桌布圖片</b><div class="wp-tabs" id="wpTabs"></div><div class="wp-grid" id="wpGrid"></div>' +
         '<div class="wp-state" style="margin-top:.6rem"><button type="button" class="wp-btn" id="wpPick">📁 自訂桌布（選一張圖片）</button><input type="file" id="wpFile" accept="image/*" hidden></div>' +
         '<p class="wp-tip" id="wpMsg" style="color:#ff8a7a"></p>' +
         '</div>' +
-        '<div class="wp-sec"><b>疊色（蓋在桌布和工具中間）</b><div class="wp-row"><span>顏色</span><input type="color" id="wpTint" value="#000000">' +
-        '<span>透明度</span><input type="range" id="wpAlpha" min="0" max="100" step="1" value="0"><output id="wpAlphaTxt">0%</output></div>' +
+        '<div class="wp-sec"><b>疊色（蓋在桌布和工具中間）</b><div id="wpTints"></div>' +
         '<p class="wp-tip">0% 是完全看不到疊色，100% 會整個蓋住桌布。桌布太亮看不清字時，選黑色調到 30～50%。</p></div>' +
         '</div>';
 
-    let tq = 0;   // 疊色拉動時晚一點才存
+    let tq = 0, tnew;   // 疊色拉動時晚一點才存，tnew 是還沒存的顏色和透明度
     const $ = id => mask.querySelector("#" + id);
     let cfg = read(), tab = 0, target = "";   // target：圖片和疊色正在設定哪個螢幕
 
@@ -322,7 +321,7 @@
     // 每個螢幕的圖片和疊色存在 cfg.per[螢幕代號]，沒存過就用共用的那份
     function aim(id) {
         flush(); target = id; cfg = forScr(read(), target);
-        $("wpTint").value = cfg.tint; $("wpAlpha").value = cfg.alpha; $("wpAlphaTxt").textContent = cfg.alpha + "%";
+        tintVals();
         const t = LIB.findIndex(L => L[1].some(([k]) => cfg.img === "lib:" + k));
         if (t >= 0) tab = t;
         grid(); preview();
@@ -341,7 +340,7 @@
     const putPic = ids => pick("pic", ids.length === scrs.length ? ALL : ids.join("|"));
     const picIds = () => scrs.filter(s => s.pic).map(s => s.id);
     function screens(list) {
-        if (!Array.isArray(list) || !list.length) { $("wpScrSec").hidden = true; scr = ""; scrs = []; return; }
+        if (!Array.isArray(list) || !list.length) { $("wpScrSec").hidden = true; if (scr) { scr = ""; scrs = []; tintRows(); } return; }
         const sig = JSON.stringify(list);
         if (sig === scr) return;
         scr = sig; scrs = list;
@@ -356,6 +355,7 @@
         chips($("wpToolScr"), list.map((s, i) => [s.id, name(s, i), s.tool && !all]).concat([[ALL, "全部螢幕", all]]), "radio", id => pick("tool", id));
         // 下面的圖片和疊色是設定哪個螢幕的
         $("wpForSec").hidden = !many;
+        tintRows();
         if (!list.some(s => s.id === target)) aim((list.find(s => s.pic) || list[0]).id);
         chips($("wpFor"), list.map((s, i) => [s.id, name(s, i), s.id === target]), "radio", aim);
         preview();
@@ -412,7 +412,7 @@
 
     function open() {
         cfg = forScr(read(), target);
-        $("wpTint").value = cfg.tint; $("wpAlpha").value = cfg.alpha; $("wpAlphaTxt").textContent = cfg.alpha + "%";
+        tintVals();
         const t = LIB.findIndex(L => L[1].some(([k]) => cfg.img === "lib:" + k));
         if (t >= 0) tab = t;
         grid(); tools(); side(); preview(); state(); findScreens();
@@ -427,13 +427,35 @@
     $("wpReload").onclick = () => { set({ r: Date.now() }); $("wpState").textContent = "已通知桌布重新整理，幾秒後更新"; setTimeout(state, 4000); };
     $("wpPick").onclick = () => $("wpFile").click();
     $("wpFile").onchange = e => { load(e.target.files[0]); e.target.value = ""; };
-    function flush() { if (tq) { clearTimeout(tq); tq = 0; set({ tint: $("wpTint").value, alpha: +$("wpAlpha").value }); } }
-    const tintChange = () => {
-        cfg.tint = $("wpTint").value; cfg.alpha = +$("wpAlpha").value;
-        $("wpAlphaTxt").textContent = cfg.alpha + "%"; preview();
-        clearTimeout(tq); tq = setTimeout(flush, 250);
-    };
-    $("wpTint").oninput = tintChange; $("wpAlpha").oninput = tintChange;
+    function flush() { if (tq) { clearTimeout(tq); tq = 0; set(tnew); } }
+    // 疊色：每個螢幕一列，各存各的。只有一個螢幕就一列，不寫螢幕名稱
+    let rows = [];
+    function tintRows() {
+        flush();
+        const box = $("wpTints"), many = scrs.length > 1;
+        box.innerHTML = "";
+        rows = (many ? scrs : [{}]).map((s, i) => {
+            const d = document.createElement("div"), name = many ? "螢幕 " + (i + 1) : "";
+            d.className = "wp-row";
+            d.innerHTML = (many ? "<b>" + name + "</b>" : "") + '<span>顏色</span><input type="color" aria-label="' + name + '疊色顏色"><span>透明度</span><input type="range" min="0" max="100" step="1" aria-label="' + name + '疊色透明度"><output></output>';
+            const [color, alpha] = d.querySelectorAll("input"), row = { id: s.id, color, alpha, out: d.lastChild };
+            color.oninput = alpha.oninput = () => {
+                const v = { tint: color.value, alpha: +alpha.value };
+                if (row.id && row.id !== target) {   // 預覽跟著換到正在調的螢幕
+                    aim(row.id);
+                    $("wpFor").querySelectorAll("input").forEach((r, n) => { r.checked = n === i; });
+                }
+                show(row, v); Object.assign(cfg, v); preview();
+                tnew = v; clearTimeout(tq); tq = setTimeout(flush, 250);
+            };
+            box.appendChild(d);
+            return row;
+        });
+        tintVals();
+    }
+    const show = (row, v) => { row.color.value = v.tint; row.alpha.value = v.alpha; row.out.textContent = v.alpha + "%"; };
+    function tintVals() { const c = read(); rows.forEach(r => show(r, forScr(c, r.id || target))); }
+    tintRows();
 
     function add() { document.body.appendChild(btn); document.body.appendChild(mask); }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add); else add();
