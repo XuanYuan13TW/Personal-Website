@@ -15,26 +15,24 @@ import (
 )
 
 const (
-	trayClass    = "ZhaiZhaiZai13AudioTray"
-	wmTray       = 0x8000 + 7 // WM_APP+7，圖示被點
-	wmTrayOpen   = 0x8000 + 8 // 別的程序請這裡打開畫面
-	wmTrayQuit   = 0x8000 + 9 // 結束程式
-	runKey       = `Software\Microsoft\Windows\CurrentVersion\Run`
-	approvedKey  = `Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`
-	runName      = "ZhaiZhaiZai13Audio"
-	trayOpen     = 1
-	trayStop     = 2
-	trayAuto     = 3
-	trayExit     = 4
-	trayPick     = 100         // 100 起是推薦和自訂
-	gwlpWndProc  = ^uintptr(3) // -4
-	wmClose      = 0x10
-	wmLButtonUp  = 0x202
-	wmRButtonUp  = 0x205
-	nifAll       = 1 | 2 | 4
-	nifInfo      = 0x10
-	tpmReturnCmd = 0x100
-	tpmRightBtn  = 2
+	trayClass   = "ZhaiZhaiZai13AudioTray"
+	wmTray      = 0x8000 + 7 // WM_APP+7，圖示被點
+	wmTrayOpen  = 0x8000 + 8 // 別的程序請這裡打開畫面
+	wmTrayQuit  = 0x8000 + 9 // 結束程式
+	runKey      = `Software\Microsoft\Windows\CurrentVersion\Run`
+	approvedKey = `Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`
+	runName     = "ZhaiZhaiZai13Audio"
+	trayOpen    = 1
+	trayStop    = 2
+	trayAuto    = 3
+	trayExit    = 4
+	trayPick    = 100         // 100 起是推薦和自訂
+	gwlpWndProc = ^uintptr(3) // -4
+	wmClose     = 0x10
+	wmLButtonUp = 0x202
+	wmRButtonUp = 0x205
+	nifAll      = 1 | 2 | 4
+	nifInfo     = 0x10
 )
 
 var (
@@ -47,10 +45,6 @@ var (
 	procCallWindow      = user32.NewProc("CallWindowProcW")
 	procSetWindowLong   = user32.NewProc("SetWindowLongPtrW")
 	procLoadImage       = user32.NewProc("LoadImageW")
-	procPopupMenu       = user32.NewProc("CreatePopupMenu")
-	procAppendMenu      = user32.NewProc("AppendMenuW")
-	procTrackPopup      = user32.NewProc("TrackPopupMenu")
-	procDestroyMenu     = user32.NewProc("DestroyMenu")
 	procCursorPos       = user32.NewProc("GetCursorPos")
 	procPostMessage     = user32.NewProc("PostMessageW")
 	procPostQuit        = user32.NewProc("PostQuitMessage")
@@ -116,7 +110,7 @@ type tray struct {
 	open    func() // 打開畫面
 	stop    func() // 停止分享麥克風
 	changed func() // 開機啟動改了，通知畫面
-	after   func() // 選單關掉之後
+	pop     *popup // 右鍵的小視窗
 	sharing bool
 	pick    func(key string) // 切換推薦或自訂
 	quick   quickMenu
@@ -183,53 +177,15 @@ func (t *tray) setSharing(on bool) {
 	}
 	setText(t.nid.tip[:], s)
 	t.notify(1, nifAll)
+	if t.pop != nil && t.pop.hwnd != 0 { // 選單開著就跟著更新
+		t.pop.fillMenu()
+	}
 }
 
 func (t *tray) balloon(title, text string) {
 	setText(t.nid.infoTitle[:], title)
 	setText(t.nid.info[:], text)
 	t.notify(1, nifInfo)
-}
-
-func (t *tray) menu() {
-	m, _, _ := procPopupMenu.Call()
-	add := func(flags, id uintptr, text string) {
-		_, _, _ = procAppendMenu.Call(m, flags, id, uintptr(unsafe.Pointer(utf16(text))))
-	}
-	add(0, trayOpen, "打開十三震天響")
-	for i, it := range t.quick.Items {
-		if i == 0 || strings.HasPrefix(it.Key, "s") && !strings.HasPrefix(t.quick.Items[i-1].Key, "s") {
-			add(0x800, 0, "")
-		}
-		flag, name := uintptr(0), strings.ReplaceAll(it.Name, "&", "&&")
-		if it.Cfg == "" {
-			flag, name = 1, name+"（空的）"
-		} else if it.Key == t.quick.Now {
-			flag = 8
-		}
-		add(flag, uintptr(trayPick+i), name)
-	}
-	add(0x800, 0, "")
-	if t.sharing {
-		add(0, trayStop, "停止把電腦聲音放進麥克風")
-	}
-	auto, chk := autoStart(), uintptr(0)
-	if auto {
-		chk = 8
-	}
-	add(chk, trayAuto, "開機時自動啟動")
-	add(0x800, 0, "")
-	add(0, trayExit, "結束")
-	var pt struct{ x, y int32 }
-	_, _, _ = procCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
-	_, _, _ = procForeground.Call(t.hwnd) // 沒有這行，點別的地方選單不會收起來
-	cmd, _, _ := procTrackPopup.Call(m, tpmReturnCmd|tpmRightBtn, uintptr(pt.x), uintptr(pt.y), 0, t.hwnd, 0)
-	_, _, _ = procPostMessage.Call(t.hwnd, 0, 0, 0)
-	_, _, _ = procDestroyMenu.Call(m)
-	t.do(cmd, auto)
-	if t.after != nil {
-		t.after()
-	}
 }
 
 func (t *tray) do(cmd uintptr, auto bool) {
@@ -259,6 +215,7 @@ func (t *tray) do(cmd uintptr, auto bool) {
 func newTray(open func()) *tray {
 	t := &tray{open: open}
 	t.pick = t.pickQuiet
+	t.pop = newPopup(t)
 	if b, err := os.ReadFile(quickPath()); err == nil {
 		_ = json.Unmarshal(b, &t.quick)
 	}
@@ -271,7 +228,7 @@ func newTray(open func()) *tray {
 			case wmLButtonUp:
 				t.open()
 			case wmRButtonUp:
-				t.menu()
+				t.pop.show()
 			}
 			return 0
 		case msg == wmTrayOpen:
@@ -382,6 +339,14 @@ func refreshIcons() {
 		_, _, _ = changed.Call(0x8000000, 0x1000, 0, 0) // 圖示重讀
 		_ = exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "ie4uinit.exe"), "-show").Run()
 	}()
+}
+
+// 請正在執行的那一個結束
+func quitExisting() {
+	name := uintptr(unsafe.Pointer(utf16(trayClass)))
+	if h, _, _ := procFindWindow.Call(name, name); h != 0 {
+		_, _, _ = procPostMessage.Call(h, wmTrayQuit, 0, 0)
+	}
 }
 
 // 第一次收到右下角時說一聲

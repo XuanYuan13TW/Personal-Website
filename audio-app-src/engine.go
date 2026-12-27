@@ -112,6 +112,9 @@ func readState() state {
 	s := state{Busy: job.busy, Step: job.step, Pct: job.pct, Err: job.err}
 	job.Unlock()
 	s.Ver = appVersionName
+	if trial != "" {
+		s.Ver = strings.Replace(s.Ver, "測試版", "試用版", 1)
+	}
 	s.Supported = nativeX64()
 	dir := engineDir()
 	s.Engine = dir != ""

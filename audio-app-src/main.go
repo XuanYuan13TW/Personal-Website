@@ -46,6 +46,9 @@ var (
 	procMetrics    = user32.NewProc("GetSystemMetrics")
 )
 
+// 試用版建置時用 -X main.trial=1 打開。試用版不改 downloads/version.json，確認後才上市
+var trial string
+
 func utf16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
 func itoa(i int) string      { return strconv.Itoa(i) }
 
@@ -79,7 +82,11 @@ func main() {
 		if reopen { // 更新後重開：等舊的關掉
 			m = waitMutexGone(m)
 		}
-		if m == 0 || !reopen {
+		if trial != "" && !reopen { // 試用版：請正式版先關掉，不用自己去按結束
+			quitExisting()
+			m = waitMutexGone(m)
+		}
+		if m == 0 || !reopen && trial == "" {
 			if !hidden {
 				showExisting()
 			}
@@ -143,7 +150,6 @@ func main() {
 			t.open()
 		}
 	}
-	t.after = func() { v.Dispatch(func() {}) } // 選單開著時漏接的工作補做
 	catchClose(hwnd, func() {
 		_, _, _ = procShowWindow.Call(hwnd, 0)
 		v.Eval("window.azShown && azShown(false)")

@@ -6,6 +6,8 @@ Windows 獨立程式，調整整台電腦的聲音。下載檔是 `downloads/十
 - 聲音：由 [Equalizer APO](https://sourceforge.net/projects/equalizerapo/)（GPLv2）處理。第一次使用時從官方網站下載、核對 SHA-256 再安裝，沒有包在 exe 裡
 - `dsp/zz13dyn.c`：音量拉平、音量加大、防破音，做成 Equalizer APO 能載入的 VST 2 元件
 - 把電腦聲音放進麥克風：`mic.go` 用 Windows 的程式錄音（process loopback，Windows 10 2004 起）錄聲音，經 `C:\ProgramData\ZhaiZhaiZai13Audio\mic.bin` 的共用記憶體（`micring.go`）交給麥克風端的元件 `dsp/zz13mic.c` 混進去。不用虛擬音效卡。`apps.go` 列出開著的程式
+- 右鍵的小視窗（選單加混音）：`popup.go`
+- 試用版：建置時 `-ldflags` 多加 `-X main.trial=1`，輸出成 `downloads/十三震天響_試用.exe`，不改 version.json。確認後才建正式檔
 - 右下角圖示和開機啟動：`tray.go`，開機啟動用 `--tray`，點了圖示才建立畫面
 - 音量混合器：`mixer.go`，調的是 Windows 內建音量混合器的同一組數值
 - 設定寫在 Equalizer APO 的 `config\zz13-audio.txt`，`config.txt` 只留一行 Include。使用者原本有自己的設定時會先問，同意後備份成 `config.zz13-backup.txt`
