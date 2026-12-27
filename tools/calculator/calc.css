@@ -7,7 +7,8 @@ main.calc[data-view="date"], main.calc[data-view="conv"] { max-width: 760px; }
 .calc button small { display: block; font-size: .68rem; line-height: 1.25; color: var(--text); opacity: .85; font-weight: 400; font-family: Arial, "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
 .c-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .c-head h1 { flex: 1; margin: 0; font-size: 1.5rem; }
-.c-trial { margin-left: .6rem; padding: .1rem .45rem; border: 1px solid var(--accent); font-size: .8rem; vertical-align: middle; letter-spacing: 0; }
+.c-credit { margin: 18px 0 0; }
+.c-credit a { color: var(--accent); }
 .c-ico { min-width: 44px; height: 40px; padding: 0 10px; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
 .c-body { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .c-main { position: relative; min-width: 0; }
@@ -169,5 +170,5 @@ main.calc[data-view="date"], main.calc[data-view="conv"] { max-width: 760px; }
   body { padding: 0 8px 24px; }
   .top-nav { margin: 0 -8px 12px; }
 }
-@media (max-width: 360px) { .c-head h1 { font-size: 1.15rem; } .c-trial { margin-left: .3rem; font-size: .7rem; } .c-modes button { padding: 7px 6px; } .mem button { font-size: .85rem; } .calc .mem button small { font-size: .6rem; } .bar button { font-size: .8rem; padding: 4px 5px; } }
+@media (max-width: 360px) { .c-head h1 { font-size: 1.15rem; } .c-modes button { padding: 7px 6px; } .mem button { font-size: .85rem; } .calc .mem button small { font-size: .6rem; } .bar button { font-size: .8rem; padding: 4px 5px; } }
 @media (prefers-reduced-motion: reduce) { .pad button { transform: none !important; } }

@@ -4,12 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="標準、科學、繪圖、程式設計人員計算機，加上日期計算、匯率和單位換算。">
-  <!-- 試用中：還沒放進正式首頁和十三工具包，上市時拿掉下一行和標題旁的「試用」 -->
-  <meta name="robots" content="noindex">
   <title>計算機 — 宅宅仔十三</title>
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
-  <link rel="stylesheet" href="calc.css?v=1">
+  <link rel="stylesheet" href="calc.css?v=2">
   <script src="../../js/theme.js?v=20261225f"></script>
 </head>
 <body>
@@ -20,7 +18,7 @@
   <main class="wide calc" id="calc">
     <header class="c-head">
       <button type="button" class="c-ico" id="menuBtn" aria-label="切換計算機種類" aria-expanded="false" aria-controls="modes">☰</button>
-      <h1><span id="modeName">標準</span><small class="c-trial">試用</small></h1>
+      <h1><span id="modeName">標準</span></h1>
       <button type="button" class="c-ico wide-hide" id="histBtn" aria-expanded="false" aria-controls="side">紀錄</button>
     </header>
     <div class="c-body">
@@ -117,6 +115,7 @@
         <div id="sideList"></div>
       </aside>
     </div>
+    <p class="muted small c-credit">計算核心：<a href="https://github.com/MikeMcl/decimal.js" target="_blank" rel="noopener">decimal.js</a> © 2025 Michael Mclaughlin，<a href="vendor/decimal-LICENCE.txt">MIT 授權</a>。匯率來源：<a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">ExchangeRate-API</a>。</p>
   </main>
   <div class="toast" id="toast" role="status"></div>
   <script src="vendor/decimal.min.js?v=1"></script>
