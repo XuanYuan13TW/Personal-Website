@@ -11,7 +11,7 @@
 | `*.html` | 網站頁面。`index.html` 是首頁，`toolkit.html` 是十三工具包，`widget.html` 是電腦版的桌面精靈 |
 | `tools/` | 十三工具包裡的工具，一個資料夾一個工具，大多自己一頁寫完 |
 | `js/`、`css/`、`styles.css` | 多頁共用的程式和樣式 |
-| `js/home/`、`css/home*.css` | 首頁的程式和樣式，一個功能一個檔。目前只有試用頁 `home-trial.html` 用到，正式首頁還是寫在 `index.html` 裡 |
+| `js/home/`、`css/home*.css` | 首頁的程式和樣式，一個功能一個檔 |
 | `data/` | 天氣和油價，GitHub 每 20 分鐘自動更新（`.github/`），不要手改 |
 | `desktop-app-src/` | 宅十三助手電腦版（Go）。說明在裡面的 README |
 | `android-app-src/` | 宅十三助手手機版（Java）。說明在裡面的 README |
@@ -35,7 +35,7 @@
 |---|---|
 | 導覽列選單 | 改 `scripts/nav.html`，再跑 `python3 scripts/nav.py`，會套到全部頁面 |
 | 國定假日（每年公告後） | 改 `js/tw-holidays.js`。首頁、精靈、工作日計算器、手機小工具都讀這份，手機版要重新建置 |
-| 節日名稱 | 改 `js/festivals.js`，手機版建置時會讀。`index.html` 裡還有一份，首頁換成拆檔版之前兩邊都要改 |
+| 節日名稱 | 改 `js/festivals.js`，手機版建置時會讀同一份，要重新建置 |
 | 共用的 CSS 或 JS | 改完跑 `python3 scripts/bump.py 版本號 檔案`，不然使用者會看到舊的 |
 | 一般風格的背景圖形、卡片框線 | 改 `scripts/shape_css.py` 再跑一次，不要直接改 `css/shape.css` |
 | 農曆 | 表格由 `scripts/lunar_table.js` 產生，`js/lunar.js` 和手機版 `Lunar.java` 各一份，要一起改 |
@@ -51,7 +51,7 @@
 
 ## 發布流程
 
-1. 先做試用版，不動正式的檔案和下載連結。網頁另存一頁，例如 `home-trial.html`。電腦版另存 `_試用.exe`，做法在 `desktop-app-src/trial.go` 的開頭。
+1. 先做試用版，不動正式的檔案和下載連結。網頁另存一頁，例如 `trial.html`。電腦版另存 `_試用.exe`，做法在 `desktop-app-src/trial.go` 的開頭。
 2. 跑測試。
 3. 站長確認沒問題，才換掉正式檔案。程式要一起改版本號和 `downloads/version.json`。
 4. 刪掉試用檔。

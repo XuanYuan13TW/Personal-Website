@@ -13,7 +13,7 @@
 
     node tests/run.js                              # 全部，約 3 分鐘
     node tests/run.js 首頁 筆記                     # 檔名有這些字的
-    PAGE=home-trial.html node tests/run.js 首頁     # 用試用頁代替首頁來測
+    PAGE=trial.html      node tests/run.js 首頁     # 用試用頁代替首頁來測
     STY=normal node tests/run.js                   # 指定風格：normal 一般、pixel 像素
 
 會自己開本機伺服器（埠號 8813），結果和截圖放在系統暫存資料夾的 `zz13-tests/`。
