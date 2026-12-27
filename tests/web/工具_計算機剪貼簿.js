@@ -1,0 +1,7 @@
+// 計算機存到剪貼簿的內容：只有算式，「= 結果」在下一行。上市後把 T 改成 calculator
+const fs=require('fs'),vm=require('vm'),d=require('path').join(__dirname,'../../tools/'),T='calculator-trial';
+vm.runInThisContext(fs.readFileSync(d+'calculator/vendor/decimal.min.js','utf8'));vm.runInThisContext(fs.readFileSync(d+T+'/engine.js','utf8'));let bad=0;
+const P=(c,s)=>{for(const k of s.split(' ')){if(!k)continue;if(/^[\d.]+$/.test(k))for(const x of k)x==='.'?c.point():c.digit(x);else if(k==='=')c.eq();else if(k==='(')c.open();else if(k===')')c.close();else if(k==='%')c.percent();else if(c.K.bin[k])c.op(k);else c.unary(k)}};
+const t=(kd,s,e,r)=>{const c=new ZZCalc.Calc(kd);let h=0;c.onHistory=()=>h++;P(c,s);const b=[c.line,c.display,h,c.frames.length,c.have].join('|'),p=c.peek(),a=[c.line,c.display,h,c.frames.length,c.have].join('|');const g=p.expr+'|'+p.result;if(a!==b||p.expr!==e||p.result!==r){bad++;console.log('XX',s,g,'want',e+'|'+r,a===b)}};
+t('std','8 + 3 + 3','8 + 3 + 3','14');t('std','8 + 3 + 3 =','8 + 3 + 3','14');t('std','8 + 3 +','8 + 3','11');t('std','2 * ( 3 + 4','2 × (3 + 4)','14');t('std','2 * (','2','2');t('std','2 * ( 3 +','2 × (3)','6');t('std','( 1 + 2 ) *','(1 + 2)','3');t('std','5','5','5');t('std','','0','0');t('std','1 + 2 = 5','5','5');t('std','5 / 0 =','5 ÷ 0','無法除以零');t('std','5 / 0','5 ÷ 0','無法除以零');t('std','9 sqrt','√(9)','3');t('std','1 + 9 sqrt +','1 + √(9)','4');t('sci','30 sin','sin(30°)','0.5');t('prog','7 / 2','7 ÷ 2','3');t('std','8 + 3 = =','11 + 3','14');t('std','200 + 10 %','200 + 20','220');
+if(!bad)console.log('OK');process.exit(bad?1:0);

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="標準、科學、繪圖、程式設計人員計算機，加上日期計算、匯率和單位換算。">
+  <!-- 試用頁：只有 app.js、engine.js、graph.js 不同，其他檔案共用 ../calculator/ -->
+  <meta name="robots" content="noindex">
+  <title>計算機 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <link rel="stylesheet" href="../calculator/calc.css?v=3">
+  <script src="../../js/theme.js?v=20261225f"></script>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main class="wide calc" id="calc">
+    <header class="c-head">
+      <button type="button" class="c-ico" id="menuBtn" aria-label="切換計算機種類" aria-expanded="false" aria-controls="modes">☰</button>
+      <h1><span id="modeName">標準</span><small class="muted small" style="margin-left:.6rem">試用</small></h1>
+      <button type="button" class="c-ico wide-hide" id="histBtn" aria-expanded="false" aria-controls="side">紀錄</button>
+    </header>
+    <div class="c-body">
+      <nav class="c-modes" id="modes" aria-label="計算機種類"></nav>
+      <div class="c-main">
+        <!-- 標準、科學、程式設計人員 -->
+        <section class="v" id="vCalc" hidden>
+          <div class="screen" id="screen">
+            <div class="line" id="line" aria-label="算式"><span></span></div>
+            <div class="disp" id="disp" role="status" aria-live="polite" aria-label="結果">0</div>
+          </div>
+          <div class="bases" id="bases" role="group" aria-label="進位" hidden></div>
+          <div class="bar" id="sciBar" hidden>
+            <button type="button" id="angBtn" title="切換角度單位">DEG<small>角度</small></button>
+            <button type="button" id="feBtn" aria-pressed="false" title="用科學記號顯示">F-E<small>科學記號</small></button>
+            <button type="button" data-pop="trig" aria-expanded="false">三角函數 ▾</button>
+            <button type="button" data-pop="func" aria-expanded="false">函數 ▾</button>
+          </div>
+          <div class="bar" id="progBar" hidden>
+            <button type="button" id="padBtn" aria-pressed="false">切換位元</button>
+            <button type="button" id="sizeBtn" title="切換字組大小">QWORD</button>
+            <button type="button" data-pop="bitw" aria-expanded="false">位元運算 ▾</button>
+            <button type="button" data-pop="shift" aria-expanded="false">移位 ▾</button>
+          </div>
+          <div class="pop" id="pop" hidden></div>
+          <div class="mem" id="mem" role="group" aria-label="記憶"></div>
+          <div class="pad" id="pad"></div>
+          <div class="bits" id="bitsPad" hidden></div>
+        </section>
+
+        <!-- 繪圖 -->
+        <section class="v" id="vGraph" hidden>
+          <div class="g-wrap">
+            <div class="g-plot" id="gPlot">
+              <canvas id="gCv" tabindex="0" aria-label="函數圖。方向鍵移動，加減鍵縮放"></canvas>
+              <div class="g-tools">
+                <button type="button" id="gIn" aria-label="放大" title="放大">+</button>
+                <button type="button" id="gOut" aria-label="縮小" title="縮小">−</button>
+                <button type="button" id="gFit" aria-label="回到原點" title="回到原點">⌂</button>
+              </div>
+              <div class="g-tip" id="gTip" hidden></div>
+            </div>
+            <div class="g-side">
+              <div class="bar">
+                <button type="button" id="gOptBtn" aria-expanded="false">圖表設定</button>
+                <button type="button" id="gSave">只存圖表</button>
+              </div>
+              <div class="g-opt" id="gOpt" hidden></div>
+              <div id="gEqs"></div>
+              <button type="button" class="btn small" id="gAdd">＋ 新增函數</button>
+              <div id="gVars"></div>
+              <div class="g-ana" id="gAna" hidden></div>
+            </div>
+          </div>
+          <div class="pad g-pad" id="gPad"></div>
+        </section>
+
+        <!-- 日期計算 -->
+        <section class="v" id="vDate" hidden>
+          <label for="dMode">要算什麼</label>
+          <select id="dMode"><option value="diff">兩個日期相差多久</option><option value="add">某一天加上或減去幾天</option></select>
+          <div id="dDiff">
+            <label for="d1">從</label><input type="date" id="d1" min="1601-01-01" max="9999-12-31">
+            <label for="d2">到</label><input type="date" id="d2" min="1601-01-01" max="9999-12-31">
+          </div>
+          <div id="dAdd" hidden>
+            <label for="d3">從</label><input type="date" id="d3" min="1601-01-01" max="9999-12-31">
+            <div class="row d-op" role="radiogroup" aria-label="加上或減去">
+              <label><input type="radio" name="dOp" value="1" checked> 加上</label><label><input type="radio" name="dOp" value="-1"> 減去</label>
+            </div>
+            <div class="row d-num">
+              <div><label for="dY">年</label><input type="number" id="dY" min="0" max="999" value="0" inputmode="numeric"></div>
+              <div><label for="dM">月</label><input type="number" id="dM" min="0" max="999" value="0" inputmode="numeric"></div>
+              <div><label for="dD">天</label><input type="number" id="dD" min="0" max="99999" value="0" inputmode="numeric"></div>
+            </div>
+          </div>
+          <div class="result" id="dOut" role="status" aria-live="polite"></div>
+          <p class="muted small d-note">要跳過假日，用<a href="../workday-calculator/index.html">工作天計算器</a>。</p>
+        </section>
+
+        <!-- 轉換器 -->
+        <section class="v" id="vConv" hidden>
+          <div class="cv-box" id="cvBox0"><button type="button" class="cv-num" id="cvN0"></button><select id="cvU0" aria-label="單位一"></select></div>
+          <button type="button" class="btn small cv-swap" id="cvSwap">⇅ 對調</button>
+          <div class="cv-box" id="cvBox1"><button type="button" class="cv-num" id="cvN1"></button><select id="cvU1" aria-label="單位二"></select></div>
+          <p class="cv-about" id="cvAbout"></p>
+          <div class="cv-fx" id="cvFx" hidden><span id="cvFxTxt" class="muted small"></span> <button type="button" class="btn small" id="cvFxBtn">更新匯率</button></div>
+          <div class="pad cv-pad" id="cvPad"></div>
+          <details class="cv-all"><summary>換算成全部單位</summary><table><tbody id="cvAll"></tbody></table></details>
+        </section>
+      </div>
+      <aside class="c-side" id="side" aria-label="紀錄和記憶">
+        <div class="tabs" role="tablist"><button type="button" class="tab" id="tabH" role="tab">歷程紀錄</button><button type="button" class="tab" id="tabM" role="tab">記憶</button><button type="button" class="tab side-x" id="sideX">關閉</button></div>
+        <div id="sideList"></div>
+      </aside>
+    </div>
+    <div class="bar c-save">
+      <button type="button" id="savePic">存成圖片</button>
+      <button type="button" id="saveTxt" title="把算式和結果複製到剪貼簿">存成文字（剪貼簿）</button>
+    </div>
+    <p class="muted small c-credit">計算核心：<a href="https://github.com/MikeMcl/decimal.js" target="_blank" rel="noopener">decimal.js</a> © 2025 Michael Mclaughlin，<a href="../calculator/vendor/decimal-LICENCE.txt">MIT 授權</a>。匯率來源：<a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">ExchangeRate-API</a>。</p>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="../calculator/vendor/decimal.min.js?v=1"></script>
+  <script src="engine.js?v=2"></script>
+  <script src="../calculator/units.js?v=1"></script>
+  <script src="../calculator/graph-math.js?v=1"></script>
+  <script src="../../js/ask.js?v=20261225a"></script>
+  <script src="../../js/app-bridge.js?v=20261225a"></script>
+  <script src="graph.js?v=2"></script>
+  <script src="../calculator/export.js?v=1"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
