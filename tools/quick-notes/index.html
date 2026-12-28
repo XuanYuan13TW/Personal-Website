@@ -415,27 +415,32 @@
     window.addEventListener("resize", () => { sizePaper(); if (note) checkFull(); });
 
     // 手機打開鍵盤時，系統會把輸入框整個捲進畫面。輸入框跟紙一樣高，畫面就會衝到最下面。
-    // 所以點了之後 1.5 秒內，輸入框先縮到游標那一行，下面的字由 ghost 照原樣補上，系統就沒有理由捲。
-    // 游標會被鍵盤擋住時才往上捲到剛好看得到。手指一碰畫面就恢復原狀
+    // 所以點了之後 1.5 秒內，輸入框先縮到只剩游標那一行，其他的字由 ghost 照原樣補上，系統就沒有理由捲。
+    // 游標會被鍵盤擋住時才往上捲，輸入框離鍵盤要留一段：貼齊鍵盤會被當成沒完整露出來，整頁又會抽動（2026-12-28 錄影）
+    // 手指一碰畫面就恢復原狀
     if (matchMedia("(pointer: coarse)").matches) {
-      const GAP = 24;   // 游標下面留一點空間
+      const GAP = 28;   // 游標下面到鍵盤留的空間
       let y0 = 0, until = 0, timer = 0, touching = false;
       const ghost = document.createElement("div"), mark = document.createElement("span"), cs = getComputedStyle(ta);
       ghost.setAttribute("aria-hidden", "true");
       ghost.style.cssText = "position:absolute;left:0;top:0;width:100%;visibility:hidden;pointer-events:none;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;padding:var(--pad);line-height:var(--lh);font-size:var(--fs);font-family:" + cs.fontFamily + ";letter-spacing:" + cs.letterSpacing;
       paper.insertBefore(ghost, ta);
-      const free = () => { until = 0; clearTimeout(timer); ta.style.height = ""; ghost.style.visibility = "hidden"; ghost.textContent = ""; };
+      const full = () => { ta.style.top = ta.style.height = ta.style.paddingTop = ta.style.paddingBottom = ""; ta.scrollTop = 0; ghost.style.visibility = "hidden"; };
+      const free = () => { until = 0; clearTimeout(timer); full(); ghost.textContent = ""; };
       const keep = () => {
         if (Date.now() > until || document.activeElement !== ta) return;
         const at = ta.selectionEnd;
         ghost.textContent = ""; ghost.append(ta.value.slice(0, at), mark, ta.value.slice(at) + "\u200b");
-        const low = mark.offsetTop + mark.offsetHeight + GAP;   // 游標底部加空間，從紙的上緣算
+        const pad = parseFloat(getComputedStyle(ghost).paddingTop), text = ghost.clientHeight - 2 * pad;
+        const skip = Math.max(0, Math.floor(mark.offsetTop - pad) - 2), tall = Math.min(Math.ceil(mark.offsetHeight) + 6, text - skip);   // 游標那一行上面有多高、這一行多高
+        const top = pad + skip, low = top + tall;   // 從紙的上緣算
         if (low < paper.clientHeight) {
-          ta.style.height = low + "px"; ta.scrollTop = 0;
-          ghost.style.color = cs.color; ghost.style.clipPath = "inset(" + low + "px 0 0 0)"; ghost.style.visibility = "visible";
-        } else { ta.style.height = ""; ghost.style.visibility = "hidden"; }
+          ta.style.paddingTop = ta.style.paddingBottom = 0; ta.style.top = top + "px"; ta.style.height = tall + "px"; ta.scrollTop = skip;
+          ghost.style.color = cs.color; ghost.style.visibility = "visible";
+          ghost.style.clipPath = "polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,0 " + top + "px,100% " + top + "px,100% " + low + "px,0 " + low + "px,0 " + top + "px)";
+        } else full();
         const vv = window.visualViewport, h = vv ? Math.min(innerHeight, vv.height) : innerHeight;
-        const y = Math.max(y0, paper.getBoundingClientRect().top + scrollY + low - h);
+        const y = Math.max(y0, paper.getBoundingClientRect().top + scrollY + low - 3 + GAP - h);
         if (Math.abs(scrollY - y) > 1) scrollTo(0, y);
       };
       const hold = () => { until = Date.now() + 1500; clearTimeout(timer); timer = setTimeout(free, 1500); keep(); };
