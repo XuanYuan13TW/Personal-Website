@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -41,7 +42,7 @@ const (
 	tempTask    = `ZhaiZhaiZai13\CpuTemp`
 	tempExe     = "cputemp.exe"
 	tempShmName = `Local\ZhaiZhaiZai13CpuTemp1`
-	fanShmName  = `Local\ZhaiZhaiZai13Fan2` // 內容有改就換號碼，舊的小程式才認得出來
+	fanShmName  = `Local\ZhaiZhaiZai13Fan3` // 內容有改就換號碼，舊的小程式才認得出來
 	tempWant    = "ZhaiZhaiZai13MonWant"    // 有人在看監控時拿著這個記號
 )
 
@@ -111,6 +112,8 @@ var (
 	tempFirstAt time.Time
 	fanView     *fanShm
 	fanFirstAt  time.Time
+	fanLast     fanState
+	fanMu       sync.Mutex // 電腦監控頁每秒來讀一次，跟主要的讀取不同執行緒
 )
 
 func openShm[T any](name string) *T {
@@ -127,6 +130,8 @@ func openShm[T any](name string) *T {
 }
 
 func closeTempShm() {
+	fanMu.Lock()
+	defer fanMu.Unlock()
 	if tempView != nil {
 		_ = windows.UnmapViewOfFile(uintptr(unsafe.Pointer(tempView)))
 		tempView = nil
@@ -139,6 +144,23 @@ func closeTempShm() {
 
 // 在 readCPUTemp 之後叫，小程式有沒有在跑看那邊
 func readFans(t tempState) fanState {
+	fanMu.Lock()
+	defer fanMu.Unlock()
+	fanLast = findFans(t)
+	return fanLast
+}
+
+// 風扇轉速變得快，電腦監控頁每秒要一次最新的數字
+func liveFans() fanState {
+	fanMu.Lock()
+	defer fanMu.Unlock()
+	if fanLast.State == "on" && fanView != nil {
+		return fanList()
+	}
+	return fanLast
+}
+
+func findFans(t tempState) fanState {
 	if t.State == "off" || t.State == "working" || t.State == "starting" {
 		fanFirstAt = time.Time{}
 		return fanState{State: t.State}
@@ -159,8 +181,7 @@ func readFans(t tempState) fanState {
 		return fanState{State: "old"}
 	}
 	fanFirstAt = time.Time{}
-	state := atomic.LoadUint64(&fanView.state)
-	switch state {
+	switch atomic.LoadUint64(&fanView.state) {
 	case 1, 4:
 	case 3:
 		return fanState{State: "laptop"}
@@ -169,6 +190,11 @@ func readFans(t tempState) fanState {
 	default:
 		return fanState{State: "starting"}
 	}
+	return fanList()
+}
+
+func fanList() fanState {
+	state := atomic.LoadUint64(&fanView.state)
 	out := fanState{State: "on", Laptop: state == 4, List: []monFan{}}
 	for i := range fanView.rpm {
 		if v := atomic.LoadUint64(&fanView.rpm[i]); v > 0 {
@@ -654,9 +680,11 @@ func runCPUTemp() {
 			atomic.StoreUint64(&shm.fail, 0)
 		}
 		atomic.StoreUint64(&shm.alive, nowSec())
-		if fail != 1 { // 1 是驅動打不開
-			fan.step()
+		for i := time.Duration(0); i < monStep; i += time.Second { // 風扇每秒讀一次
+			if fail != 1 { // 1 是驅動打不開
+				fan.step()
+			}
+			time.Sleep(time.Second)
 		}
-		time.Sleep(monStep)
 	}
 }

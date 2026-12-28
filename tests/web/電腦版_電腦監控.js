@@ -24,6 +24,7 @@ const SNAP = {
       if (extra) localStorage.zzWallCfg = JSON.stringify(extra);
       window.__s = snap; window.__n = 0; window.__full = [];
       if (wall === "old") { window.__zzWallpaper = true; return; }
+      window.zzFans = async () => JSON.parse(JSON.stringify(window.__s.fans));
       window.zzMon = async f => { window.__n++; window.__full.push(f); return JSON.parse(JSON.stringify(window.__s)); };
       if (wall) window.__zzWallpaper = true;
       else {
@@ -141,6 +142,8 @@ const SNAP = {
       ok(T + "主機板風扇", [await list(), await p.locator("#fanUp").count()], [["主機板風扇接頭 1停轉", "主機板風扇接頭 2（多半是 CPU）1,234 轉"], 0]);
       await fan({ fans: { state: "on", laptop: true, list: [{ no: 1, name: "CPU 風扇", rpm: 2450, cpu: false }, { no: 2, name: "顯示卡風扇", rpm: 0, cpu: false }] } });
       ok(T + "筆電風扇", [await list(), await p.locator("#fanNote").textContent()], [["CPU 風扇2,450 轉", "顯示卡風扇停轉"], "轉速是每分鐘幾轉。"]);
+      await p.evaluate(() => { window.__s.fans.list[0].rpm = 2600; }); await p.waitForTimeout(1300);
+      ok(T + "風扇每秒更新", (await list())[0], "CPU 風扇2,600 轉");
       ok(T + "主機板", [await p.locator("#board").textContent(), await p.locator("#boardMore li").allTextContents()], [SNAP.board, ["版本Rev X.0x", "BIOSAmerican Megatrends Inc. 3607・2024/03/18"]]);
       ok(T + "其他配置", await p.locator("#rest li").allTextContents(), ["作業系統Windows 11 Pro 25H2", "螢幕 1DELL U2722D・2560 × 1440・27 吋", "螢幕 2<img src=x>・1920 × 1080", "網路卡 1Realtek PCIe 2.5GbE Family Controller", "網路卡 2Intel(R) Wi-Fi 6 AX200 160MHz", "音效Realtek(R) Audio"]);
       ok(T + "風扇和配置沒有左右捲動", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
