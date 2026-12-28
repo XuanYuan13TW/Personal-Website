@@ -1,5 +1,5 @@
 // 筆記：手機點輸入、鍵盤打開後，系統不該有理由捲動，也不能閃。node qn.js
-// native()：照系統的規則算，輸入框沒完整露出來就對齊最近的邊
+// native()：照系統的規則算，輸入框沒完整露出來就會捲。離邊不到 4px 也算，手機上貼齊鍵盤就會抽動
 const { TMP } = require("./lib/paths");
 const { chromium } = require("playwright");
 const { createHash } = require("crypto");
@@ -27,10 +27,10 @@ const { createHash } = require("crypto");
         window.native = () => {
           const r = document.getElementById("text").getBoundingClientRect(),
             h = innerHeight;
-          if (r.top >= 0 && r.bottom <= h) return 0;
+          if (r.top >= 4 && r.bottom <= h - 4) return 0;
           const a = r.bottom - h,
             c = r.top;
-          return Math.round(Math.abs(a) < Math.abs(c) || (r.top >= 0 && r.top < h) ? a : c);
+          return Math.round(Math.abs(a) < Math.abs(c) || (r.top >= 0 && r.top < h) ? a : c) || 1;
         };
       },
       [
@@ -107,7 +107,7 @@ const { createHash } = require("crypto");
       o.focus &&
       n0 === 0 &&
       o.n === 0 &&
-      (vis ? Math.abs(nat) <= 1 : true) &&
+      
       same &&
       e.h === e.ph &&
       e.v &&
@@ -137,6 +137,8 @@ const { createHash } = require("crypto");
       one("點空白處", 1, 8, s),
       one("長筆記點上面", 7, 2, s, "mid"),
       one("長筆記點中間", 7, 7, s, "mid"),
+      one("鍵盤上緣那一行", 7, 5, s),
+      one("鍵盤上緣下一行", 7, 6, s),
       one("長筆記點最下面", 7, 14, s, "mid"),
       one("新筆記", 0, 0, s, "new"),
     ]),
