@@ -5,6 +5,8 @@ package main
 import (
 	"encoding/binary"
 	"math"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -170,4 +172,94 @@ func watts(unit, e0, e1 uint64, sec float64) (float64, bool) {
 	}
 	w := float64(uint32(e1)-uint32(e0)) / float64(uint64(1)<<(unit>>8&0x1F)) / sec
 	return w, w > 0 && w < 2000
+}
+
+// ---------- 各程式的用量（作者 2026-12-28 要求） ----------
+
+// 某個程序到目前為止的累計
+type procRaw struct {
+	name   string // 小寫檔名
+	parent uint32
+	born   int64  // 開啟時間。編號會重複使用，開啟時間一樣才是同一個
+	cpu    int64  // 用掉的 CPU 時間，單位 100 奈秒
+	mem    uint64 // 目前的私人記憶體
+	io     uint64 // 讀加寫的位元組
+}
+
+type monProc struct {
+	Exe  string  `json:"exe"`
+	Name string  `json:"name"`
+	N    int     `json:"n"` // 幾個程序合成這一列
+	CPU  float64 `json:"cpu"`
+	GPU  float64 `json:"gpu"`
+	MB   int     `json:"mb"`
+	IO   float64 `json:"io"` // 每秒位元組
+}
+
+// 每個程序在每個顯示卡引擎的用量
+func gpuByPid(names []string, vals []float64) map[uint32]map[string]float64 {
+	out := map[uint32]map[string]float64{}
+	for i, n := range names {
+		pid, eng, ok := strings.Cut(strings.TrimPrefix(n, "pid_"), "_luid_")
+		id, err := strconv.ParseUint(pid, 10, 32)
+		if !ok || err != nil || math.IsNaN(vals[i]) || vals[i] <= 0 {
+			continue
+		}
+		if out[uint32(id)] == nil {
+			out[uint32(id)] = map[string]float64{}
+		}
+		out[uint32(id)][eng] += vals[i]
+	}
+	return out
+}
+
+// 兩次累計相減，同名程式合成一列。網頁引擎 msedgewebview2 算在開它的程式
+func procUse(prev, cur map[uint32]procRaw, sec float64, threads int, gpu map[uint32]map[string]float64) []monProc {
+	const web = "msedgewebview2.exe"
+	owner := func(pid uint32) string {
+		p := cur[pid]
+		for i := 0; i < 8 && p.name == web; i++ {
+			up, ok := cur[p.parent]
+			if !ok || up.born > p.born { // 開它的程式已經關了，編號換了別人用
+				return web
+			}
+			p = up
+		}
+		return p.name
+	}
+	by, eng := map[string]*monProc{}, map[string]map[string]float64{}
+	mem := map[string]uint64{}
+	for pid, c := range cur {
+		if pid == 0 { // 閒置
+			continue
+		}
+		n := owner(pid)
+		m := by[n]
+		if m == nil {
+			m = &monProc{Exe: n}
+			by[n], eng[n] = m, map[string]float64{}
+		}
+		m.N++
+		mem[n] += c.mem
+		if p, ok := prev[pid]; ok && p.born == c.born && sec > 0 && threads > 0 && c.cpu >= p.cpu && c.io >= p.io {
+			m.CPU += float64(c.cpu-p.cpu) / 1e7 / sec / float64(threads) * 100
+			m.IO += float64(c.io-p.io) / sec
+		}
+		for e, v := range gpu[pid] {
+			eng[n][e] += v
+		}
+	}
+	out := make([]monProc, 0, len(by))
+	for n, m := range by {
+		for _, v := range eng[n] {
+			m.GPU = max(m.GPU, min(v, 100))
+		}
+		m.CPU = math.Round(min(m.CPU, 100)*10) / 10
+		m.GPU = math.Round(m.GPU*10) / 10
+		m.IO = math.Round(m.IO)
+		m.MB = int(mem[n] >> 20)
+		out = append(out, *m)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Exe < out[j].Exe })
+	return out
 }

@@ -9,6 +9,8 @@ const SNAP = {
   mem: { use: 47, totalMB: 32691, usedMB: 15300, modules: [{ maker: "Kingston", part: "KF3600C16D4/16GX", slot: "DIMM_A2", type: "DDR4", mb: 16384, speed: 3600 }, { maker: "", part: "<img src=x onerror=boom()>", slot: "DIMM_B2", type: "DDR4", mb: 16384, speed: 0 }] },
   disks: [{ name: "Samsung SSD 970 EVO Plus 1TB", gb: 1000, kind: "SSD", letters: "C:", use: 3, temp: 41 }, { name: "WDC WD40EZAZ", gb: 4001, kind: "HDD", letters: "D: E:", use: 22, temp: null }],
   cpuTemp: { state: "off", why: "" },
+  procs: [["chrome.exe", "Google Chrome", 21, 3.2, 4.5, 2100, 2500000], ["game.exe", "<b>遊戲</b>", 1, 28.4, 71, 6144, 0], ["a.exe", "a", 1, 0, 0, 40, 5000]]
+    .concat(Array.from({ length: 30 }, (_, i) => ["p" + i + ".exe", "背景程式" + i, 1, 0, 0, i, 0])).map(([exe, name, n, cpu, gpu, mb, io]) => ({ exe, name, n, cpu, gpu, mb, io })),
 };
 (async () => {
   const b = await chromium.launch();
@@ -92,6 +94,16 @@ const SNAP = {
       ok(T + "型號", await p.locator(".name").evaluateAll(l => l.map(e => e.childNodes[0].textContent)), ["AMD Ryzen 5 5600X 6-Core Processor", "NVIDIA GeForce RTX 3060", "Intel(R) UHD Graphics 770", "32 GB・DDR4・2 條", "Samsung SSD 970 EVO Plus 1TB", "WDC WD40EZAZ"]);
       ok(T + "奇怪的型號當文字", await p.locator("#mods img").count(), 0);
       ok(T + "沒有左右捲動", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await p.screenshot({ path: `${TMP}/mon-page-${st}${W}.png`, fullPage: true });
+      const row = i => p.locator("#procs tr").nth(i).locator("td").allTextContents(), top3 = async () => [(await row(0))[0], (await row(1))[0], (await row(2))[0]];
+      ok(T + "程式照 CPU 排", [await row(0), await row(1)], [["<b>遊戲</b>", "28.4%", "71.0%", "6.0 GB", "0"], ["Google Chrome（21）", "3.2%", "4.5%", "2.1 GB", "2.4 MB/s"]]);
+      await p.click('.procs [data-k="io"]');
+      ok(T + "照硬碟排", await top3(), ["Google Chrome（21）", "a", "<b>遊戲</b>"]);
+      ok(T + "先列 10 個", [await p.locator("#procs tr").count(), await p.locator("#more").textContent()], [10, "全部顯示（33）"]);
+      await p.click("#more"); ok(T + "全部", await p.locator("#procs tr").count(), 33);
+      await p.waitForTimeout(3300); ok(T + "更新後排序和展開還在", [await top3(), await p.locator("#procs tr").count()], [["Google Chrome（21）", "a", "<b>遊戲</b>"], 33]);
+      await p.click("#more"); ok(T + "收起來", await p.locator("#procs tr").count(), 10);
+      ok(T + "程式表沒有左右捲動", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await p.screenshot({ path: `${TMP}/mon-page-${st}${W}.png`, fullPage: true });
       // CPU 溫度：按否、按是、好了、失敗、移除
       await p.evaluate(() => { window.__yes = false; }); await p.click("#ct .btn"); await p.waitForTimeout(300);

@@ -90,11 +90,12 @@ type monSnap struct {
 	Disks []monDisk `json:"disks"`
 	Board string    `json:"board"`
 	Temp  tempState `json:"cpuTemp"`
-	Cost  float64   `json:"cost"` // 讀這一次花幾毫秒
+	Procs []monProc `json:"procs"` // 各程式用量，電腦監控頁開著才讀
+	Cost  float64   `json:"cost"`  // 讀這一次花幾毫秒
 }
 
 var (
-	hwMu   sync.Mutex
+	hwMu    sync.Mutex
 	monLast monSnap
 	monAsk  time.Time // 網頁最後一次來要的時間
 	monFull time.Time // 電腦監控頁最後一次來要的時間，開著才讀顯示卡瓦數
@@ -160,6 +161,9 @@ type hwMonitor struct {
 	temp    map[int]*int     // 硬碟溫度，30 秒讀一次
 	tempAt  time.Time
 	want    windows.Handle
+	procs   map[uint32]procRaw // 上一次的各程式累計
+	procAt  time.Time
+	titles  map[string]string // 檔名對到程式自己寫的名稱
 }
 
 func num(v float64) *int { n := int(math.Round(v)); return &n }
@@ -179,18 +183,25 @@ func (m *hwMonitor) sample(full bool) monSnap {
 	s.GPUs = append([]monGPU{}, m.fixed.GPUs...)
 	s.Disks = append([]monDisk{}, m.fixed.Disks...)
 
+	var names []string
+	var vals []float64
 	if m.query != 0 {
 		procPdhCollect.Call(m.query)
 		if v, ok := counterValue(m.cpu); ok {
 			s.CPU.Use = num(min(100, max(0, v)))
 		}
-		names, vals, ok := counterArray(m.gpu)
-		if ok {
+		var ok bool
+		if names, vals, ok = counterArray(m.gpu); ok {
 			load := gpuLoads(names, vals)
 			for i := range s.GPUs {
 				s.GPUs[i].Use = num(load[s.GPUs[i].luid])
 			}
 		}
+	}
+	if full {
+		s.Procs = m.readProcs(gpuByPid(names, vals))
+	} else {
+		m.procs = nil
 	}
 	for i := range s.GPUs {
 		s.GPUs[i].Temp = m.kmt[i].temp()
@@ -433,12 +444,16 @@ func kmtAdapters() []kmtAdapter {
 		var seg [3]uint64
 		// 第 0 位元是能算圖，第 2 位元是軟體模擬的
 		ok := kmtQuery(a.Handle, 15, unsafe.Pointer(&kind), 4) && kind&1 != 0 && kind&4 == 0 &&
-			!seen[luid] && kmtQuery(a.Handle, 8, unsafe.Pointer(&reg), unsafe.Sizeof(reg))
+			!seen[luid]
 		if !ok {
 			kmtClose(a.Handle)
 			continue
 		}
 		seen[luid] = true
+		// 沒接螢幕的顯示卡（筆電常見）要用 54 問。都問不到名稱也照樣列出來
+		if !kmtQuery(a.Handle, 8, unsafe.Pointer(&reg), unsafe.Sizeof(reg)) || reg[0][0] == 0 {
+			kmtQuery(a.Handle, 54, unsafe.Pointer(&reg), unsafe.Sizeof(reg))
+		}
 		kmtQuery(a.Handle, 3, unsafe.Pointer(&seg), unsafe.Sizeof(seg))
 		out = append(out, kmtAdapter{a.Handle, luid, cleanName(windows.UTF16ToString(reg[0][:])), int(seg[0] >> 20)})
 	}
@@ -624,4 +639,87 @@ func diskTemp(h windows.Handle) *int {
 		return num(t)
 	}
 	return nil
+}
+
+// ---------- 各程式的用量 ----------
+
+func listProcs() map[uint32]procRaw {
+	const processInfo, tooSmall = 5, windows.STATUS_INFO_LENGTH_MISMATCH
+	size := uint32(512 << 10)
+	var buf []uint64
+	for i := 0; ; i++ {
+		buf = make([]uint64, size/8)
+		var need uint32
+		err := windows.NtQuerySystemInformation(processInfo, unsafe.Pointer(&buf[0]), size, &need)
+		if err == nil {
+			break
+		}
+		if err != tooSmall || i == 5 {
+			return nil
+		}
+		size = (max(need, size) + 128<<10) &^ 7
+	}
+	out := map[uint32]procRaw{}
+	for at := uintptr(0); at+unsafe.Sizeof(windows.SYSTEM_PROCESS_INFORMATION{}) <= uintptr(size); {
+		p := (*windows.SYSTEM_PROCESS_INFORMATION)(unsafe.Add(unsafe.Pointer(&buf[0]), at))
+		out[uint32(p.UniqueProcessID)] = procRaw{
+			name:   strings.ToLower(p.ImageName.String()),
+			parent: uint32(p.InheritedFromUniqueProcessID),
+			born:   p.CreateTime,
+			cpu:    p.UserTime + p.KernelTime,
+			mem:    uint64(p.WorkingSetPrivateSize),
+			io:     uint64(p.ReadTransferCount) + uint64(p.WriteTransferCount),
+		}
+		if p.NextEntryOffset == 0 {
+			break
+		}
+		at += uintptr(p.NextEntryOffset)
+	}
+	return out
+}
+
+func (m *hwMonitor) readProcs(gpu map[uint32]map[string]float64) []monProc {
+	cur, now := listProcs(), time.Now()
+	prev, sec := m.procs, now.Sub(m.procAt).Seconds()
+	m.procs, m.procAt = cur, now
+	if prev == nil || cur == nil { // 第一次還沒有得比
+		return nil
+	}
+	l := procUse(prev, cur, sec, m.fixed.CPU.Threads, gpu)
+	if m.titles == nil {
+		m.titles = map[string]string{}
+	}
+	pid := map[string]uint32{}
+	for id, p := range cur {
+		pid[p.name] = id
+	}
+	look := 0
+	for i := range l {
+		exe := l[i].Exe
+		t, ok := m.titles[exe]
+		if !ok && look < 30 { // 要打開檔案看，一次只查一些
+			look++
+			t = fileTitle(procPath(pid[exe]))
+			m.titles[exe] = t
+		}
+		if t == "" {
+			t = strings.TrimSuffix(exe, ".exe")
+		}
+		l[i].Name = t
+	}
+	return l
+}
+
+func procPath(pid uint32) string {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(h)
+	buf := make([]uint16, 1024)
+	size := uint32(len(buf))
+	if windows.QueryFullProcessImageName(h, 0, &buf[0], &size) != nil {
+		return ""
+	}
+	return windows.UTF16ToString(buf[:size])
 }

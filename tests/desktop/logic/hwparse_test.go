@@ -96,3 +96,39 @@ func TestTemps(t *testing.T) {
 	_, ok = diskBusy(0, 0, 850, 2000)
 	near("第一次讀", 0, ok, 0)
 }
+
+func TestProcUse(t *testing.T) {
+	const sec = 10_000_000
+	prev := map[uint32]procRaw{
+		0:  {name: "", cpu: 0},
+		10: {name: "game.exe", born: 1, cpu: 0, io: 0},
+		20: {name: "chrome.exe", born: 2, cpu: 5 * sec, io: 100},
+		21: {name: "chrome.exe", born: 3},
+		40: {name: "old.exe", born: 4, cpu: 90 * sec},
+	}
+	cur := map[uint32]procRaw{
+		0:  {name: "", cpu: 99 * sec},
+		10: {name: "game.exe", born: 1, cpu: 6 * sec, mem: 3 << 30, io: 6000},
+		20: {name: "chrome.exe", born: 2, cpu: 6 * sec, mem: 100 << 20, io: 400},
+		21: {name: "chrome.exe", born: 3, cpu: 1 * sec, mem: 200 << 20},
+		40: {name: "new.exe", born: 9, cpu: 95 * sec, mem: 1 << 20}, // 編號換人用，不能算成 5 秒
+		50: {name: "msedgewebview2.exe", parent: 10, born: 5, mem: 1 << 30},
+		51: {name: "msedgewebview2.exe", parent: 50, born: 6, mem: 1 << 30},
+		60: {name: "msedgewebview2.exe", parent: 40, born: 7, mem: 5 << 20}, // 上層比它晚開，不是真的上層
+		61: {name: "msedgewebview2.exe", parent: 999, born: 7, mem: 5 << 20},
+	}
+	gpu := gpuByPid([]string{"pid_10_luid_a_phys_0_eng_0_engtype_3D", "pid_51_luid_a_phys_0_eng_0_engtype_3D", "pid_10_luid_a_phys_0_eng_3_engtype_VideoDecode", "pid_x_luid_a", "怪"},
+		[]float64{40, 10, 45, 9, 9})
+	want := []monProc{
+		{Exe: "chrome.exe", N: 2, CPU: 8.3, MB: 300, IO: 100},
+		{Exe: "game.exe", N: 3, CPU: 25, GPU: 50, MB: 5120, IO: 2000},
+		{Exe: "msedgewebview2.exe", N: 2, MB: 10},
+		{Exe: "new.exe", N: 1, MB: 1},
+	}
+	if got := procUse(prev, cur, 3, 8, gpu); !reflect.DeepEqual(got, want) {
+		t.Fatalf("%+v", got)
+	}
+	if got := procUse(nil, cur, 0, 0, nil); len(got) != 4 || got[1].CPU != 0 {
+		t.Fatalf("%+v", got)
+	}
+}
