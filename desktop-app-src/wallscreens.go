@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -24,6 +25,7 @@ func (b *rectBox) set(r rect) { b.mu.Lock(); b.r = r; b.mu.Unlock() }
 
 var (
 	wallAt        rectBox
+	wallPainted   atomic.Bool // 網頁畫好了。先畫好再顯示，桌面才不會先出現一塊白的
 	procGetParent = user32.NewProc("GetParent")
 )
 
@@ -48,6 +50,7 @@ func wallScreenJS(l []screenInfo, me string) string {
 
 // 網頁來要這個螢幕原本的桌布
 func bindDeskWall(v webview2.WebView) {
+	_ = v.Bind("zzWallPainted", func() { wallPainted.Store(true) })
 	_ = v.Bind("zzDeskWall", func(had string) deskWall {
 		for _, s := range wallScreens() {
 			if s.rect() == wallAt.get() {
@@ -66,8 +69,13 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 	paused, told := false, ""
 	loaded := time.Now()
 	tries := 0 // 連續幾次貼不好，太多次就改成 30 秒試一次
+	for i := 0; i < 120 && !wallPainted.Load(); i++ { // 網路慢或開不起來，最多等 12 秒
+		time.Sleep(100 * time.Millisecond)
+	}
 	for i := 0; ; i++ {
-		time.Sleep(2 * time.Second)
+		if i > 0 {
+			time.Sleep(2 * time.Second)
+		}
 		r, list, ok := where()
 		if !ok {
 			v.Dispatch(func() { v.Terminate() })
@@ -97,7 +105,9 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 			v.Dispatch(func() {
 				before := wallState(hwnd)
 				done := attachToDesktop(hwnd, r)
-				procShowWindow.Call(hwnd, swShowNoActive)
+				if done {
+					procShowWindow.Call(hwnd, swShowNoActive)
+				}
 				if moved || n == 1 {
 					redrawDesktop()
 				}
@@ -216,7 +226,6 @@ func runExtraWall(id string) {
 	procShowWindow.Call(hwnd, swHide)
 	wallAt.set(s.rect())
 	attachToDesktop(hwnd, s.rect())
-	procShowWindow.Call(hwnd, swShowNoActive)
 	go keepWall(v, hwnd, s.rect(), func() (rect, []screenInfo, bool) {
 		l := wallScreens()
 		now, ok := findScreen(l, id)

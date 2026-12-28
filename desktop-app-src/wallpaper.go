@@ -59,6 +59,7 @@ const wallScript = `
   // 約 20 fps：同一個畫面週期（時間戳相同）的回呼一起跑，隔一個週期才跑下一輪
   var raf = window.requestAnimationFrame.bind(window), frameT = -1, lastT = -1e9;
   window.__zzPause = false;
+  window.addEventListener("load", function () { setTimeout(function () { if (window.zzWallPainted) window.zzWallPainted(); }, 400); });
   window.requestAnimationFrame = function (cb) {
     if (window.__zzPause) return setTimeout(function () { window.requestAnimationFrame(cb); }, 1000);
     return raf(function step(t) {
@@ -118,47 +119,8 @@ func showMain() {
 // 系統回呼的名額有限而且不會釋放，只建一次重複用（只有主執行緒會用到）
 var enumCallback, enumWorker uintptr
 
-// 把視窗放到桌面圖示後面。回傳 false 表示找不到桌面（例如檔案總管還沒開好）。
-func attachToDesktop(hwnd uintptr, r rect) bool {
-	progman, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("Progman"))), 0)
-	if progman == 0 {
-		return false
-	}
-	var res uintptr
-	procSendMsgTimeout.Call(progman, 0x052C, 0xD, 0x1, 0, 1000, uintptr(unsafe.Pointer(&res)))
-	procSendMsgTimeout.Call(progman, 0x052C, 0, 0, 0, 1000, uintptr(unsafe.Pointer(&res)))
-
-	procSetWindowLongPtr.Call(hwnd, gwlStyle, wsChild|wsVisible)
-	ex, _, _ := procGetWindowLongPtr.Call(hwnd, gwlExStyle)
-	ex = (ex | wsExToolWindow) &^ wsExAppWindow
-
-	cx, cy := uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top)
-	// 選的螢幕在父視窗裡的位置。直接量父視窗，量不到才用整個桌面的左上角
-	place := func(parent uintptr) (uintptr, uintptr) {
-		var p rect
-		if ok, _, _ := procGetWindowRect.Call(parent, uintptr(unsafe.Pointer(&p))); ok == 0 {
-			vx, _, _ := procGetSysMetrics.Call(smXVirtual)
-			vy, _, _ := procGetSysMetrics.Call(smYVirtual)
-			p.Left, p.Top = int32(vx), int32(vy)
-		}
-		return uintptr(r.Left - p.Left), uintptr(r.Top - p.Top)
-	}
-
-	// 放進圖示所在的視窗時一定要排在圖示後面，不然整片圖示會被桌布蓋住
-	behindIcons := func(defView uintptr) bool {
-		procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex|wsExLayered)
-		procSetLayeredAttr.Call(hwnd, 0, 255, lwaAlpha)
-		procSetParent.Call(hwnd, progman)
-		x, y := place(progman)
-		procSetWindowPos.Call(hwnd, defView, x, y, cx, cy, swpNoActivate|swpFrameChanged)
-		return true
-	}
-	defView := findEx(progman, 0, "SHELLDLL_DefView")
-	if defView != 0 && findEx(progman, 0, "WorkerW") != 0 {
-		// Windows 11 24H2 起：圖示和 WorkerW 都在 Progman 底下，放在圖示後面、原本桌布前面
-		return behindIcons(defView)
-	}
-	// Windows 10／舊版 11：圖示所在視窗的下一個 WorkerW 就是桌布層
+// 桌面的圖示和桌布層在哪裡。layer 是舊版 Windows 的桌布層，新版（Windows 11 24H2 起）兩個都在 Progman 底下
+func desktopLayers(progman uintptr) (defView uintptr, inProgman bool, layer uintptr) {
 	if enumCallback == 0 {
 		enumCallback = windows.NewCallback(func(h, _ uintptr) uintptr {
 			if findEx(h, 0, "SHELLDLL_DefView") != 0 {
@@ -168,18 +130,54 @@ func attachToDesktop(hwnd uintptr, r rect) bool {
 		})
 	}
 	enumWorker = 0
-	procEnumWindows.Call(enumCallback, 0)
-	parent := enumWorker
-	if parent == 0 {
-		if defView != 0 { // 檔案總管還沒把桌布層準備好，先躲在圖示後面，inPlace 會說還沒好，之後再試
-			return behindIcons(defView)
-		}
-		parent = progman
+	procEnumWindows.Call(enumCallback, 0) // 圖示所在視窗的下一個 WorkerW 就是舊版的桌布層
+	defView = findEx(progman, 0, "SHELLDLL_DefView")
+	return defView, defView != 0 && findEx(progman, 0, "WorkerW") != 0, enumWorker
+}
+
+// 把視窗放到桌面圖示後面，不改變看不看得到。回傳 false 表示桌面還沒準備好（例如檔案總管還沒開好），之後再試。
+func attachToDesktop(hwnd uintptr, r rect) bool {
+	progman, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("Progman"))), 0)
+	if progman == 0 {
+		return false
+	}
+	defView, inProgman, layer := desktopLayers(progman)
+	if !inProgman && layer == 0 {
+		// 請檔案總管準備桌布層。已經有就不要再叫，免得桌面重建閃一下
+		var res uintptr
+		procSendMsgTimeout.Call(progman, 0x052C, 0xD, 0x1, 0, 1000, uintptr(unsafe.Pointer(&res)))
+		procSendMsgTimeout.Call(progman, 0x052C, 0, 0, 0, 1000, uintptr(unsafe.Pointer(&res)))
+		defView, inProgman, layer = desktopLayers(progman)
+	}
+	if !inProgman && layer == 0 {
+		return false // 硬放進去會蓋住圖示
+	}
+
+	style := uintptr(wsChild)
+	if vis, _, _ := procIsWindowVisible.Call(hwnd); vis != 0 {
+		style |= wsVisible
+	}
+	procSetWindowLongPtr.Call(hwnd, gwlStyle, style)
+	ex, _, _ := procGetWindowLongPtr.Call(hwnd, gwlExStyle)
+	ex = (ex | wsExToolWindow) &^ wsExAppWindow
+	parent, after, flags := layer, uintptr(0), uintptr(swpNoZOrder|swpNoActivate|swpFrameChanged)
+	if inProgman { // 放在圖示後面、原本桌布前面
+		ex |= wsExLayered
+		parent, after, flags = progman, defView, swpNoActivate|swpFrameChanged
 	}
 	procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex)
+	if inProgman {
+		procSetLayeredAttr.Call(hwnd, 0, 255, lwaAlpha)
+	}
 	procSetParent.Call(hwnd, parent)
-	x, y := place(parent)
-	procSetWindowPos.Call(hwnd, 0, x, y, cx, cy, swpNoZOrder|swpNoActivate|swpFrameChanged)
+	// 選的螢幕在父視窗裡的位置。直接量父視窗，量不到才用整個桌面的左上角
+	var p rect
+	if ok, _, _ := procGetWindowRect.Call(parent, uintptr(unsafe.Pointer(&p))); ok == 0 {
+		vx, _, _ := procGetSysMetrics.Call(smXVirtual)
+		vy, _, _ := procGetSysMetrics.Call(smYVirtual)
+		p.Left, p.Top = int32(vx), int32(vy)
+	}
+	procSetWindowPos.Call(hwnd, after, uintptr(r.Left-p.Left), uintptr(r.Top-p.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), flags)
 	return true
 }
 
@@ -190,15 +188,12 @@ func inPlace(hwnd uintptr, r rect) bool {
 	return now == r && !buried(hwnd) && !hidesIcons(hwnd)
 }
 
-// 跟圖示在同一個視窗裡：圖示要在桌布前面，而且要有桌布層。
+// 跟圖示在同一個視窗裡，圖示卻沒有排在桌布前面。
 // 檔案總管有時會重排這幾個視窗，圖示跑到桌布後面就整片不見
 func hidesIcons(hwnd uintptr) bool {
 	parent, _, _ := procGetParent.Call(hwnd)
 	defView := findEx(parent, 0, "SHELLDLL_DefView")
-	if parent == 0 || defView == 0 {
-		return false
-	}
-	return findEx(parent, 0, "WorkerW") == 0 || !inFront(defView, hwnd)
+	return parent != 0 && defView != 0 && !inFront(defView, hwnd)
 }
 
 // 同一層的 a 是不是在 b 前面
@@ -365,8 +360,7 @@ func runWallpaper() {
 		placed = mainScreenRect()
 	}
 	wallAt.set(placed)
-	attachToDesktop(hwnd, placed)
-	procShowWindow.Call(hwnd, swShowNoActive)
+	attachToDesktop(hwnd, placed) // 畫好才顯示，見 keepWall
 	kids := wallKids{}
 	defer kids.stop()
 
