@@ -38,6 +38,7 @@
         $("wxDate").textContent = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "short" }).format(new Date());
         showWeek(t.week || [], n);
         showHours(n.hours);
+        showOff();
         $("wxFoot").textContent = "資料來源：中央氣象署" + (t.station ? "　" + t.station + "測站實測" : "　鄉鎮預報") + (tt ? "　" + tt + " 更新" : "");
     }
     // 測站資料太舊就補抓最新觀測，抓到時還停在同一區才重畫
@@ -97,6 +98,31 @@
         });
         box.hidden = $("wxHoursTitle").hidden = !hours.length;
     }
+    // 停班停課：data/dayoff.json 由 GitHub 排程更新，只看選的縣市，其他縣市寫數量
+    let off = null;
+    const loadOff = () => fetch("data/dayoff.json", { cache: "no-cache" })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(j => { off = j; showOff(); })
+        .catch(() => { });
+    function showOff() {
+        const box = $("wxOff");
+        if (!box || !off || !Array.isArray(off.items)) return;
+        const day = t => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(t);
+        const today = day(Date.now()), tomorrow = day(Date.now() + 86400e3);
+        const list = off.items.filter(x => (x.day || x.until || "") >= today), mine = list.filter(x => x.county === selC.value);
+        const others = new Set(list.map(x => x.county).filter(c => c !== selC.value)).size;
+        const at = new Date(off.updated), hm = isNaN(at) ? "" : new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+        const when = d => d === today ? "今天" : d === tomorrow ? "明天" : Number(d.slice(5, 7)) + "/" + Number(d.slice(8));
+        const text = $("wxOffText");
+        text.replaceChildren();
+        (mine.length ? mine.map(x => (x.area && x.area !== x.county ? x.area + " " : "") + (x.day ? when(x.day) : "") + x.text) : [Date.now() - at > 6 * 36e5 ? "資料太久沒更新，請看詳情" : selC.value + "沒有公告"])
+            .concat(others ? ["另有 " + others + " 個縣市有公告"] : [])
+            .forEach(t => text.append(Object.assign(document.createElement("span"), { textContent: t })));
+        if (hm) text.append(Object.assign(document.createElement("i"), { textContent: hm + " 查詢" }));
+        box.classList.toggle("on", mine.length > 0);
+        $("wxOffLink").hidden = !!window.__zzWallpaper;   // 桌布不能點，不放連結
+        box.hidden = false;
+    }
     function fillTowns(keep) {
         selT.innerHTML = "";
         Object.keys(data.counties[selC.value] || {}).forEach(n => selT.add(new Option(n, n)));
@@ -115,7 +141,7 @@
             selC.value = c;
             fillTowns(t);
             show();
-            const tellApp = () => { try { window.ZZ13App && window.ZZ13App.setWeatherPlace(selC.value, selT.value); } catch (e) { } };   // 手機版天氣小工具跟著換地點
+            const tellApp = () => { try { window.ZZ13App && window.ZZ13App.setWeatherPlace(selC.value, selT.value); } catch (e) { } if (window.zzSetCounty) window.zzSetCounty(selC.value); /* 電腦版：停班停課通知看這個縣市 */ };   // 手機版天氣小工具跟著換地點
             tellApp();
             const save = () => { zzStore("wxCounty", selC.value); zzStore("wxTown", selT.value); tellApp(); };
             selC.addEventListener("change", () => { fillTowns(); save(); show(); });
@@ -125,14 +151,15 @@
                 if (e.key !== "wxCounty" && e.key !== "wxTown") return;
                 const c = localStorage.getItem("wxCounty"), t = localStorage.getItem("wxTown");
                 if (!data.counties[c] || !data.counties[c][t]) return;   // 縣市和鄉鎮分兩次寫入，等兩個對得起來
-                selC.value = c; fillTowns(t); show();
+                selC.value = c; fillTowns(t); show(); tellApp();
             });
         })
         .catch(() => { if (data) return; $("wxText").textContent = "天氣資料準備中"; selC.hidden = selT.hidden = true; });
     // 首頁常常整天開著（電腦版、桌布），每 30 分鐘換一次資料，看不到的分頁等切回來再換
     let got = Date.now();
-    const again = () => { if (document.hidden || Date.now() - got < 29 * 60e3) return; got = Date.now(); load(); };
+    const again = () => { if (document.hidden || Date.now() - got < 29 * 60e3) return; got = Date.now(); load(); loadOff(); };
     load();
+    loadOff();
     setInterval(again, 60000);
     document.addEventListener("visibilitychange", again);
     window.addEventListener("online", () => { if (!data) load(); });

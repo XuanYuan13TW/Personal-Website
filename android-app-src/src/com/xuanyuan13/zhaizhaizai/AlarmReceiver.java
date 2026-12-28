@@ -77,6 +77,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             return;
         }
         if (CalNotes.BACK.equals(a)) { CalNotes.show(c, System.currentTimeMillis(), false); return; }
+        if (DayOff.FIRE.equals(a)) { DayOff.fire(c, goAsync()); return; }
         if (PeriodRemind.FIRE.equals(a)) { PeriodRemind.fire(c); return; }
         if (Alarms.SKIP.equals(a)) { Alarms.skip(c, intent.getIntExtra("id", -1), intent.getLongExtra("at", 0)); return; }
         if (Alarms.UNSKIP.equals(a)) { Alarms.unskip(c, intent.getIntExtra("id", -1)); return; }
@@ -99,6 +100,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         // 該提醒的時候手機關著：先補跳，再排下一個
         try { CalNotes.tick(c); } catch (Throwable ignored) { }
         try { PeriodRemind.missed(c); PeriodRemind.schedule(c); } catch (Throwable ignored) { }
+        try { DayOff.start(c); } catch (Throwable ignored) { }
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) redrawAfterUpdate(c);
     }
 }

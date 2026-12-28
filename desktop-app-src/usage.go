@@ -249,6 +249,7 @@ func runTrack() {
 			return
 		}
 		now := time.Now()
+		dofTick(now)
 		sec := int(now.Sub(prev) / time.Second)
 		if sec > 2*int(trackStep/time.Second) { // 電腦睡過，睡著的時間不算
 			sec, prev = int(trackStep/time.Second), now

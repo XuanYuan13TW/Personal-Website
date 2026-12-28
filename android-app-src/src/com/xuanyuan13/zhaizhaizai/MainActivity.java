@@ -681,6 +681,7 @@ public class MainActivity extends Activity {
             refreshWidgets(getApplicationContext());
         }
         try { Alarms.schedule(this); } catch (Throwable ignored) { }
+        try { DayOff.start(this); } catch (Throwable ignored) { }
         Updater.front = this;
         pushTimer(getApplicationContext());   // 在背景時可能按了通知或小工具的按鈕
         if (opened) { opened = false; Updater.check(this); }   // 每次打開 App 或從背景切回來都查更新

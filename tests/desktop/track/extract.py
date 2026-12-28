@@ -5,6 +5,7 @@ def cut(a):
     i=s.index(a); return s[i:s.index('\n}\n',i)+3]
 out='package main\nimport ("time"; windows "trk/w"; registry "trk/r")\n'+'\n'.join(cut(f) for f in ['func trackNum(','func setTrackNum(','func startTrack(','func runTrack('])
 out+='func trackOn() bool { return trackNum("Track") == 1 }\n'
+out+='func dofTick(time.Time) {}\n'
 out=out.replace('func runTrack()','func runTrack(args ...string)').replace('os.Args[1:]','args')
 a='\tif err == windows.ERROR_ALREADY_EXISTS {\n\t\treturn'
 assert out.count(a)==1
