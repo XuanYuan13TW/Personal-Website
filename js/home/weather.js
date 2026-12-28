@@ -165,8 +165,7 @@
     // 首頁常常整天開著（電腦版、桌布），每 30 分鐘換一次資料，看不到的分頁等切回來再換
     let got = Date.now();
     const again = () => { if (document.hidden || Date.now() - got < 29 * 60e3) return; got = Date.now(); load(); loadOff(); };
-    load();
-    loadOff();
+    window.zzWxReady = Promise.all([load(), loadOff()]);   // 桌布等這兩份資料畫好才顯示工具
     setInterval(again, 60000);
     document.addEventListener("visibilitychange", again);
     window.addEventListener("online", () => { if (!data) load(); });

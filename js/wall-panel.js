@@ -137,7 +137,16 @@
         };
         const tick = () => { apply(); fit(); deskWall(); };
         window.zzPlace = tick;   // 電腦版換了螢幕設定時叫一次
-        const start = () => { tick(); setInterval(tick, 3000); setInterval(checkNew, 30 * 60 * 1000); if (document.fonts) document.fonts.ready.then(fit); };
+        const start = () => {
+            tick(); setInterval(tick, 3000); setInterval(checkNew, 30 * 60 * 1000);
+            const row = document.querySelector(".widget-row");
+            // 內容變高變矮時，同一個畫面就重算大小，不等下一次檢查
+            if (row && window.ResizeObserver) new ResizeObserver(fit).observe(row);
+            // 天氣和字型都好了，算好大小再一次顯示。資料抓不到時 index.html 開頭會在 4 秒後顯示
+            Promise.all([window.zzWxReady, document.fonts && document.fonts.ready]).catch(() => { }).then(() => {
+                fit(); document.documentElement.classList.add("zz-wall-ready");
+            });
+        };
         window.addEventListener("resize", fit);
         // 網站改版時自動重新載入：每 30 分鐘比對首頁內容
         let sig = "";
