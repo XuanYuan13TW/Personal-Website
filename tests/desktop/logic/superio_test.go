@@ -169,6 +169,17 @@ func TestFans(t *testing.T) {
 	}
 }
 
+func TestLaptopRPM(t *testing.T) {
+	a, _ := asusRPM(0x10019)
+	_, none := asusRPM(0x19)
+	_, odd := asusRPM(0x1FFFF)
+	g, _ := gigabyteRPM(0x9209) // 0x0992 反過來
+	h, _ := gigabyteRPM(2450)
+	if a != 2500 || none || odd || g != 2450 || h != 2450 || msiRPM(0, 0xC0) != 2500 || msiRPM(0, 0) != 0 {
+		t.Error(a, none, odd, g, h)
+	}
+}
+
 func TestAcer(t *testing.T) {
 	for v, want := range map[uint64]string{0x0992 << 8: "2450 true", 0: "0 true", 0x0992<<8 | 1: "2450 false", 0xFFFF << 8: "65535 false"} {
 		n, ok := acerRPM(v)

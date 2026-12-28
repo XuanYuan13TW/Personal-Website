@@ -70,14 +70,15 @@ type tempShm struct {
 // 風扇另外放一塊。4.21 裝的小程式沒有這一塊，看得出來要不要更新
 type fanShm struct {
 	alive uint64
-	state uint64     // 1 有讀到晶片、2 沒有認得的晶片、3 筆電還不會讀、4 筆電的 CPU 和顯示卡風扇
+	state uint64     // 1 有讀到晶片、2 沒有認得的晶片、3 筆電還不會讀、4 筆電
 	cpu   uint64     // 多半接 CPU 的是第幾個，從 1 算
 	rpm   [24]uint64 // 轉速加 1，0 是從來沒轉過（多半沒接）
 }
 
 type fanState struct {
-	State string   `json:"state"` // off 沒開、old 小程式要更新、starting 等第一筆、on、none 讀不到、laptop 筆電
-	List  []monFan `json:"list"`
+	Laptop bool     `json:"laptop"`
+	State  string   `json:"state"` // off 沒開、old 小程式要更新、starting 等第一筆、on、none 讀不到、laptop 筆電
+	List   []monFan `json:"list"`
 }
 
 type monFan struct {
@@ -168,12 +169,12 @@ func readFans(t tempState) fanState {
 	default:
 		return fanState{State: "starting"}
 	}
-	out := fanState{State: "on", List: []monFan{}}
+	out := fanState{State: "on", Laptop: state == 4, List: []monFan{}}
 	for i := range fanView.rpm {
 		if v := atomic.LoadUint64(&fanView.rpm[i]); v > 0 {
 			f := monFan{No: i + 1, RPM: int(v - 1)}
-			if state == 4 && i < 2 {
-				f.Name = [2]string{"CPU 風扇", "顯示卡風扇"}[i]
+			if state == 4 && i < 3 {
+				f.Name = [3]string{"CPU 風扇", "顯示卡風扇", "中間的風扇"}[i]
 			} else {
 				f.CPU = uint64(i+1) == atomic.LoadUint64(&fanView.cpu)
 			}
@@ -477,7 +478,7 @@ type fanReader struct {
 	chips  []superChip
 	tried  int
 	laptop bool
-	acer   *acerFans
+	notes  *laptopFans
 }
 
 func (f *fanReader) step() {
@@ -508,10 +509,7 @@ func (f *fanReader) step() {
 			atomic.StoreUint64(&f.shm.cpu, uint64(c.cpu+1))
 		}
 		for _, v := range c.fans() {
-			// 沒轉過的多半是沒接風扇的接頭，不列。轉過又停的照樣列 0
-			if at < len(f.shm.rpm) && (v > 0 || v == 0 && atomic.LoadUint64(&f.shm.rpm[at]) != 0) {
-				atomic.StoreUint64(&f.shm.rpm[at], uint64(v+1))
-			}
+			f.put(at, v)
 			at++
 		}
 		atomic.StoreUint64(&f.shm.state, 1)
@@ -530,24 +528,30 @@ func sharedWith(sddl string) *windows.SecurityAttributes {
 	return sa
 }
 
+// 沒轉過的多半是沒接風扇，或這一台不回報，不列。轉過又停的照樣列 0
+func (f *fanReader) put(at, v int) {
+	if at < len(f.shm.rpm) && (v > 0 || v == 0 && atomic.LoadUint64(&f.shm.rpm[at]) != 0) {
+		atomic.StoreUint64(&f.shm.rpm[at], uint64(v+1))
+	}
+}
+
 func (f *fanReader) laptopStep() {
-	if f.acer == nil && f.tried < 3 {
+	if f.notes == nil && f.tried < 3 {
 		if f.tried == 0 {
 			_ = ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED)
 		}
 		f.tried++
-		f.acer = openAcerFans()
+		f.notes = openLaptopFans(regText(biosKey, "SystemManufacturer"))
 	}
-	if f.acer == nil {
+	if f.notes == nil {
 		if f.tried >= 3 {
 			atomic.StoreUint64(&f.shm.state, 3)
 		}
 		return
 	}
-	for i, id := range []uint32{acerCPUFan, acerGPUFan} {
-		if v, ok := f.acer.rpm(id); ok {
-			atomic.StoreUint64(&f.shm.rpm[i], uint64(v+1))
-		}
+	l, _ := f.notes.read(f.notes.wmi)
+	for i, v := range l {
+		f.put(i, v)
 	}
 	atomic.StoreUint64(&f.shm.state, 4)
 }

@@ -287,15 +287,32 @@ func isLaptop(t []byte) bool {
 	return false
 }
 
-const (
-	acerCPUFan = 0x0201 // 低位元組 1 是讀感測器，高位元組是哪一個
-	acerGPUFan = 0x0601
-)
-
-// 最低一個位元組 0 才是成功，接著兩個位元組是轉速
+// Acer：最低一個位元組 0 才是成功，接著兩個位元組是轉速
 func acerRPM(v uint64) (int, bool) {
 	n := int(v >> 8 & 0xFFFF)
-	return n, v&0xFF == 0 && n <= 15000
+	return n, v&0xFF == 0
+}
+
+// ASUS：第 16 位元是有沒有這個風扇，低 16 位元是百轉
+func asusRPM(v uint32) (int, bool) {
+	n := int(v & 0xFFFF)
+	return n * 100, v&0x10000 != 0 && n <= 120
+}
+
+// MSI：轉一圈花多久
+func msiRPM(h, l byte) int {
+	if n := int(h)<<8 | int(l); n > 0 {
+		return 480000 / n
+	}
+	return 0
+}
+
+// 技嘉：部分機種的高低位元組相反
+func gigabyteRPM(v uint16) (int, bool) {
+	if v > 8500 {
+		v = v>>8 | v<<8
+	}
+	return int(v), v <= 8500
 }
 
 type monScreen struct {

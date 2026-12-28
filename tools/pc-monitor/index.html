@@ -189,9 +189,9 @@
       off: "主機板上的風扇要按上面的「開啟 CPU 溫度和風扇轉速」才讀得到。",
       old: "你之前開過 CPU 溫度，更新一次就能讀風扇轉速。",
       starting: "正在讀主機板的風扇…", working: "正在讀主機板的風扇…",
-      laptop: "筆電的風扇由廠商自己的晶片控制，這一台還讀不到轉速。目前支援 Acer 的 Nitro 和 Predator。",
+      laptop: "筆電的風扇由廠商自己的晶片控制，這一台讀不到轉速。讀得到的有 Acer Nitro 和 Predator、ASUS ROG 和 TUF、Lenovo Legion 和 LOQ、HP OMEN 和 Victus、Dell Alienware 和 G 系列、MSI、技嘉 AORUS 和 AERO 的部分機種。",
       none: "這張主機板的風扇轉速讀不到。",
-      on: (f.list || []).length ? f.list[0].name ? "轉速是每分鐘幾轉。" : "轉速是每分鐘幾轉。只列有在轉的接頭。" : "主機板上沒有偵測到在轉的風扇。"
+      on: (f.list || []).length ? f.laptop ? "轉速是每分鐘幾轉。" : "轉速是每分鐘幾轉。只列有在轉的接頭。" : f.laptop ? "風扇目前沒有在轉，開始轉就會出現。" : "主機板上沒有偵測到在轉的風扇。"
     }[f.state] || "";
     const html = esc(note) + (f.state === "old" ? '<br><button type="button" class="btn small" id="fanUp">更新</button>' : "");
     if (shapes.fanNote === html) return;

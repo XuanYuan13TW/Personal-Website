@@ -10,7 +10,7 @@ Windows 桌面程式，開啟後直接載入 https://xuanyuan13tw.github.io/Pers
 - `--track`：背景記錄程式使用時間（usage.go、usagelog.go），沒有視窗，打開主視窗就自動開始，沒有開關。每天、每月、每次開機分開記，紀錄存在 %LOCALAPPDATA%\ZhaiZhaiZai13\usage.json
 - `--off-timer`：倒數關機（shutdown.go、offstep.go），沒有視窗，倒數完或取消就結束
 - 電腦監控（hwmon.go、hwparse.go、hwconf.go）：網頁叫 `zzMon` 才開始讀佔用、溫度和型號，每 3 秒一次，10 秒沒人要就停，不用系統管理員
-- CPU 溫度和主機板風扇轉速（cputemp.go、superio.go，Acer 筆電是 acerfan.go）：使用者在電腦監控頁按「開啟 CPU 溫度和風扇轉速」才會裝 PawnIO 驅動。`--cpu-temp-setup=`、`--cpu-temp-remove` 是安裝和移除，`--cpu-temp` 是排程工作叫起來讀溫度的小程式，放在 Program Files\ZhaiZhaiZai13。模組檔的來源和授權看 pawnio/README.md
+- CPU 溫度和主機板風扇轉速（cputemp.go、superio.go，筆電是 laptopfan.go）：使用者在電腦監控頁按「開啟 CPU 溫度和風扇轉速」才會裝 PawnIO 驅動。`--cpu-temp-setup=`、`--cpu-temp-remove` 是安裝和移除，`--cpu-temp` 是排程工作叫起來讀溫度的小程式，放在 Program Files\ZhaiZhaiZai13。模組檔的來源和授權看 pawnio/README.md
 
 建置（在 Linux 或 Windows 都行）：
 
