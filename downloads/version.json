@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 47,
-    "name": "測試版 4.20",
+    "version": 48,
+    "name": "測試版 4.21",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "1c1490b5ef317b9c2973a3d90253159d1b5e1d6d729b8a02e25913463fe865b0",
-    "notes": "下載其他程式時自己選資料夾，也能搬到別的資料夾"
+    "sha256": "bd60808ab1e728a56a8f1b9c47ba9efccc7e9e23dd1f9e506e4ba6b8ff6b2b0b",
+    "notes": "十三工具多了電腦監控，桌布也能顯示耗能和溫度"
   },
   "android": {
     "versionCode": 84,
