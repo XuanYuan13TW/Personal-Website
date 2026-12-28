@@ -26,12 +26,16 @@ jobs:
         if: ${{ !cancelled() }}   # 天氣那步失敗時，油價照樣更新
         run: node .github/scripts/fetch-fuel.mjs
         continue-on-error: true
+      - name: 抓停班停課公告
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/fetch-dayoff.mjs
+        continue-on-error: true
       - name: 有變動才提交
         if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          git add data/weather.json data/fuel-price.json
+          git add data/weather.json data/fuel-price.json data/dayoff.json
           if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
           git commit -m "更新天氣資料"
           git pull --rebase -q origin main
