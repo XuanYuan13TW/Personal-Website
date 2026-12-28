@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 49,
-    "name": "測試版 4.22",
+    "version": 53,
+    "name": "測試版 4.26",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "7acc570e02a7be5ad30edad39ca30070a170c604a52744558a276197bdbac86b",
-    "notes": "天氣區看得到停班停課，放假前一天晚上九點通知"
+    "sha256": "7cbeeb71a5a408a4f038b59af7984c22f3f01c1aa77189fa672ae1d29f9e77c7",
+    "notes": "電腦監控看得到主機板、風扇轉速、螢幕和網路卡，筆電支援七個品牌"
   },
   "android": {
     "versionCode": 85,
