@@ -1,7 +1,8 @@
 package main
 
 // 少吃記憶體：請 WebView2 把閒置的記憶體還給系統（MemoryUsageTargetLevel）。
-// 桌布和桌面精靈載入好就一直用低用量，主視窗沒在用的時候才用。桌布被蓋住時連畫面也收起來。
+// 桌布和桌面精靈載入好就一直用低用量，主視窗沒在用的時候才用。
+// 桌布被蓋住時不要叫 WebView2 收起畫面（put_IsVisible）：桌面一露出來會先是一片黑，等它重畫才好（4.28 發生過）。
 // 網頁照常執行，倒數和提醒不受影響，所以不用會讓網頁停住的 TrySuspend。
 // 主視窗縮小時不收畫面：收起來的網頁計時器會變慢，倒數會晚響。
 
@@ -18,11 +19,13 @@ import (
 // ICoreWebView2_19，WebView2 執行階段 119 版（2023 年 11 月）以後才有，沒有就略過
 var iidWebView19 = windows.GUID{Data1: 0x6921f954, Data2: 0x79b0, Data3: 0x437f, Data4: [8]byte{0xa9, 0x97, 0xc8, 0x58, 0x11, 0x89, 0x7c, 0x68}}
 
+var iidController2 = windows.GUID{Data1: 0xc979903e, Data2: 0xd4ca, Data3: 0x4228, Data4: [8]byte{0x92, 0xeb, 0x47, 0xee, 0x3f, 0xa9, 0x6e, 0xab}}
+
 // 介面裡第幾個方法，照 WebView2.h 的順序
 const (
 	comQuery        = 0
 	comRelease      = 2
-	ctrlPutVisible  = 4
+	ctrl2PutBack    = 27
 	ctrlGetWebView  = 25
 	view19PutMemory = 120
 )
@@ -46,10 +49,15 @@ func viewControl(v webview2.WebView) unsafe.Pointer {
 }
 
 // 下面兩個要在視窗自己的執行緒叫
-func showView(v webview2.WebView, show bool) {
-	if c := viewControl(v); c != nil {
-		viewCall(c, ctrlPutVisible, flag(show))
+// 網頁還沒畫出來時的底色，預設是白的，桌布重新載入會閃白
+func darkBack(v webview2.WebView) {
+	c := viewControl(v)
+	var c2 unsafe.Pointer
+	if c == nil || !viewCall(c, comQuery, uintptr(unsafe.Pointer(&iidController2)), uintptr(unsafe.Pointer(&c2))) || c2 == nil {
+		return
 	}
+	defer viewCall(c2, comRelease)
+	viewCall(c2, ctrl2PutBack, 0x2A1B0DFF) // 低到高：不透明度、紅、綠、藍，#0D1B2A
 }
 
 func lowMemory(v webview2.WebView, low bool) {

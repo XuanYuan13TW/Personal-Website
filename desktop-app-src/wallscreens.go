@@ -25,7 +25,7 @@ func (b *rectBox) set(r rect) { b.mu.Lock(); b.r = r; b.mu.Unlock() }
 
 var (
 	wallAt        rectBox
-	wallPainted   atomic.Bool // 網頁畫好了。先畫好再顯示，桌面才不會先出現一塊白的
+	wallPainted   atomic.Bool // 網頁畫好了。還沒畫好就先透明，桌面才不會先出現黑底和一塊白的
 	procGetParent = user32.NewProc("GetParent")
 )
 
@@ -61,7 +61,7 @@ func bindDeskWall(v webview2.WebView) {
 	})
 }
 
-// 每 2 秒：核對位置、看有沒有被視窗蓋住，蓋住就收起畫面。每 6 小時重新載入。
+// 每 2 秒：核對位置、看有沒有被視窗蓋住，蓋住就暫停。每 6 小時重新載入。
 // where 回傳該在的位置和目前的螢幕，回傳 false 就結束這個程序
 func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect, []screenInfo, bool)) {
 	go alwaysLight(v)
@@ -72,6 +72,8 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 	for i := 0; i < 120 && !wallPainted.Load(); i++ { // 網路慢或開不起來，最多等 12 秒
 		time.Sleep(100 * time.Millisecond)
 	}
+	wallPainted.Store(true)
+	v.Dispatch(func() { procSetLayeredAttr.Call(hwnd, 0, 255, lwaAlpha) })
 	for i := 0; ; i++ {
 		if i > 0 {
 			time.Sleep(2 * time.Second)
@@ -116,9 +118,6 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 		}
 		// 被蓋住時每 20 秒再說一次：在主視窗換配色會讓桌布重新整理，暫停狀態會不見
 		if c != paused || c && i%10 == 0 {
-			if c != paused {
-				v.Dispatch(func() { showView(v, !c) })
-			}
 			paused = c
 			v.Dispatch(func() { v.Eval(fmt.Sprintf("window.__zzPause=%v", c)) })
 		}
@@ -225,7 +224,10 @@ func runExtraWall(id string) {
 	hwnd := uintptr(v.Window())
 	procShowWindow.Call(hwnd, swHide)
 	wallAt.set(s.rect())
-	attachToDesktop(hwnd, s.rect())
+	darkBack(v)
+	if attachToDesktop(hwnd, s.rect()) {
+		procShowWindow.Call(hwnd, swShowNoActive)
+	}
 	go keepWall(v, hwnd, s.rect(), func() (rect, []screenInfo, bool) {
 		l := wallScreens()
 		now, ok := findScreen(l, id)
