@@ -474,3 +474,9 @@ html { overflow-anchor: none; }   /* 淡入時頁面會上移 20px，瀏覽器�
 .pm-cell b.warm { color: #ffb74d; }
 .pm-cell b.hot { color: #ff8a7a; }
 @media (max-width: 760px) { .pc-mon { flex-direction: column; gap: .4rem; } .pm-half + .pm-half { border-left: 0; padding-left: 0; } }
+
+/* 桌布月曆最上面：今天的備註 */
+.wall-memo { margin: 0 0 .6rem; padding: .5rem .8rem; border-left: 4px solid #8ecae6; background: rgba(142,202,230,.14); text-align: left; }
+.wall-memo[hidden] { display: none; }
+.wall-memo b { display: block; font-size: 1.15rem; line-height: 1.4; color: #8ecae6; overflow-wrap: anywhere; }
+.wall-memo span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .95rem; line-height: 1.45; color: #fff; white-space: pre-line; overflow-wrap: anywhere; }

@@ -54,6 +54,14 @@ const SNAP = {
         await p.context().close();
       }
     }),
+    ...[["pixel", 1920, 1080], ["normal", 1366, 768], ["normal", 1100, 700]].map(async ([st, W, H]) => {   // 今天有備註，月曆比較高
+      const p = await open(st, W, H, true);
+      await p.addInitScript(() => { const d = new Date(), z = n => String(n).padStart(2, "0"); localStorage.zzCalNotes = JSON.stringify({ [d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate())]: { t: "回診拿藥順便去郵局寄包裹還有買牛奶", b: "下午三點前\n帶健保卡" } }); });
+      await p.goto(U + "index.html"); await p.waitForTimeout(4200);
+      ok(`${st} ${W} 有備註也沒超出`, await p.evaluate(() => [document.querySelector(".wall-memo").offsetHeight > 0, document.querySelector(".pc-mon").getBoundingClientRect().bottom <= innerHeight]), [true, true]);
+      await p.screenshot({ path: `${TMP}/mon-memo-${st}${W}.png` });
+      await p.context().close();
+    }),
     (async () => {   // 省效能
       const p = await open("normal", 1920, 1080, true);
       await p.goto(U + "index.html"); await p.waitForTimeout(1500);
