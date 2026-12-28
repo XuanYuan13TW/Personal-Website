@@ -1,0 +1,22 @@
+name: 切換測試
+on: { push: { branches: [ci-pc-config] } }
+permissions: { contents: read }
+jobs:
+  t:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: |
+          foreach ($d in 'old','base','new') { cd "$env:GITHUB_WORKSPACE\zzmem\$d"; go build -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP\zz_$d.exe" . }
+          mkdir "$env:RUNNER_TEMP\shots" | Out-Null
+          $env:SHOTS="$env:RUNNER_TEMP\shots"
+          cd $env:GITHUB_WORKSPACE
+          ./zzmem/swap.ps1 "$env:RUNNER_TEMP\zz_old.exe" "$env:RUNNER_TEMP\zz_base.exe" "$env:RUNNER_TEMP\zz_new.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.os }}", path: "${{ runner.temp }}/shots" }
