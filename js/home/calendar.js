@@ -31,7 +31,7 @@
         const lines = notes[k].split("\n"), t = lines.shift().trim().slice(0, 20);
         notes[k] = { t: t || "備註", b: lines.join("\n").trim() };
     }
-    // 手機 App：同步給 App，備註那天早上 8 點跳通知
+    // 手機 App：同步給 App，備註那天留在通知欄
     function syncNotes() { try { if (window.ZZ13App && ZZ13App.setCalNotes) ZZ13App.setCalNotes(JSON.stringify(notes)); } catch (e) { } }
     syncNotes();
     function saveNote(key, title, body) {
@@ -49,7 +49,24 @@
     }
     function hideTip() { tip.hidden = true; daysEl.querySelectorAll(".picked").forEach(b => b.classList.remove("picked")); }
 
+    // 桌布：月曆最上面提示今天的備註
+    let wallMemo = null;
+    function drawWallMemo() {
+        const n = notes[todayKey()];
+        if (!wallMemo) {
+            wallMemo = document.createElement("div");
+            wallMemo.className = "wall-memo";
+            cal.prepend(wallMemo);
+        }
+        wallMemo.hidden = !n;
+        wallMemo.replaceChildren();
+        if (!n) return;
+        wallMemo.append(Object.assign(document.createElement("b"), { textContent: "今天：" + n.t }));
+        if (n.b) wallMemo.append(Object.assign(document.createElement("span"), { textContent: n.b }));
+    }
+
     function render() {
+        if (window.__zzWallpaper) drawWallMemo();
         yearSel.value = vy; monSel.value = vm;
         hideTip();
         // 先在畫面外組好整個月，再一次換上去，避免手機上整張月曆閃一下
@@ -86,7 +103,7 @@
         note.textContent = DATA_YEARS.includes(vy)
             ? "國定假日依行政院人事行政總處公告的 " + vy + " 年辦公日曆表標示。"
             : "國定假日目前收錄 " + DATA_YEARS[0] + "–" + DATA_YEARS[DATA_YEARS.length - 1] + " 年（已公告年份），其他年份只標示週末。"
-        if (!window.__zzWallpaper) note.textContent += "點日期可加備註，只存在這台裝置" + (window.ZZ13App && ZZ13App.setCalNotes ? "，當天早上 8 點會跳通知。" : "，手機 App 會在當天早上 8 點跳通知。");
+        if (!window.__zzWallpaper) note.textContent += "點日期可加備註，只存在這台裝置" + (window.ZZ13App && ZZ13App.setCalNotes ? "。當天會一直留在通知欄，刪掉備註才消失。" : "。手機 App 當天會一直留在通知欄提醒。");
     }
 
     daysEl.addEventListener("click", e => {

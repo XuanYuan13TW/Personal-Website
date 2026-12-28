@@ -455,3 +455,9 @@ html { overflow-anchor: none; }   /* 淡入時頁面會上移 20px，瀏覽器�
 .slogan-space { height: 60px; width: 100%; position: relative; z-index: 1; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 @media (max-width: 700px) { .slogan-space { height: 40px; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* 桌布月曆最上面：今天的備註 */
+.wall-memo { margin: 0 0 .6rem; padding: .5rem .8rem; border-left: 4px solid #8ecae6; background: rgba(142,202,230,.14); text-align: left; }
+.wall-memo[hidden] { display: none; }
+.wall-memo b { display: block; font-size: 1.15rem; line-height: 1.4; color: #8ecae6; overflow-wrap: anywhere; }
+.wall-memo span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .95rem; line-height: 1.45; color: #fff; white-space: pre-line; overflow-wrap: anywhere; }
