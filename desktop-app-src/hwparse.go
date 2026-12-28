@@ -85,7 +85,7 @@ func cleanName(s string) string {
 		return r
 	}, s)), " ")
 	switch strings.ToLower(s) {
-	case "unknown", "undefined", "not specified", "to be filled by o.e.m.", "default string", "system manufacturer", "none", "n/a", "0000":
+	case "unknown", "undefined", "not specified", "to be filled by o.e.m.", "o.e.m.", "oem", "default string", "system manufacturer", "system product name", "system version", "x.x", "none", "n/a", "0000":
 		return ""
 	}
 	return s
@@ -262,4 +262,64 @@ func procUse(prev, cur map[uint32]procRaw, sec float64, threads int, gpu map[uin
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Exe < out[j].Exe })
 	return out
+}
+
+// SMBIOS 第 3 類是機殼。筆電沒有主機板風扇接頭，而且那兩個位址常接著鍵盤控制器，不要碰
+func isLaptop(t []byte) bool {
+	for len(t) >= 6 {
+		kind, n := t[0], int(t[1])
+		if n < 4 || n > len(t) {
+			return false
+		}
+		if kind == 3 && n > 5 {
+			switch t[5] & 0x7F {
+			case 8, 9, 10, 11, 12, 14, 30, 31, 32:
+				return true
+			}
+			return false
+		}
+		end := strings.Index(string(t[n:]), "\x00\x00")
+		if end < 0 {
+			return false
+		}
+		t = t[n+end+2:]
+	}
+	return false
+}
+
+type monScreen struct {
+	Name string  `json:"name"`
+	W    int     `json:"w"`
+	H    int     `json:"h"`
+	Inch float64 `json:"inch"`
+}
+
+// 螢幕自己報的資料（EDID）：型號、原生解析度、尺寸
+func parseEDID(b []byte) (s monScreen, ok bool) {
+	if len(b) < 128 || string(b[:8]) != "\x00\xff\xff\xff\xff\xff\xff\x00" {
+		return s, false
+	}
+	id := int(b[8])<<8 | int(b[9])
+	maker := string([]byte{byte(id>>10&31) + 64, byte(id>>5&31) + 64, byte(id&31) + 64})
+	for at := 54; at+18 <= 126; at += 18 {
+		d := b[at : at+18]
+		if d[0] == 0 && d[1] == 0 {
+			if d[3] == 0xFC {
+				text, _, _ := strings.Cut(string(d[5:]), "\n")
+				s.Name = cleanName(text)
+			}
+			continue
+		}
+		if s.W == 0 {
+			s.W, s.H = int(d[2])|int(d[4]&0xF0)<<4, int(d[5])|int(d[7]&0xF0)<<4
+			w, h := float64(int(d[12])|int(d[14]&0xF0)<<4), float64(int(d[13])|int(d[14]&0x0F)<<8)
+			if w > 100 && h > 50 {
+				s.Inch = math.Round(math.Hypot(w, h)/25.4*10) / 10
+			}
+		}
+	}
+	if s.Name == "" { // 筆電內建的螢幕通常沒寫型號
+		s.Name = maker + " " + strconv.FormatInt(int64(b[10])|int64(b[11])<<8|0x10000, 16)[1:]
+	}
+	return s, true
 }

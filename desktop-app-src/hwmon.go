@@ -42,6 +42,7 @@ var (
 	procNvHandle        = nvmlDll.NewProc("nvmlDeviceGetHandleByIndex_v2")
 	procNvName          = nvmlDll.NewProc("nvmlDeviceGetName")
 	procNvPower         = nvmlDll.NewProc("nvmlDeviceGetPowerUsage")
+	procNvFan           = nvmlDll.NewProc("nvmlDeviceGetFanSpeed")
 	procNvTemp          = nvmlDll.NewProc("nvmlDeviceGetTemperature")
 	procGetLogicalDrive = kernel32.NewProc("GetLogicalDrives")
 )
@@ -62,6 +63,8 @@ type monGPU struct {
 	Use  *int   `json:"use"`
 	Temp *int   `json:"temp"`
 	Watt *int   `json:"watt"`
+	Fan  *int   `json:"fan"`    // 轉速
+	Pct  *int   `json:"fanPct"` // 只有百分比時（NVIDIA）
 	luid string
 }
 
@@ -89,6 +92,8 @@ type monSnap struct {
 	Mem   monMem    `json:"mem"`
 	Disks []monDisk `json:"disks"`
 	Board string    `json:"board"`
+	Conf  monConf   `json:"conf"`
+	Fans  fanState  `json:"fans"`
 	Temp  tempState `json:"cpuTemp"`
 	Procs []monProc `json:"procs"` // 各程式用量，電腦監控頁開著才讀
 	Cost  float64   `json:"cost"`  // 讀這一次花幾毫秒
@@ -204,7 +209,7 @@ func (m *hwMonitor) sample(full bool) monSnap {
 		m.procs = nil
 	}
 	for i := range s.GPUs {
-		s.GPUs[i].Temp = m.kmt[i].temp()
+		s.GPUs[i].Temp, s.GPUs[i].Fan = m.kmt[i].sensors()
 	}
 	if full {
 		nvidiaExtra(s.GPUs)
@@ -245,6 +250,7 @@ func (m *hwMonitor) sample(full bool) monSnap {
 	m.disk = now
 
 	s.CPU.Temp, s.CPU.Watt, s.Temp = readCPUTemp()
+	s.Fans = readFans(s.Temp)
 	return s
 }
 
@@ -279,8 +285,7 @@ func (m *hwMonitor) readFixed() {
 	if f.CPU.Name == "" { // 開機後不會變的只查一次
 		f.CPU.Name = cpuName()
 		f.CPU.Cores, f.CPU.Threads = cpuCores()
-		const bios = `HARDWARE\DESCRIPTION\System\BIOS`
-		f.Board = strings.TrimSpace(regText(bios, "BaseBoardManufacturer") + " " + regText(bios, "BaseBoardProduct"))
+		f.Board = strings.TrimSpace(regText(biosKey, "BaseBoardManufacturer") + " " + regText(biosKey, "BaseBoardProduct"))
 		f.Mem.Modules = parseMemory(smbios())
 	}
 	m.closeKmt()
@@ -290,6 +295,7 @@ func (m *hwMonitor) readFixed() {
 		f.GPUs = append(f.GPUs, monGPU{Name: a.name, MB: a.mb, luid: a.luid})
 	}
 	f.Disks = listDisks()
+	f.Conf = readConf()
 }
 
 func cpuCores() (cores, threads int) {
@@ -466,7 +472,7 @@ func kmtAdapters() []kmtAdapter {
 	return out
 }
 
-func (a kmtAdapter) temp() *int {
+func (a kmtAdapter) sensors() (temp, fan *int) {
 	var p struct { // D3DKMT_ADAPTER_PERFDATA，64 位元組
 		Index              uint32
 		_                  uint32
@@ -475,12 +481,15 @@ func (a kmtAdapter) temp() *int {
 		PowerStateOverride uint8
 	}
 	if !kmtQuery(a.handle, 62, unsafe.Pointer(&p), unsafe.Sizeof(p)) {
-		return nil
+		return nil, nil
 	}
 	if t, ok := saneTemp(float64(p.Temp) / 10); ok {
-		return num(t)
+		temp = num(t)
 	}
-	return nil
+	if p.Fan > 0 && p.Fan < 15000 { // 0 分不出是停轉還是沒回報
+		fan = num(float64(p.Fan))
+	}
+	return
 }
 
 var nvReady = sync.OnceValue(func() bool {
@@ -520,6 +529,10 @@ func nvidiaExtra(l []monGPU) {
 			if r, _, _ := procNvPower.Call(h, uintptr(unsafe.Pointer(&mw))); r == 0 && mw > 0 {
 				l[k].Watt = num(float64(mw) / 1000)
 			}
+			if r, _, _ := procNvFan.Call(h, uintptr(unsafe.Pointer(&t))); r == 0 && t <= 100 {
+				l[k].Pct = num(float64(t))
+			}
+			t = 0
 			if l[k].Temp == nil {
 				if r, _, _ := procNvTemp.Call(h, 0, uintptr(unsafe.Pointer(&t))); r == 0 && t > 0 {
 					l[k].Temp = num(float64(t))

@@ -25,6 +25,9 @@
     .mods { margin: .2rem 0 0; padding: 0; list-style: none; }
     .mods li { padding: .35rem 0; border-top: 1px dashed var(--border); display: flex; justify-content: space-between; gap: 1rem; font-size: .92rem; overflow-wrap: anywhere; }
     .mods span { color: var(--muted); white-space: nowrap; }
+    .mods b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .mods .k { flex: 0 0 5.5em; }
+    .mods .v { color: inherit; white-space: normal; text-align: right; }
     .procs { width: 100%; margin-top: .4rem; table-layout: fixed; }
     .procs th, .procs td { padding: .45rem .3rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .procs th:first-child, .procs td:first-child { width: 38%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
@@ -44,7 +47,7 @@
   </nav>
   <main>
     <h1>電腦監控</h1>
-    <p class="muted">CPU、GPU、記憶體、硬碟的型號、耗能和溫度，每 3 秒更新。</p>
+    <p class="muted">電腦各零件的型號、耗能、溫度和風扇轉速，每 3 秒更新。</p>
     <div id="app"></div>
   </main>
 
@@ -61,11 +64,13 @@
       <section><h2>GPU（顯示卡）</h2><div id="gpu"></div></section>
       <section><h2>記憶體</h2><div id="mem"></div><ul class="mods" id="mods"></ul></section>
       <section><h2>硬碟</h2><div id="disk"></div></section>
+      <section id="fanBox" hidden><h2>風扇</h2><ul class="mods" id="fans"></ul><div class="temp-box small" id="fanNote"></div></section>
+      <section id="boardBox"><h2>主機板</h2><p id="board"></p><ul class="mods" id="boardMore"></ul></section>
+      <section id="restBox" hidden><h2>其他配置</h2><ul class="mods" id="rest"></ul></section>
       <section><h2>各程式用量</h2><p class="small muted">點標題換排序，由高排到低。同名的程式合成一列。</p>
         <table class="procs"><thead><tr><th>程式</th></tr></thead><tbody id="procs"><tr><td class="muted">讀取中…</td></tr></tbody></table>
         <button type="button" class="btn small" id="more" hidden style="margin-top:.8rem"></button></section>
-      <section id="boardBox"><h2>主機板</h2><p id="board"></p></section>
-      <p class="small muted" style="margin-top:1.2rem;line-height:1.8">耗能是使用率，記憶體是用掉的比例，硬碟是忙碌的時間比例。顯示「—」是這個零件沒有回報。記憶體的溫度，Windows 沒有開放讀取。各程式的硬碟是每秒讀寫的量，包含先放在記憶體裡還沒寫進硬碟的。</p>
+      <p class="small muted" style="margin-top:1.2rem;line-height:1.8">耗能是使用率，記憶體是用掉的比例，硬碟是忙碌的時間比例。顯示「—」是這個零件沒有回報。記憶體的溫度，Windows 沒有開放讀取。電源供應器、機殼、散熱器和風扇的型號，這些零件不會告訴電腦，讀不到。各程式的硬碟是每秒讀寫的量，包含先放在記憶體裡還沒寫進硬碟的。</p>
       <p class="small muted" id="cost"></p>
     </div>`;
   const $ = id => document.getElementById(id);
@@ -148,9 +153,9 @@
     const sig = st + t.why;
     if (sig === shownTemp) return;
     shownTemp = sig;
-    const off = '<button type="button" class="btn small" data-on="0">移除 CPU 溫度</button>';
+    const off = '<button type="button" class="btn small" data-on="0">移除 CPU 溫度和風扇轉速</button>';
     $("ct").innerHTML = {
-      off: `Windows 沒有開放 CPU 溫度，要裝一個驅動才讀得到。按下去會下載並安裝 PawnIO（開源、有簽章），再請你同意一次系統管理員權限。隨時能在這裡移除。<br><button type="button" class="btn" data-on="1">🌡️ 開啟 CPU 溫度</button>`,
+      off: `Windows 沒有開放 CPU 溫度，主機板的風扇轉速也一樣，要裝一個驅動才讀得到。按下去會下載並安裝 PawnIO（開源、有簽章），再請你同意一次系統管理員權限。隨時能在這裡移除。<br><button type="button" class="btn" data-on="1">🌡️ 開啟 CPU 溫度和風扇轉速</button>`,
       working: "正在下載並安裝驅動，通常一分鐘內完成。",
       removing: "正在移除…",
       starting: "正在啟動，幾秒後會出現溫度。",
@@ -165,6 +170,48 @@
       if (yes) { removing = !on; waitUntil = Date.now() + (on ? 20000 : 60000); }
       tick();
     }));
+  }
+
+  // 內容沒變就不動畫面
+  function put(id, html) { if (shapes[id] !== html) { shapes[id] = html; $(id).innerHTML = html; } }
+  const pair = l => l.filter(x => x[1]).map(([k, v]) => `<li><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></li>`).join("");
+
+  function fans(s) {
+    const f = s.fans; $("fanBox").hidden = !f; if (!f) return;   // 4.21 以前沒有
+    const spin = n => n ? n.toLocaleString("en-US") + " 轉" : "停轉", l = [];
+    (s.gpus || []).forEach(g => {
+      if (g.fan != null) l.push(["顯示卡 " + g.name, spin(g.fan)]);
+      else if (g.fanPct != null) l.push(["顯示卡 " + g.name, g.fanPct ? g.fanPct + "%" : "停轉"]);
+    });
+    (f.list || []).forEach(x => l.push(["主機板風扇接頭 " + x.no + (x.cpu ? "（多半是 CPU）" : ""), spin(x.rpm)]));
+    put("fans", l.map(([k, v]) => `<li>${esc(k)}<b>${esc(v)}</b></li>`).join(""));
+    const note = {
+      off: "主機板上的風扇要按上面的「開啟 CPU 溫度和風扇轉速」才讀得到。",
+      old: "你之前開過 CPU 溫度，更新一次就能讀主機板的風扇。",
+      starting: "正在讀主機板的風扇…", working: "正在讀主機板的風扇…",
+      laptop: "筆電的風扇由廠商自己的晶片控制，讀不到轉速。",
+      none: "這張主機板的風扇轉速讀不到。",
+      on: (f.list || []).length ? "轉速是每分鐘幾轉。只列有在轉的接頭。" : "主機板上沒有偵測到在轉的風扇。"
+    }[f.state] || "";
+    const html = esc(note) + (f.state === "old" ? '<br><button type="button" class="btn small" id="fanUp">更新</button>' : "");
+    if (shapes.fanNote === html) return;
+    put("fanNote", html);
+    if ($("fanUp")) $("fanUp").addEventListener("click", async e => {
+      e.target.disabled = true;
+      let yes = false; try { yes = await window.zzCpuTemp(true); } catch (x) { }
+      if (yes) waitUntil = Date.now() + 20000;
+      setTimeout(() => { if ($("fanUp")) $("fanUp").disabled = false; }, yes ? 20000 : 0);
+    });
+  }
+
+  function conf(s) {
+    const c = s.conf || {}, day = (c.biosDate || "").replace(/^(\d\d)\/(\d\d)\/(\d{4})$/, "$3/$1/$2");
+    put("boardMore", pair([["版本", c.boardVersion], ["BIOS", [c.bios, day].filter(Boolean).join("・")], ["整機型號", c.system]]));
+    const rest = [["作業系統", c.os]];
+    (c.screens || []).forEach((x, i, a) => rest.push(["螢幕" + (a.length > 1 ? " " + (i + 1) : ""), join([x.name, x.w ? x.w + " × " + x.h : "", x.inch ? x.inch + " 吋" : ""])]));
+    (c.net || []).forEach((x, i, a) => rest.push(["網路卡" + (a.length > 1 ? " " + (i + 1) : ""), x]));
+    (c.sound || []).forEach((x, i, a) => rest.push(["音效" + (a.length > 1 ? " " + (i + 1) : ""), x]));
+    const html = pair(rest); put("rest", html); $("restBox").hidden = !html;
   }
 
   function draw(s) {
@@ -182,6 +229,7 @@
     if (shapes.mods !== list) { shapes.mods = list; $("mods").innerHTML = list; }
     rows("disk", (s.disks || []).map(d => ({ name: d.name, sub: join([size(d.gb), d.kind, d.letters]), use: d.use, temp: d.temp })));
     procs(s.procs);
+    fans(s); conf(s);
     $("board").textContent = s.board; $("boardBox").hidden = !s.board;
     $("cost").textContent = "讀一次資料花 " + s.cost + " 毫秒。";
     tempBox(s.cpuTemp);

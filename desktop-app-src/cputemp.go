@@ -8,6 +8,7 @@ package main
 //   2. 沒裝過 PawnIO 才下載安裝，先核對雜湊
 //   3. 建立排程工作，之後開啟時不會再跳出同意視窗
 // 有人在看監控時，一般權限的程式請排程把 --cpu-temp 跑起來。它把溫度放在共用記憶體，沒人看 20 秒就自己結束。
+// 同一個小程式也讀主機板的風扇轉速（superio.go）。
 // 它只寫不讀：一般程式只能看數字，不能指揮它做事。
 
 import (
@@ -39,6 +40,7 @@ const (
 	tempTask    = `ZhaiZhaiZai13\CpuTemp`
 	tempExe     = "cputemp.exe"
 	tempShmName = `Local\ZhaiZhaiZai13CpuTemp1`
+	fanShmName  = `Local\ZhaiZhaiZai13Fan1`
 	tempWant    = "ZhaiZhaiZai13MonWant" // 有人在看監控時拿著這個記號
 )
 
@@ -47,6 +49,9 @@ var pawnIntel []byte
 
 //go:embed pawnio/AMDFamily17.bin
 var pawnAMD []byte
+
+//go:embed pawnio/LpcIO.bin
+var pawnLpc []byte
 
 type tempState struct {
 	State string `json:"state"` // off 沒開、working 安裝中、starting 等第一筆、on 有溫度、fail 失敗
@@ -59,6 +64,25 @@ type tempShm struct {
 	temp  uint64 // 0.1 度，0 是讀不到
 	watt  uint64 // 0.1 瓦，0 是讀不到
 	fail  uint64 // 1 驅動打不開、2 模組載入失敗、3 讀不到溫度
+}
+
+// 風扇另外放一塊。4.21 裝的小程式沒有這一塊，看得出來要不要更新
+type fanShm struct {
+	alive uint64
+	state uint64     // 1 有讀到晶片、2 沒有認得的晶片、3 筆電不讀
+	cpu   uint64     // 多半接 CPU 的是第幾個，從 1 算
+	rpm   [24]uint64 // 轉速加 1，0 是從來沒轉過（多半沒接）
+}
+
+type fanState struct {
+	State string   `json:"state"` // off 沒開、old 小程式要更新、starting 等第一筆、on、none 讀不到、laptop 筆電
+	List  []monFan `json:"list"`
+}
+
+type monFan struct {
+	No  int  `json:"no"`
+	RPM int  `json:"rpm"`
+	CPU bool `json:"cpu"`
 }
 
 func tempDir() string {
@@ -82,19 +106,21 @@ var (
 	tempView    *tempShm
 	tempRunAt   time.Time
 	tempFirstAt time.Time
+	fanView     *fanShm
+	fanFirstAt  time.Time
 )
 
-func openTempShm() *tempShm {
-	h, _, _ := kernel32.NewProc("OpenFileMappingW").Call(windows.FILE_MAP_READ, 0, uintptr(unsafe.Pointer(utf16(tempShmName))))
+func openShm[T any](name string) *T {
+	h, _, _ := kernel32.NewProc("OpenFileMappingW").Call(windows.FILE_MAP_READ, 0, uintptr(unsafe.Pointer(utf16(name))))
 	if h == 0 {
 		return nil
 	}
 	defer windows.CloseHandle(windows.Handle(h)) // 對應好之後不需要這個代號
-	p, err := windows.MapViewOfFile(windows.Handle(h), windows.FILE_MAP_READ, 0, 0, unsafe.Sizeof(tempShm{}))
+	p, err := windows.MapViewOfFile(windows.Handle(h), windows.FILE_MAP_READ, 0, 0, unsafe.Sizeof(*new(T)))
 	if err != nil || p == 0 {
 		return nil
 	}
-	return *(**tempShm)(unsafe.Pointer(&p))
+	return *(**T)(unsafe.Pointer(&p))
 }
 
 func closeTempShm() {
@@ -102,6 +128,50 @@ func closeTempShm() {
 		_ = windows.UnmapViewOfFile(uintptr(unsafe.Pointer(tempView)))
 		tempView = nil
 	}
+	if fanView != nil {
+		_ = windows.UnmapViewOfFile(uintptr(unsafe.Pointer(fanView)))
+		fanView = nil
+	}
+}
+
+// 在 readCPUTemp 之後叫，小程式有沒有在跑看那邊
+func readFans(t tempState) fanState {
+	if t.State == "off" || t.State == "working" || t.State == "starting" {
+		fanFirstAt = time.Time{}
+		return fanState{State: t.State}
+	}
+	if fanView == nil {
+		fanView = openShm[fanShm](fanShmName)
+	}
+	if fanView == nil || secSince(nowSec(), atomic.LoadUint64(&fanView.alive)) > 10 {
+		if fanFirstAt.IsZero() {
+			fanFirstAt = time.Now()
+		}
+		if tempView == nil {
+			return fanState{State: "none"}
+		}
+		if time.Since(fanFirstAt) < 8*time.Second {
+			return fanState{State: "starting"}
+		}
+		return fanState{State: "old"}
+	}
+	fanFirstAt = time.Time{}
+	switch atomic.LoadUint64(&fanView.state) {
+	case 1:
+	case 3:
+		return fanState{State: "laptop"}
+	case 2:
+		return fanState{State: "none"}
+	default:
+		return fanState{State: "starting"}
+	}
+	out := fanState{State: "on", List: []monFan{}}
+	for i := range fanView.rpm {
+		if v := atomic.LoadUint64(&fanView.rpm[i]); v > 0 {
+			out.List = append(out.List, monFan{No: i + 1, RPM: int(v - 1), CPU: uint64(i+1) == atomic.LoadUint64(&fanView.cpu)})
+		}
+	}
+	return out
 }
 
 func readCPUTemp() (temp, watt *int, st tempState) {
@@ -120,7 +190,7 @@ func readCPUTemp() (temp, watt *int, st tempState) {
 		return nil, nil, tempState{"fail", s}
 	}
 	if tempView == nil {
-		tempView = openTempShm()
+		tempView = openShm[tempShm](tempShmName)
 	}
 	if tempView != nil && secSince(nowSec(), atomic.LoadUint64(&tempView.alive)) <= 10 {
 		tempFirstAt = time.Time{}
@@ -346,13 +416,96 @@ func openPawn(module []byte) (pawn, uint64) {
 }
 
 func (p pawn) call(fn string, arg uint64) (uint64, bool) {
-	in := make([]byte, 40) // 前 32 位元組是函式名稱
-	copy(in[:31], fn)
-	binary.LittleEndian.PutUint64(in[32:], arg)
 	out := make([]byte, 8)
-	var n uint32
-	err := windows.DeviceIoControl(windows.Handle(p), 41394<<16|0x841<<2, &in[0], uint32(len(in)), &out[0], 8, &n, nil)
-	return binary.LittleEndian.Uint64(out), err == nil && n == 8
+	n, ok := p.exec(fn, out, arg)
+	return binary.LittleEndian.Uint64(out), ok && n == 8
+}
+
+func (p pawn) exec(fn string, out []byte, args ...uint64) (n uint32, ok bool) {
+	in := make([]byte, 32, 48) // 前 32 位元組是函式名稱
+	copy(in[:31], fn)
+	for _, a := range args {
+		in = binary.LittleEndian.AppendUint64(in, a)
+	}
+	var to *byte
+	if len(out) > 0 {
+		to = &out[0]
+	}
+	err := windows.DeviceIoControl(windows.Handle(p), 41394<<16|0x841<<2, &in[0], uint32(len(in)), to, uint32(len(out)), &n, nil)
+	return n, err == nil
+}
+
+// 主機板監控晶片的讀寫，見 superio.go
+type lpcPort struct{ pawn }
+
+func openLpc(slot int) superPort {
+	p, fail := openPawn(pawnLpc)
+	if fail != 0 {
+		return nil
+	}
+	if _, ok := p.exec("ioctl_select_slot", nil, uint64(slot)); !ok {
+		windows.CloseHandle(windows.Handle(p))
+		return nil
+	}
+	return lpcPort{p}
+}
+
+func (p lpcPort) findBars() bool { _, ok := p.exec("ioctl_find_bars", nil); return ok }
+func (p lpcPort) in(port uint16) (byte, bool) {
+	v, ok := p.call("ioctl_pio_inb", uint64(port))
+	return byte(v), ok
+}
+func (p lpcPort) out(port uint16, v byte) bool {
+	_, ok := p.exec("ioctl_pio_outb", nil, uint64(port), uint64(v))
+	return ok
+}
+func (p lpcPort) close() { windows.CloseHandle(windows.Handle(p.pawn)) }
+
+// 風扇：先認晶片，之後每次只讀轉速。其他監控軟體也讀同一顆晶片，約好用這個記號輪流
+type fanReader struct {
+	shm    *fanShm
+	isa    windows.Handle
+	chips  []superChip
+	tried  int
+	laptop bool
+}
+
+func (f *fanReader) step() {
+	if f.shm == nil {
+		return
+	}
+	defer func() { atomic.StoreUint64(&f.shm.alive, nowSec()) }()
+	if f.laptop {
+		atomic.StoreUint64(&f.shm.state, 3)
+		return
+	}
+	if len(f.chips) == 0 && f.tried >= 3 {
+		atomic.StoreUint64(&f.shm.state, 2)
+		return
+	}
+	if ev, _ := windows.WaitForSingleObject(f.isa, 200); ev != windows.WAIT_OBJECT_0 && ev != windows.WAIT_ABANDONED {
+		return
+	}
+	defer windows.ReleaseMutex(f.isa)
+	if len(f.chips) == 0 {
+		f.tried++
+		f.chips = superDetect(openLpc)
+	}
+	at := 0
+	for i := range f.chips {
+		c := &f.chips[i]
+		if i == 0 {
+			atomic.StoreUint64(&f.shm.cpu, uint64(c.cpu+1))
+		}
+		for _, v := range c.fans() {
+			// 沒轉過的多半是沒接風扇的接頭，不列。轉過又停的照樣列 0
+			if at < len(f.shm.rpm) && (v > 0 || v == 0 && atomic.LoadUint64(&f.shm.rpm[at]) != 0) {
+				atomic.StoreUint64(&f.shm.rpm[at], uint64(v+1))
+			}
+			at++
+		}
+		atomic.StoreUint64(&f.shm.state, 1)
+	}
 }
 
 func (p pawn) msr(reg uint64) uint64 { v, _ := p.call("ioctl_read_msr", reg); return v }
@@ -367,20 +520,26 @@ func sharedWith(sddl string) *windows.SecurityAttributes {
 	return sa
 }
 
+func makeShm[T any](name string) *T {
+	size := unsafe.Sizeof(*new(T))
+	// 系統管理員能寫，登入的使用者只能讀
+	h, _ := windows.CreateFileMapping(windows.InvalidHandle, sharedWith("D:P(A;;GA;;;BA)(A;;GA;;;SY)(A;;GR;;;IU)"), windows.PAGE_READWRITE, 0, uint32(size), utf16(name))
+	if h == 0 {
+		return nil
+	}
+	addr, err := windows.MapViewOfFile(h, windows.FILE_MAP_READ|windows.FILE_MAP_WRITE, 0, 0, size)
+	if err != nil {
+		return nil
+	}
+	return *(**T)(unsafe.Pointer(&addr))
+}
+
 func runCPUTemp() {
 	runtime.LockOSThread() // 系統記號要由同一個執行緒拿和放
-	size := uint32(unsafe.Sizeof(tempShm{}))
-	// 系統管理員能寫，登入的使用者只能讀
-	h, err := windows.CreateFileMapping(windows.InvalidHandle, sharedWith("D:P(A;;GA;;;BA)(A;;GA;;;SY)(A;;GR;;;IU)"), windows.PAGE_READWRITE, 0, size, utf16(tempShmName))
-	if h == 0 {
+	shm := makeShm[tempShm](tempShmName)
+	if shm == nil {
 		return
 	}
-	_ = err
-	addr, err := windows.MapViewOfFile(h, windows.FILE_MAP_READ|windows.FILE_MAP_WRITE, 0, 0, uintptr(size))
-	if err != nil {
-		return
-	}
-	shm := *(**tempShm)(unsafe.Pointer(&addr))
 	atomic.StoreUint64(&shm.temp, 0)
 	atomic.StoreUint64(&shm.watt, 0)
 	atomic.StoreUint64(&shm.fail, 0)
@@ -418,6 +577,11 @@ func runCPUTemp() {
 		}
 		atomic.StoreUint64(to, uint64(math.Round(v*10)))
 	}
+	fan := fanReader{shm: makeShm[fanShm](fanShmName), laptop: isLaptop(smbios())}
+	if fan.shm != nil {
+		*fan.shm = fanShm{}
+		fan.isa, _ = windows.CreateMutex(sharedWith("D:(A;;GA;;;WD)"), false, utf16(`Global\Access_ISABUS.HTP.Method`))
+	}
 	var unit, last uint64
 	var lastAt time.Time
 	seen := time.Now()
@@ -454,6 +618,9 @@ func runCPUTemp() {
 			atomic.StoreUint64(&shm.fail, 0)
 		}
 		atomic.StoreUint64(&shm.alive, nowSec())
+		if fail != 1 { // 1 是驅動打不開
+			fan.step()
+		}
 		time.Sleep(monStep)
 	}
 }

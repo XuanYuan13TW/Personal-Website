@@ -9,6 +9,8 @@ const SNAP = {
   mem: { use: 47, totalMB: 32691, usedMB: 15300, modules: [{ maker: "Kingston", part: "KF3600C16D4/16GX", slot: "DIMM_A2", type: "DDR4", mb: 16384, speed: 3600 }, { maker: "", part: "<img src=x onerror=boom()>", slot: "DIMM_B2", type: "DDR4", mb: 16384, speed: 0 }] },
   disks: [{ name: "Samsung SSD 970 EVO Plus 1TB", gb: 1000, kind: "SSD", letters: "C:", use: 3, temp: 41 }, { name: "WDC WD40EZAZ", gb: 4001, kind: "HDD", letters: "D: E:", use: 22, temp: null }],
   cpuTemp: { state: "off", why: "" },
+  fans: { state: "off", list: null },
+  conf: { system: "", boardVersion: "Rev X.0x", bios: "American Megatrends Inc. 3607", biosDate: "03/18/2024", os: "Windows 11 Pro 25H2", net: ["Realtek PCIe 2.5GbE Family Controller", "Intel(R) Wi-Fi 6 AX200 160MHz"], sound: ["Realtek(R) Audio"], screens: [{ name: "DELL U2722D", w: 2560, h: 1440, inch: 27 }, { name: "<img src=x>", w: 1920, h: 1080, inch: 0 }] },
   procs: [["chrome.exe", "Google Chrome", 21, 3.2, 4.5, 2100, 2500000], ["game.exe", "<b>遊戲</b>", 1, 28.4, 71, 6144, 0], ["a.exe", "a", 1, 0, 0, 40, 5000]]
     .concat(Array.from({ length: 30 }, (_, i) => ["p" + i + ".exe", "背景程式" + i, 1, 0, 0, i, 0])).map(([exe, name, n, cpu, gpu, mb, io]) => ({ exe, name, n, cpu, gpu, mb, io })),
 };
@@ -127,6 +129,22 @@ const SNAP = {
       await p.evaluate(() => { window.__s.cpuTemp = { state: "fail", why: "這顆 CPU 不支援" }; }); await p.waitForTimeout(3200);
       ok(T + "失敗說明", (await p.locator("#ct").textContent()).includes("這顆 CPU 不支援"), true);
       ok(T + "叫了哪些", await p.evaluate(() => window.__sw), [true, true, false]);
+      // 風扇
+      const fan = async set => { await p.evaluate(v => Object.assign(window.__s, v), set); await p.waitForTimeout(3200); };
+      const list = () => p.locator("#fans li").allTextContents();
+      ok(T + "沒開時說明", [await list(), (await p.locator("#fanNote").textContent()).includes("要按上面的")], [[], true]);
+      await fan({ fans: { state: "old", list: null }, gpus: [{ ...SNAP.gpus[0], fanPct: 0 }, { ...SNAP.gpus[1], fan: 1450 }] });
+      ok(T + "顯示卡風扇", await list(), ["顯示卡 NVIDIA GeForce RTX 3060停轉", "顯示卡 Intel(R) UHD Graphics 7701,450 轉"]);
+      await p.click("#fanUp"); await p.waitForTimeout(200);
+      ok(T + "舊的小程式按更新", await p.evaluate(() => window.__sw.at(-1)), true);
+      await fan({ gpus: SNAP.gpus, fans: { state: "on", list: [{ no: 1, rpm: 0, cpu: false }, { no: 2, rpm: 1234, cpu: true }] } });
+      ok(T + "主機板風扇", [await list(), await p.locator("#fanUp").count()], [["主機板風扇接頭 1停轉", "主機板風扇接頭 2（多半是 CPU）1,234 轉"], 0]);
+      ok(T + "主機板", [await p.locator("#board").textContent(), await p.locator("#boardMore li").allTextContents()], [SNAP.board, ["版本Rev X.0x", "BIOSAmerican Megatrends Inc. 3607・2024/03/18"]]);
+      ok(T + "其他配置", await p.locator("#rest li").allTextContents(), ["作業系統Windows 11 Pro 25H2", "螢幕 1DELL U2722D・2560 × 1440・27 吋", "螢幕 2<img src=x>・1920 × 1080", "網路卡 1Realtek PCIe 2.5GbE Family Controller", "網路卡 2Intel(R) Wi-Fi 6 AX200 160MHz", "音效Realtek(R) Audio"]);
+      ok(T + "風扇和配置沒有左右捲動", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await p.screenshot({ path: `${TMP}/mon-conf-${st}${W}.png`, fullPage: true });
+      await p.evaluate(() => { delete window.__s.fans; delete window.__s.conf; }); await p.waitForTimeout(3200);
+      ok(T + "4.21 沒有風扇資料也正常", await p.evaluate(() => [document.getElementById("fanBox").hidden, document.getElementById("restBox").hidden, document.querySelector("#cpu b").textContent]), [true, true, "12%"]);
     }),
     (async () => {
       const c = await b.newContext({ serviceWorkers: "block" }), p = await c.newPage();
