@@ -230,14 +230,14 @@
     if (shapes.mods !== list) { shapes.mods = list; $("mods").innerHTML = list; }
     rows("disk", (s.disks || []).map(d => ({ name: d.name, sub: join([size(d.gb), d.kind, d.letters]), use: d.use, temp: d.temp })));
     procs(s.procs);
-    fans(s); conf(s);
+    snap = s; fans(s); conf(s);
     $("board").textContent = s.board; $("boardBox").hidden = !s.board;
     $("cost").textContent = "讀一次資料花 " + s.cost + " 毫秒。";
     tempBox(s.cpuTemp);
     $("wait").hidden = true; $("data").hidden = false;
     return true;
   }
-  let timer = 0;
+  let timer = 0, snap = null;
   async function tick() {
     clearTimeout(timer);
     let ok = false;
@@ -247,6 +247,11 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
   tick();
+  // 風扇轉速變得快，每秒更新一次
+  if (window.zzFans) setInterval(async () => {
+    if (document.hidden || !snap || !snap.fans || snap.fans.state !== "on") return;
+    try { const f = await window.zzFans(); snap.fans = f; fans(snap); } catch (e) { }
+  }, 1000);
 })();
 </script>
 </body>
