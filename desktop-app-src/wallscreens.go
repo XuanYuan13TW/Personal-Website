@@ -58,9 +58,10 @@ func bindDeskWall(v webview2.WebView) {
 	})
 }
 
-// 每 2 秒：核對位置、看有沒有被視窗蓋住。每 6 小時重新載入。
+// 每 2 秒：核對位置、看有沒有被視窗蓋住，蓋住就收起畫面。每 6 小時重新載入。
 // where 回傳該在的位置和目前的螢幕，回傳 false 就結束這個程序
 func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect, []screenInfo, bool)) {
+	go alwaysLight(v)
 	wallAt.set(placed)
 	paused, told := false, ""
 	loaded := time.Now()
@@ -105,6 +106,9 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 		}
 		// 被蓋住時每 20 秒再說一次：在主視窗換配色會讓桌布重新整理，暫停狀態會不見
 		if c != paused || c && i%10 == 0 {
+			if c != paused {
+				v.Dispatch(func() { showView(v, !c) })
+			}
 			paused = c
 			v.Dispatch(func() { v.Eval(fmt.Sprintf("window.__zzPause=%v", c)) })
 		}

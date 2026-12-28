@@ -345,6 +345,7 @@ func runMain() {
 	}
 	load(v, url)
 	opened := time.Now()
+	go lightWhenIdle(v)
 	renewWallpaper()
 	if startTrack() {
 		go func() {
@@ -773,6 +774,7 @@ func runWidget() {
 		return
 	}
 	defer v.Destroy()
+	go alwaysLight(v)
 	hwnd := uintptr(v.Window())
 	styleWidget(hwnd)
 	st := loadSettings()
