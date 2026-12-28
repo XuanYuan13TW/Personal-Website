@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 53,
-    "name": "測試版 4.26",
+    "version": 55,
+    "name": "測試版 4.28",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "7cbeeb71a5a408a4f038b59af7984c22f3f01c1aa77189fa672ae1d29f9e77c7",
-    "notes": "電腦監控看得到主機板、風扇轉速、螢幕和網路卡，筆電支援七個品牌"
+    "sha256": "036c776ac3aad6711677bd9088e4194436d61600881b7f9e1990c6eac9350a77",
+    "notes": "記憶體用量降低，閒置時會還給系統"
   },
   "android": {
     "versionCode": 85,
