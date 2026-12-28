@@ -7,11 +7,11 @@
     "notes": "下載其他程式時自己選資料夾，也能搬到別的資料夾"
   },
   "android": {
-    "versionCode": 82,
-    "versionName": "測試版 8.7",
+    "versionCode": 84,
+    "versionName": "測試版 8.8",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.apk",
-    "sha256": "42517a0cd79304d636c02ce1daccc4734d746ca1bd99bb908bad0265351e5aca",
-    "notes": "快捷欄拿掉重複的 QR CODE"
+    "sha256": "59a5c4ce81fd8ef21ef25eb89a2727149e905b4d759e7bbc673c5645ec4f5d9c",
+    "notes": "備註當天會一直留在通知欄，月曆小工具也有提示"
   },
   "audio": {
     "version": 15,

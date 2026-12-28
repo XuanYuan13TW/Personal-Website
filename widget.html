@@ -28,6 +28,9 @@
   .clock .d { color: var(--muted); font-size: 12px; letter-spacing: .08em; }
   .hol { margin: 0 10px 8px; padding: 6px 10px; border-radius: 10px; background: rgba(241,196,15,.08); border: 1px solid rgba(241,196,15,.25); font-size: 12px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
   .hol b { color: var(--gold); }
+  .today-memo { display: block; margin: 0 10px 8px; padding: 6px 10px; border: 1px solid rgba(142,202,230,.4); border-left: 4px solid #8ecae6; border-radius: 0; background: rgba(142,202,230,.14); color: #8ecae6; font: 700 14px/1.4 Arial, "Microsoft JhengHei", sans-serif; text-align: left; cursor: pointer; flex: 0 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .today-memo:hover { background: rgba(142,202,230,.26); }
+  .today-memo[hidden], body.collapsed .today-memo, body.setting .today-memo, body.picking .today-memo { display: none; }
   .hol .n { font-size: 18px; font-weight: 700; color: #fff; }
 
   .tabs { display: flex; margin: 0 10px; border-radius: 10px; background: var(--card2); padding: 3px; border: 1px solid var(--border); flex: 0 0 auto; }
@@ -149,6 +152,7 @@
   html[data-style="pixel"] .clock::before { content: "[SYS.CLOCK]"; position: absolute; top: -12px; right: 18px; padding: 0 5px; background: #0D1B2A; color: #F5DEB3; font: 12px/16px var(--px-font); letter-spacing: .1em; }
   html[data-style="pixel"] .clock .t { font-size: 48px; line-height: 46px; letter-spacing: .03em; }
   html[data-style="pixel"] .clock .d { color: rgba(255,255,255,.75); }
+  html[data-style="pixel"] .today-memo { font-family: var(--px-font); font-weight: 400; font-size: 16px; padding: 4px 10px; }
   html[data-style="pixel"] .hol { border-radius: 0; padding: 4px 10px; border-left: 4px solid #f1c40f; }
   html[data-style="pixel"] .hol .n { font-size: 24px; line-height: 1; }
   html[data-style="pixel"] .tabs { padding: 0; gap: 4px; background: none; border: none; border-bottom: 2px solid #F5DEB3; }
@@ -215,6 +219,7 @@
     <div class="t mono" id="t">--:--:--</div>
     <div class="d" id="d"></div>
   </div>
+  <button type="button" class="today-memo" id="todayMemo" hidden></button>
   <div class="hol" id="hol"><span><span id="holLab">下一個連假</span>　<b id="holName"></b></span><span id="holDays"></span></div>
 
   <div class="tabs">
@@ -412,6 +417,10 @@
       const notes = load(), mine = notes[tk()];
       $("calTitle").textContent = y + " 年 " + m + " 月"; $("calInfo").textContent = mine ? "今天：" : old ? "點日期看是什麼日子" : "點日期寫備註";
       if (mine) $("calInfo").append(Object.assign(document.createElement("span"), { className: "memo", textContent: mine.t }));
+      // 時間下面的提示：今天的備註，刪掉才消失
+      $("todayMemo").hidden = !mine;
+      $("todayMemo").textContent = mine ? "今天：" + mine.t : "";
+      $("todayMemo").title = mine ? mine.t + (mine.b ? "\n" + mine.b : "") + "\n點一下看內容" : "";
       const box = $("calDays"); box.innerHTML = "";
       const first = new Date(y, m - 1, 1).getDay(), total = new Date(y, m, 0).getDate(), today = tk();
       for (let i = 0; i < first; i++) box.append(document.createElement("span"));
@@ -455,6 +464,12 @@
     });
     // 主視窗改了備註，這裡跟著換（正在寫就等關掉再換）
     window.addEventListener("storage", e => { if ((e.key === "zzCalNotes" || e.key === null) && !editing) render(); });
+    $("todayMemo").onclick = () => {
+      document.querySelector('.tabs button[data-p="cal"]').click();
+      if (editing) return;
+      [y, m] = tk().split("-").map(Number); render();
+      $("calDays").querySelector(".today").click();
+    };
     $("calPrev").onclick = () => { if (--m < 1) { m = 12; y--; } render(); };
     $("calNext").onclick = () => { if (++m > 12) { m = 1; y++; } render(); };
     render();
