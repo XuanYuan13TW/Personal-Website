@@ -111,14 +111,21 @@
         const today = day(Date.now()), tomorrow = day(Date.now() + 86400e3);
         const list = off.items.filter(x => (x.day || x.until || "") >= today), mine = list.filter(x => x.county === selC.value);
         const others = new Set(list.map(x => x.county).filter(c => c !== selC.value)).size;
-        const at = new Date(off.updated), hm = isNaN(at) ? "" : new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
-        const when = d => d === today ? "今天" : d === tomorrow ? "明天" : Number(d.slice(5, 7)) + "/" + Number(d.slice(8));
-        const text = $("wxOffText");
-        text.replaceChildren();
-        (mine.length ? mine.map(x => (x.area && x.area !== x.county ? x.area + " " : "") + (x.day ? when(x.day) : "") + x.text) : [Date.now() - at > 6 * 36e5 ? "資料太久沒更新，請看詳情" : selC.value + "沒有公告"])
-            .concat(others ? ["另有 " + others + " 個縣市有公告"] : [])
-            .forEach(t => text.append(Object.assign(document.createElement("span"), { textContent: t })));
-        if (hm) text.append(Object.assign(document.createElement("i"), { textContent: hm + " 查詢" }));
+        const at = new Date(off.updated), md = d => Number(d.slice(5, 7)) + "/" + Number(d.slice(8));
+        const hm = isNaN(at) ? "" : (day(at) === today ? "" : md(day(at)) + " ") + new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(at) + " 查詢";
+        const when = d => d === today ? "今天" : d === tomorrow ? "明天" : d ? md(d) : "";
+        const short = t => t.replace("停止上班", "停班").replace("停止上課", "停課").replace("停班、停課", "停班停課").replace("照常上班", "上班");
+        // 同樣內容的日子併在一起，例如「今天明天停班停課」。只有部分鄉鎮時寫在後面
+        const same = new Map();
+        mine.forEach(x => {
+            const k = short(x.text) + (x.area && x.area !== x.county ? "（" + x.area.replace(x.county, "") + "）" : "");
+            same.set(k, (same.get(k) || "") + when(x.day));
+        });
+        const main = mine.length ? [...same].map(([k, d]) => d + k).join("，") : Date.now() - at > 6 * 36e5 ? "資料太久沒更新" : selC.value + "沒有公告";
+        const line = $("wxOffLine"), parts = [["span", main], ["em", others ? "另有 " + others + " 縣市" : ""], ["i", hm]].filter(p => p[1]);
+        // 固定一行，放不下的從後面開始不顯示
+        line.replaceChildren(line.firstElementChild, ...parts.map(([tag, t]) => Object.assign(document.createElement(tag), { textContent: t })));
+        line.title = parts.map(p => p[1]).join("　");
         box.classList.toggle("on", mine.length > 0);
         $("wxOffLink").hidden = !!window.__zzWallpaper;   // 桌布不能點，不放連結
         box.hidden = false;

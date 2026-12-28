@@ -484,10 +484,11 @@ html { overflow-anchor: none; }   /* 淡入時頁面會上移 20px，瀏覽器�
 /* 天氣區的停班停課 */
 .wx-off { margin-top: 0.7rem; padding: 0.45rem 0.7rem; border: 1px solid rgba(255,255,255,0.16); border-left: 4px solid rgba(255,255,255,0.35); font-size: 0.95rem; line-height: 1.5; color: rgba(255,255,255,0.85); }
 .wx-off[hidden], .wx-off small[hidden] { display: none; }
-.wx-off b { margin-right: 0.6rem; }
-.wx-off #wxOffText > * { margin-right: 0.7rem; }
-.wx-off i { font-style: normal; font-size: 0.8rem; opacity: 0.6; }
+.wx-off-line { display: flex; flex-wrap: wrap; column-gap: 0.6rem; height: 1.5rem; overflow: hidden; }   /* 只留一行，擠到第二行的看不到 */
+.wx-off-line > * { flex: none; height: 1.5rem; line-height: 1.5rem; white-space: nowrap; }
+.wx-off-line span { flex: 0 1 auto; max-width: calc(100% - 5em); overflow: hidden; text-overflow: ellipsis; }
+.wx-off-line em, .wx-off-line i { font-style: normal; font-size: 0.8rem; opacity: 0.7; }
 .wx-off.on { border-color: rgba(255,200,0,0.45); border-left-color: #ffc800; background: rgba(255,200,0,0.12); }
-.wx-off.on #wxOffText span:first-child { color: #ffc800; font-weight: 700; }
+.wx-off.on .wx-off-line span { color: #ffc800; font-weight: 700; }
 .wx-off small { display: block; font-size: 0.72rem; color: rgba(255,255,255,0.55); overflow-wrap: anywhere; }
 .wx-off small a { color: inherit; }
