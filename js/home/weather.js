@@ -141,7 +141,7 @@
             selC.value = c;
             fillTowns(t);
             show();
-            const tellApp = () => { try { window.ZZ13App && window.ZZ13App.setWeatherPlace(selC.value, selT.value); } catch (e) { } };   // 手機版天氣小工具跟著換地點
+            const tellApp = () => { try { window.ZZ13App && window.ZZ13App.setWeatherPlace(selC.value, selT.value); } catch (e) { } if (window.zzSetCounty) window.zzSetCounty(selC.value); /* 電腦版：停班停課通知看這個縣市 */ };   // 手機版天氣小工具跟著換地點
             tellApp();
             const save = () => { zzStore("wxCounty", selC.value); zzStore("wxTown", selT.value); tellApp(); };
             selC.addEventListener("change", () => { fillTowns(); save(); show(); });
@@ -151,7 +151,7 @@
                 if (e.key !== "wxCounty" && e.key !== "wxTown") return;
                 const c = localStorage.getItem("wxCounty"), t = localStorage.getItem("wxTown");
                 if (!data.counties[c] || !data.counties[c][t]) return;   // 縣市和鄉鎮分兩次寫入，等兩個對得起來
-                selC.value = c; fillTowns(t); show();
+                selC.value = c; fillTowns(t); show(); tellApp();
             });
         })
         .catch(() => { if (data) return; $("wxText").textContent = "天氣資料準備中"; selC.hidden = selT.hidden = true; });

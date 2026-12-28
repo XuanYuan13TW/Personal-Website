@@ -315,6 +315,7 @@ func runMain() {
 		reopen("--look")
 	})
 	_ = v.Bind("zzReopen", func() { reopen() }) // 自動更新好的提示，點了馬上換成新版
+	_ = v.Bind("zzSetCounty", func(s string) { setCounty(s) })
 	_ = v.Bind("zzUsage", func() usagePage { return readUsage() })
 	_ = v.Bind("zzOffGet", func() int64 { return offGet() })
 	_ = v.Bind("zzOffSet", func(sec int64) int64 { return offSet(sec) })
@@ -1102,6 +1103,10 @@ func main() {
 		}
 		if a == "--track" {
 			runTrack()
+			return
+		}
+		if a == dofNoteArg {
+			runDayOffNote(strings.Join(os.Args[2:], ""))
 			return
 		}
 		if a == "--off-timer" {
