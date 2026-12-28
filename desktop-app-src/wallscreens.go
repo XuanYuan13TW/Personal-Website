@@ -7,11 +7,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 	"time"
 	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
+	"golang.org/x/sys/windows"
 )
 
 // 桌布目前該在的位置，兩個執行緒都會讀
@@ -25,12 +25,14 @@ func (b *rectBox) set(r rect) { b.mu.Lock(); b.r = r; b.mu.Unlock() }
 
 var (
 	wallAt        rectBox
-	wallPainted   atomic.Bool // 網頁畫好了。還沒畫好就先透明，桌面才不會先出現黑底和一塊白的
 	procGetParent = user32.NewProc("GetParent")
 )
 
 // 跟主程式共用資料夾：配色、首頁動畫、天氣地點、行事曆備註都一樣
 func wallView() webview2.WebView {
+	stop := make(chan bool)
+	defer close(stop)
+	go parkNewWindow(stop)
 	for _, dir := range []string{"", "wallpaper"} {
 		if v := webview2.NewWithOptions(webview2.WebViewOptions{
 			DataPath:      dataDir(dir),
@@ -42,6 +44,28 @@ func wallView() webview2.WebView {
 	return nil
 }
 
+// 套件一建立視窗就顯示，WebView2 準備好之前是一塊白的。先移到螢幕外面，貼到桌面時才放回來
+func parkNewWindow(stop chan bool) {
+	class, title := utf16("webview"), utf16(wallTitle)
+	for {
+		select {
+		case <-stop:
+			return
+		case <-time.After(3 * time.Millisecond):
+		}
+		h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)))
+		var pid uint32
+		if h != 0 {
+			_, _ = windows.GetWindowThreadProcessId(windows.HWND(h), &pid)
+		}
+		if pid == windows.GetCurrentProcessId() {
+			off := int32(-32000)
+			procSetWindowPos.Call(h, 0, uintptr(off), uintptr(off), 0, 0, swpNoSize|swpNoZOrder|swpNoActivate)
+			return
+		}
+	}
+}
+
 // 告訴網頁這個螢幕要放桌布、工具還是都放
 func wallScreenJS(l []screenInfo, me string) string {
 	s, ok := findScreen(l, me)
@@ -50,7 +74,6 @@ func wallScreenJS(l []screenInfo, me string) string {
 
 // 網頁來要這個螢幕原本的桌布
 func bindDeskWall(v webview2.WebView) {
-	_ = v.Bind("zzWallPainted", func() { wallPainted.Store(true) })
 	_ = v.Bind("zzDeskWall", func(had string) deskWall {
 		for _, s := range wallScreens() {
 			if s.rect() == wallAt.get() {
@@ -69,15 +92,8 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 	paused, told := false, ""
 	loaded := time.Now()
 	tries := 0 // 連續幾次貼不好，太多次就改成 30 秒試一次
-	for i := 0; i < 120 && !wallPainted.Load(); i++ { // 網路慢或開不起來，最多等 12 秒
-		time.Sleep(100 * time.Millisecond)
-	}
-	wallPainted.Store(true)
-	v.Dispatch(func() { procSetLayeredAttr.Call(hwnd, 0, 255, lwaAlpha) })
 	for i := 0; ; i++ {
-		if i > 0 {
-			time.Sleep(2 * time.Second)
-		}
+		time.Sleep(2 * time.Second)
 		r, list, ok := where()
 		if !ok {
 			v.Dispatch(func() { v.Terminate() })

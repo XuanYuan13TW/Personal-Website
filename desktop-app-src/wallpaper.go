@@ -59,7 +59,6 @@ const wallScript = `
   // 約 20 fps：同一個畫面週期（時間戳相同）的回呼一起跑，隔一個週期才跑下一輪
   var raf = window.requestAnimationFrame.bind(window), frameT = -1, lastT = -1e9;
   window.__zzPause = false;
-  window.addEventListener("load", function () { raf(function () { raf(function () { setTimeout(function () { if (window.zzWallPainted) window.zzWallPainted(); }, 300); }); }); });
   window.requestAnimationFrame = function (cb) {
     if (window.__zzPause) return setTimeout(function () { window.requestAnimationFrame(cb); }, 1000);
     return raf(function step(t) {
@@ -167,11 +166,7 @@ func attachToDesktop(hwnd uintptr, r rect) bool {
 	}
 	procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex)
 	if inProgman {
-		alpha := uintptr(255)
-		if !wallPainted.Load() {
-			alpha = 0 // 要看得見 WebView2 才會畫，所以先透明，不是藏起來
-		}
-		procSetLayeredAttr.Call(hwnd, 0, alpha, lwaAlpha)
+		procSetLayeredAttr.Call(hwnd, 0, 255, lwaAlpha)
 	}
 	procSetParent.Call(hwnd, parent)
 	// 選的螢幕在父視窗裡的位置。直接量父視窗，量不到才用整個桌面的左上角
@@ -365,7 +360,7 @@ func runWallpaper() {
 	}
 	wallAt.set(placed)
 	darkBack(v)
-	if attachToDesktop(hwnd, placed) { // 這時是透明的，畫好才看得到，見 keepWall
+	if attachToDesktop(hwnd, placed) {
 		procShowWindow.Call(hwnd, swShowNoActive)
 	}
 	kids := wallKids{}
