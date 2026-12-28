@@ -321,6 +321,8 @@ func runMain() {
 	_ = v.Bind("zzOffCancel", func() { offCancel() })
 	_ = v.Bind("zzNetProcs", func() NetSnap { return netSnapshot() })
 	_ = v.Bind("zzNetElevate", func() bool { return netElevate() })
+	_ = v.Bind("zzMon", func(full bool) monSnap { return monRead(full) })
+	_ = v.Bind("zzCpuTemp", func(on bool) bool { return cpuTempSwitch(on) })
 	_ = v.Bind("zzCheckUpdate", func() {
 		manualUpdate(func(msg string) {
 			v.Dispatch(func() { v.Eval("window.onZZUpdate&&window.onZZUpdate(" + fmt.Sprintf("%q", msg) + ")") })
@@ -1072,6 +1074,18 @@ func main() {
 			if pid, err := strconv.ParseUint(v, 10, 32); err == nil {
 				runNetEnable(uint32(pid))
 			}
+			return
+		}
+		if sid, ok := strings.CutPrefix(a, "--cpu-temp-setup="); ok { // 電腦監控：見 cputemp.go
+			runTempSetup(sid)
+			return
+		}
+		if a == "--cpu-temp-remove" {
+			runTempRemove()
+			return
+		}
+		if a == "--cpu-temp" {
+			runCPUTemp()
 			return
 		}
 	}

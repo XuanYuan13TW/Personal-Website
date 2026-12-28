@@ -221,6 +221,7 @@ func runExtraWall(id string) {
 	})
 	_ = v.Bind("openExternal", func(u string) {})
 	bindDeskWall(v)
+	_ = v.Bind("zzMon", func(full bool) monSnap { return monRead(full) })
 	v.Init(wallScript)
 	v.Init(wallScreenJS(wallScreens(), id))
 	if trialPage != "" {

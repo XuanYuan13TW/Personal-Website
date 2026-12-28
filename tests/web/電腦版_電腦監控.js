@@ -1,0 +1,118 @@
+// 電腦監控：桌布的矮長方形和十三工具裡的頁面（模擬電腦版）
+const { TMP } = require("./lib/paths");
+const { chromium } = require("playwright");
+const U = "http://localhost:8813/";
+const SNAP = {
+  ready: true, cost: 3.2, board: "ASUSTeK COMPUTER INC. TUF GAMING B550M-PLUS",
+  cpu: { name: "AMD Ryzen 5 5600X 6-Core Processor", cores: 6, threads: 12, use: 12, temp: null, watt: null },
+  gpus: [{ name: "NVIDIA GeForce RTX 3060", mb: 12115, use: 34, temp: 83, watt: 96 }, { name: "Intel(R) UHD Graphics 770", mb: 128, use: 1, temp: null, watt: null }],
+  mem: { use: 47, totalMB: 32691, usedMB: 15300, modules: [{ maker: "Kingston", part: "KF3600C16D4/16GX", slot: "DIMM_A2", type: "DDR4", mb: 16384, speed: 3600 }, { maker: "", part: "<img src=x onerror=boom()>", slot: "DIMM_B2", type: "DDR4", mb: 16384, speed: 0 }] },
+  disks: [{ name: "Samsung SSD 970 EVO Plus 1TB", gb: 1000, kind: "SSD", letters: "C:", use: 3, temp: 41 }, { name: "WDC WD40EZAZ", gb: 4001, kind: "HDD", letters: "D: E:", use: 22, temp: null }],
+  cpuTemp: { state: "off", why: "" },
+};
+(async () => {
+  const b = await chromium.launch();
+  const ok = (n, v, w) => console.log(JSON.stringify(v) === JSON.stringify(w) ? "OK" : "不對", n, JSON.stringify(v), JSON.stringify(v) === JSON.stringify(w) ? "" : "要 " + JSON.stringify(w));
+  const open = async (st, W, H, wall, extra) => {
+    const c = await b.newContext({ serviceWorkers: "block", viewport: { width: W, height: H } });
+    await c.addInitScript(([s, snap, wall, extra]) => {
+      localStorage.zzStyle = s;
+      if (extra) localStorage.zzWallCfg = JSON.stringify(extra);
+      window.__s = snap; window.__n = 0; window.__full = [];
+      if (wall === "old") { window.__zzWallpaper = true; return; }
+      window.zzMon = async f => { window.__n++; window.__full.push(f); return JSON.parse(JSON.stringify(window.__s)); };
+      if (wall) window.__zzWallpaper = true;
+      else {
+        window.openWidget = () => {}; window.zzWallState = async () => true; window.zzWallToggle = async () => true;
+        window.zzCpuTemp = async on => { (window.__sw = window.__sw || []).push(on); return window.__yes !== false; };
+      }
+    }, [st, SNAP, wall, extra]);
+    const p = await c.newPage();
+    p.on("pageerror", e => console.log("錯", e.message));
+    p.on("dialog", d => { console.log("錯 跳出視窗"); d.dismiss(); });
+    return p;
+  };
+  const vals = p => p.locator(".pc-mon b").allTextContents();
+  const SHOW = ["12%", "34%", "47%", "22%", "—", "83°C", "—", "41°C"];
+
+  await Promise.all([
+    ...[["pixel", 1920, 1080], ["normal", 1920, 1080], ["pixel", 1366, 768], ["normal", 2560, 1440], ["normal", 1080, 1920], ["pixel", 3440, 1440], ["normal", 1100, 700]].map(async ([st, W, H]) => {
+      for (const side of ["center", "left", "right"]) {
+        const p = await open(st, W, H, true, { side }), T = [st, W, side].join(" ") + " ";
+        await p.goto(U + "index.html"); await p.waitForTimeout(4200);
+        ok(T + "數字", await vals(p), SHOW);
+        const q = await p.evaluate(() => {
+          const r = document.querySelector(".pc-mon").getBoundingClientRect(), o = [...document.querySelectorAll(".left-col,.cal-col")].map(x => x.getBoundingClientRect());
+          const L = Math.min(...o.map(x => x.left)), R = Math.max(...o.map(x => x.right));
+          return [r.bottom <= innerHeight, r.left >= 0 && r.right <= innerWidth, r.top >= Math.max(...o.map(x => x.bottom)) - 1, r.width > r.height * 5, Math.abs(r.left - L) < 3 && Math.abs(r.right - R) < 3,
+            [...document.querySelectorAll(".pm-cell b,.pm-cell span,.pm-half .sw-title")].every(e => e.scrollWidth <= e.clientWidth + 1), Math.round(o[0].top) === Math.round(o[1].top)];
+        });
+        ok(T + "沒超出、在下面、矮長方、對齊、字沒切、兩欄並排", q, [true, true, true, true, true, true, true]);
+        await p.screenshot({ path: `${TMP}/mon-${st}${W}-${side}.png` });
+        await p.context().close();
+      }
+    }),
+    (async () => {   // 省效能
+      const p = await open("normal", 1920, 1080, true);
+      await p.goto(U + "index.html"); await p.waitForTimeout(1500);
+      await p.evaluate(() => { window.__m = 0; new MutationObserver(l => { window.__m += l.length; }).observe(document.querySelector(".pc-mon"), { subtree: true, childList: true, characterData: true, attributes: true }); window.__n = 0; });
+      await p.waitForTimeout(6500);
+      ok("數字沒變就不動畫面", await p.evaluate(() => window.__m), 0);
+      ok("3 秒一次", await p.evaluate(() => window.__n), 2);
+      ok("桌布不讀瓦數", await p.evaluate(() => window.__full.includes(true)), false);
+      await p.evaluate(() => { window.__zzPause = true; window.__n = 0; }); await p.waitForTimeout(6500);
+      ok("被蓋住不讀", await p.evaluate(() => window.__n), 0);
+      await p.evaluate(() => { window.__zzPause = false; window.__s.cpu.use = 100; window.__s.cpu.temp = 91; window.__s.disks = []; window.__s.gpus = []; }); await p.waitForTimeout(3300);
+      ok("恢復後更新，沒顯示卡和硬碟", await vals(p), ["100%", "—", "47%", "—", "91°C", "—", "—", "—"]);
+      await p.evaluate(() => { localStorage.zzWallCfg = JSON.stringify({ show: { mon: 0 }, v: 5 }); }); await p.waitForTimeout(3300);
+      await p.evaluate(() => { window.__n = 0; }); await p.waitForTimeout(3300);
+      ok("面板關掉就收起來也不讀", await p.evaluate(() => [document.querySelector(".pc-mon").offsetWidth, window.__n]), [0, 0]);
+      const o = await open("normal", 1920, 1080, "old");
+      await o.goto(U + "index.html"); await o.waitForTimeout(1500);
+      ok("舊版電腦版沒有這塊", await o.locator(".pc-mon").count(), 0);
+    })(),
+    (async () => {   // 首頁：不出現長方形，選單和面板有選項
+      const p = await open("normal", 1366, 900, false);
+      await p.goto(U + "index.html"); await p.waitForTimeout(1200);
+      ok("主視窗首頁沒有長方形", await p.locator(".pc-mon").count(), 0);
+      await p.click("#fabMain"); ok("十三工具有電腦監控", await p.locator('#fabItems a[aria-label="電腦監控"]').isVisible(), true);
+      await p.waitForTimeout(400); await p.screenshot({ path: `${TMP}/mon-menu.png` });
+      await p.keyboard.press("Escape"); await p.click("#wallBtn"); await p.waitForTimeout(300);
+      ok("面板有選項", (await p.locator("#wpTools label").allTextContents()).map(x => x.trim()), ["時間", "天氣", "月曆", "連假預告", "溫度與耗能"]);
+      await p.click("#wpTools label >> nth=4");
+      ok("取消後存起來", await p.evaluate(() => JSON.parse(localStorage.zzWallCfg).show.mon), 0);
+    })(),
+    ...[["pixel", 1100], ["normal", 1100], ["normal", 390]].map(async ([st, W]) => {
+      const p = await open(st, W, 1000, false), T = st + W + " ";
+      await p.goto(U + "tools/pc-monitor/index.html"); await p.waitForTimeout(700);
+      const fig = id => p.locator(`#${id} b`).allTextContents();
+      ok(T + "CPU", await fig("cpu"), ["12%", "—"]);
+      ok(T + "顯示卡", await fig("gpu"), ["34%", "83°C", "1%", "—"]);
+      ok(T + "記憶體和硬碟", [await fig("mem"), await fig("disk")], [["47%", "—"], ["3%", "41°C", "22%", "—"]]);
+      ok(T + "型號", await p.locator(".name").evaluateAll(l => l.map(e => e.childNodes[0].textContent)), ["AMD Ryzen 5 5600X 6-Core Processor", "NVIDIA GeForce RTX 3060", "Intel(R) UHD Graphics 770", "32 GB・DDR4・2 條", "Samsung SSD 970 EVO Plus 1TB", "WDC WD40EZAZ"]);
+      ok(T + "奇怪的型號當文字", await p.locator("#mods img").count(), 0);
+      ok(T + "沒有左右捲動", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await p.screenshot({ path: `${TMP}/mon-page-${st}${W}.png`, fullPage: true });
+      // CPU 溫度：按否、按是、好了、失敗、移除
+      await p.evaluate(() => { window.__yes = false; }); await p.click("#ct .btn"); await p.waitForTimeout(300);
+      ok(T + "按否回到原樣", await p.locator("#ct .btn").isEnabled(), true);
+      await p.evaluate(() => { window.__yes = true; }); await p.click("#ct .btn"); await p.waitForTimeout(300);
+      ok(T + "安裝中", (await p.locator("#ct").textContent()).includes("正在下載"), true);
+      await p.evaluate(() => { Object.assign(window.__s.cpu, { temp: 56, watt: 41 }); window.__s.cpuTemp = { state: "on", why: "" }; }); await p.waitForTimeout(3200);
+      ok(T + "有溫度和瓦數", [await fig("cpu"), await p.locator("#cpu .w").textContent()], [["12%", "56°C"], "目前 41 瓦"]);
+      await p.click('#ct [data-on="0"]'); await p.waitForTimeout(300);
+      ok(T + "移除中", await p.locator("#ct").textContent(), "正在移除…");
+      await p.evaluate(() => { Object.assign(window.__s.cpu, { temp: null, watt: null }); window.__s.cpuTemp = { state: "off", why: "" }; }); await p.waitForTimeout(3200);
+      ok(T + "移除完", await p.locator('#ct [data-on="1"]').count(), 1);
+      await p.evaluate(() => { window.__s.cpuTemp = { state: "fail", why: "這顆 CPU 不支援" }; }); await p.waitForTimeout(3200);
+      ok(T + "失敗說明", (await p.locator("#ct").textContent()).includes("這顆 CPU 不支援"), true);
+      ok(T + "叫了哪些", await p.evaluate(() => window.__sw), [true, true, false]);
+    }),
+    (async () => {
+      const c = await b.newContext({ serviceWorkers: "block" }), p = await c.newPage();
+      await p.goto(U + "tools/pc-monitor/index.html"); await p.waitForTimeout(400);
+      ok("網頁版說明", (await p.locator("#app").textContent()).includes("僅限電腦版"), true);
+    })(),
+  ]);
+  await b.close();
+})();

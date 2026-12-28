@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>電腦監控 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <script src="../../js/theme.js?v=20261225f"></script>
+  <script src="../../js/exe-only.js?v=20261225a"></script>
+  <style>
+    main { max-width: 720px; }
+    #openWidgetBtn { display: none !important; }   /* 電腦版左下的按鈕會蓋住清單 */
+    .part { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .2rem 1.6rem; align-items: end; padding: .7rem 0; }
+    .part + .part { border-top: 1px dashed var(--border); }
+    .name { overflow-wrap: anywhere; line-height: 1.5; }
+    .name small { display: block; color: var(--muted); font-size: .85rem; }
+    .fig { text-align: right; min-width: 4.6rem; }
+    .fig span { display: block; font-size: .8rem; color: var(--muted); }
+    .fig b { font-size: 1.5rem; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .fig b.warm { color: #ffb74d; }
+    .fig b.hot { color: #ff8a7a; }
+    .bar { grid-column: 1 / -1; height: 6px; margin-top: .3rem; background: var(--accent-bg); }
+    .bar i { display: block; height: 100%; background: var(--accent); }
+    .mods { margin: .2rem 0 0; padding: 0; list-style: none; }
+    .mods li { padding: .35rem 0; border-top: 1px dashed var(--border); display: flex; justify-content: space-between; gap: 1rem; font-size: .92rem; overflow-wrap: anywhere; }
+    .mods span { color: var(--muted); white-space: nowrap; }
+    .temp-box { margin-top: 1rem; line-height: 1.8; }
+    .temp-box .btn { margin-top: .5rem; }
+    @media (max-width: 480px) { .part { grid-template-columns: 1fr 1fr; } .name { grid-column: 1 / -1; } .fig { text-align: left; } }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main>
+    <h1>電腦監控</h1>
+    <p class="muted">CPU、GPU、記憶體、硬碟的型號、耗能和溫度，每 3 秒更新。</p>
+    <div id="app"></div>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  const app = document.getElementById("app");
+  if (!zzExeOnly(app, "zzMon", "電腦監控")) return;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  app.innerHTML = `
+    <p class="small muted" id="wait" role="status" style="margin-top:1rem">讀取中…</p>
+    <div id="data" hidden>
+      <section><h2>CPU</h2><div id="cpu"></div><div class="temp-box small" id="ct"></div></section>
+      <section><h2>GPU（顯示卡）</h2><div id="gpu"></div></section>
+      <section><h2>記憶體</h2><div id="mem"></div><ul class="mods" id="mods"></ul></section>
+      <section><h2>硬碟</h2><div id="disk"></div></section>
+      <section id="boardBox"><h2>主機板</h2><p id="board"></p></section>
+      <p class="small muted" style="margin-top:1.2rem;line-height:1.8">耗能是使用率，記憶體是用掉的比例，硬碟是忙碌的時間比例。顯示「—」是這個零件沒有回報。記憶體的溫度，Windows 沒有開放讀取。</p>
+      <p class="small muted" id="cost"></p>
+    </div>`;
+  const $ = id => document.getElementById(id);
+
+  // 型號沒變就不重建，只換數字
+  const shapes = {};
+  function rows(id, list) {
+    const box = $(id), shape = JSON.stringify(list.map(r => [r.name, r.sub]));
+    if (shapes[id] !== shape) {
+      shapes[id] = shape;
+      box.innerHTML = list.length ? list.map(r => `<div class="part"><div class="name">${esc(r.name || "讀不到型號")}<small>${esc(r.sub || "")}</small></div>
+        <div class="fig"><span>耗能</span><b data-f="use"></b></div><div class="fig"><span>溫度</span><b data-f="temp"></b></div><div class="bar"><i></i></div></div>`).join("") : '<p class="muted">沒有偵測到</p>';
+    }
+    list.forEach((r, i) => {
+      const el = box.children[i], set = (k, t, c) => { const b = el.querySelector(`[data-f=${k}]`); if (b.textContent !== t) b.textContent = t; b.className = c || ""; };
+      set("use", r.use == null ? "—" : r.use + "%");
+      set("temp", r.temp == null ? "—" : r.temp + "°C", r.temp >= 90 ? "hot" : r.temp >= 80 ? "warm" : "");
+      el.querySelector("i").style.width = (r.use || 0) + "%";
+    });
+  }
+  const gb = mb => (mb / 1024).toFixed(mb % 1024 ? 1 : 0) + " GB";
+  const size = g => g >= 1000 ? (g / 1000).toFixed(g % 1000 >= 50 ? 1 : 0) + " TB" : g + " GB";
+  const join = a => a.filter(Boolean).join("・");
+  // 瓦數一直在變，放在副標會讓整塊重建，所以另外寫
+  function watt(id, i, w) {
+    const el = $(id).children[i]; if (!el || !el.querySelector) return;
+    let s = el.querySelector(".w"); const t = w == null ? "" : "目前 " + w + " 瓦";
+    if (!s) { if (!t) return; s = document.createElement("small"); s.className = "w"; el.querySelector(".name").appendChild(s); }
+    if (s.textContent !== t) s.textContent = t;
+  }
+
+  let waitUntil = 0, removing = false, shownTemp = "";
+  function tempBox(t) {
+    let st = t.state;
+    if (removing && st !== "off" && Date.now() < waitUntil) st = "removing";
+    else if (st === "off" && !removing && Date.now() < waitUntil) st = "working";
+    if (st === "off") removing = false;
+    const sig = st + t.why;
+    if (sig === shownTemp) return;
+    shownTemp = sig;
+    const off = '<button type="button" class="btn small" data-on="0">移除 CPU 溫度</button>';
+    $("ct").innerHTML = {
+      off: `Windows 沒有開放 CPU 溫度，要裝一個驅動才讀得到。按下去會下載並安裝 PawnIO（開源、有簽章），再請你同意一次系統管理員權限。隨時能在這裡移除。<br><button type="button" class="btn" data-on="1">🌡️ 開啟 CPU 溫度</button>`,
+      working: "正在下載並安裝驅動，通常一分鐘內完成。",
+      removing: "正在移除…",
+      starting: "正在啟動，幾秒後會出現溫度。",
+      on: off,
+      fail: `CPU 溫度讀不到：${esc(t.why || "")}<br><button type="button" class="btn small" data-on="1">再試一次</button> ${off}`
+    }[st] || "";
+    $("ct").querySelectorAll("button").forEach(b => b.addEventListener("click", async () => {
+      const on = b.dataset.on === "1";
+      $("ct").querySelectorAll("button").forEach(x => { x.disabled = true; });
+      let yes = false; try { yes = await window.zzCpuTemp(on); } catch (e) { }
+      shownTemp = "";
+      if (yes) { removing = !on; waitUntil = Date.now() + (on ? 20000 : 60000); }
+      tick();
+    }));
+  }
+
+  function draw(s) {
+    if (!s || !s.ready) return false;
+    const c = s.cpu, m = s.mem;
+    rows("cpu", [{ name: c.name, sub: c.cores ? c.cores + " 核心・" + c.threads + " 執行緒" : "", use: c.use, temp: c.temp }]);
+    watt("cpu", 0, c.watt);
+    const gpus = s.gpus || [];
+    rows("gpu", gpus.map(g => ({ name: g.name, sub: g.mb >= 512 ? "顯示記憶體 " + gb(Math.round(g.mb / 512) * 512) : "跟主記憶體共用", use: g.use, temp: g.temp })));
+    gpus.forEach((g, i) => watt("gpu", i, g.watt));
+    const mods = m.modules || [], kinds = [...new Set(mods.map(x => x.type).filter(Boolean))].join("、");
+    const total = mods.reduce((a, x) => a + x.mb, 0) || m.totalMB;
+    rows("mem", [{ name: join([gb(total), kinds, mods.length ? mods.length + " 條" : ""]), sub: "", use: m.use, temp: null }]);
+    const list = mods.map(x => `<li>${esc([x.maker, x.part].filter(Boolean).join(" ") || "讀不到型號")}<span>${esc(join([gb(x.mb), x.speed ? x.speed + " MT/s" : "", x.slot]))}</span></li>`).join("");
+    if (shapes.mods !== list) { shapes.mods = list; $("mods").innerHTML = list; }
+    rows("disk", (s.disks || []).map(d => ({ name: d.name, sub: join([size(d.gb), d.kind, d.letters]), use: d.use, temp: d.temp })));
+    $("board").textContent = s.board; $("boardBox").hidden = !s.board;
+    $("cost").textContent = "讀一次資料花 " + s.cost + " 毫秒。";
+    tempBox(s.cpuTemp);
+    $("wait").hidden = true; $("data").hidden = false;
+    return true;
+  }
+  let timer = 0;
+  async function tick() {
+    clearTimeout(timer);
+    let ok = false;
+    if (!document.hidden) try { ok = draw(await window.zzMon(true)); } catch (e) { }
+    clearTimeout(timer);
+    timer = setTimeout(tick, ok || document.hidden ? 3000 : 700);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  tick();
+})();
+</script>
+</body>
+</html>

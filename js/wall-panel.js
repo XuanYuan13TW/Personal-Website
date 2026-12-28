@@ -11,7 +11,7 @@
     ];
     const DIR = "images/wallpapers/";
     const read = () => { try { return Object.assign({ img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1, holiday: 1 }, v: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { img: "", tint: "#000000", alpha: 0, show: { clock: 1, weather: 1, cal: 1, holiday: 1 }, v: 0 }; } };
-    const TOOLS = [["clock", "時間", ".live-clock"], ["weather", "天氣", "#weather"], ["cal", "月曆", ".mini-cal"], ["holiday", "連假預告", ".holiday-countdown"]];
+    const TOOLS = [["clock", "時間", ".live-clock"], ["weather", "天氣", "#weather"], ["cal", "月曆", ".mini-cal"], ["holiday", "連假預告", ".holiday-countdown"], ["mon", "溫度與耗能", ".pc-mon"]].filter(t => t[0] !== "mon" || window.zzMon);
     const shown = (c, k) => !c.show || c.show[k] !== 0;
     const SIDES = [["left", "靠左"], ["center", "置中"], ["right", "靠右"]];
     const write = c => { c.v = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { } };
@@ -225,7 +225,7 @@
         '</div>' +
         '<div class="wp-sec" id="wpForSec" hidden><b>下面的預覽和桌布圖片，要設定哪個螢幕</b><div class="wp-row" id="wpFor" role="group" aria-label="要設定哪個螢幕的桌布"></div></div>' +
         '<div class="wp-sec"><b>預覽</b><div class="wp-prev" id="wpPrev"><i id="wpPrevTint"></i>' +
-        '<em data-k="clock" style="left:24%;top:5%;width:24%;height:14%"></em><em data-k="weather" style="left:24%;top:22%;width:24%;height:42%"></em><em data-k="cal" style="left:51%;top:5%;width:27%;height:66%"></em><em data-k="holiday" style="left:51%;top:74%;width:27%;height:14%"></em></div></div>' +
+        '<em data-k="clock" style="left:24%;top:5%;width:24%;height:14%"></em><em data-k="weather" style="left:24%;top:22%;width:24%;height:42%"></em><em data-k="cal" style="left:51%;top:5%;width:27%;height:66%"></em><em data-k="holiday" style="left:51%;top:74%;width:27%;height:14%"></em>' + (window.zzMon ? '<em data-k="mon" style="left:24%;top:91%;width:54%;height:6%"></em>' : "") + '</div></div>' +
         '<div class="wp-sec"><b>桌布圖片</b><div class="wp-tabs" id="wpTabs"></div><div class="wp-grid" id="wpGrid"></div>' +
         '<div class="wp-state" style="margin-top:.6rem"><button type="button" class="wp-btn" id="wpPick">📁 自訂桌布（選一張圖片）</button><input type="file" id="wpFile" accept="image/*" hidden></div>' +
         '<p class="wp-tip" id="wpMsg" style="color:#ff8a7a"></p>' +
@@ -245,7 +245,7 @@
         mask.querySelectorAll(".wp-prev em").forEach(e => {
             const s = scrs.find(s => s.id === target);
             e.style.display = shown(cfg, e.dataset.k) && (!s || s.tool) ? "" : "none";
-            e.style.left = (/clock|weather/.test(e.dataset.k) ? 24 : 51) + x + "%";
+            e.style.left = (/clock|weather|mon/.test(e.dataset.k) ? 24 : 51) + x + "%";
         });
     }
     function tools() {

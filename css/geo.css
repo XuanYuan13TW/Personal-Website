@@ -69,7 +69,7 @@ h1, h2, .logo-container h1 { letter-spacing: 0.08em; }
 }
 .hero-content, .tool-card, body > main { z-index: 2; }   /* 蓋過背景圖形，線條不壓在字上 */
 /* 首頁工具卡底色加深，背景動畫透不上來，字比較好讀 */
-.live-clock, .stopwatch, .countdown, .weather, .mini-cal, .holiday-countdown { background-color: rgba(9, 20, 33, 0.9) !important; }
+.live-clock, .stopwatch, .countdown, .weather, .mini-cal, .holiday-countdown, .pc-mon { background-color: rgba(9, 20, 33, 0.9) !important; }
 .hero-content::after, .live-clock::after, .stopwatch::after, .countdown::after, .weather::after,
 .mini-cal::after, .holiday-countdown::after, .video-card::after, .cfg-box::after, .wp-box::after, .fb-form::after,
 .tool-card::after, body > main::after {
