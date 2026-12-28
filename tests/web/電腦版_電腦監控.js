@@ -23,7 +23,7 @@ const SNAP = {
       window.zzMon = async f => { window.__n++; window.__full.push(f); return JSON.parse(JSON.stringify(window.__s)); };
       if (wall) window.__zzWallpaper = true;
       else {
-        window.openWidget = () => {}; window.zzWallState = async () => true; window.zzWallToggle = async () => true;
+        window.zzUsage = async () => ({}); window.openWidget = () => {}; window.zzWallState = async () => true; window.zzWallToggle = async () => true;
         window.zzCpuTemp = async on => { (window.__sw = window.__sw || []).push(on); return window.__yes !== false; };
       }
     }, [st, SNAP, wall, extra]);
@@ -75,7 +75,7 @@ const SNAP = {
       const p = await open("normal", 1366, 900, false);
       await p.goto(U + "index.html"); await p.waitForTimeout(1200);
       ok("主視窗首頁沒有長方形", await p.locator(".pc-mon").count(), 0);
-      await p.click("#fabMain"); ok("十三工具有電腦監控", await p.locator('#fabItems a[aria-label="電腦監控"]').isVisible(), true);
+      await p.click("#fabMain"); await p.waitForTimeout(500); ok("十三工具有電腦監控", await p.locator('#fabItems a[aria-label="電腦監控"]').isVisible(), true);
       await p.waitForTimeout(400); await p.screenshot({ path: `${TMP}/mon-menu.png` });
       await p.keyboard.press("Escape"); await p.click("#wallBtn"); await p.waitForTimeout(300);
       ok("面板有選項", (await p.locator("#wpTools label").allTextContents()).map(x => x.trim()), ["時間", "天氣", "月曆", "連假預告", "溫度與耗能"]);

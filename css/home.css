@@ -457,10 +457,13 @@ html { overflow-anchor: none; }   /* 淡入時頁面會上移 20px，瀏覽器�
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 /* 電腦版桌布的電腦監控：左半耗能、右半溫度，跟上面兩欄一樣寬 */
+.zz-wall { --mon-w: min(92vw, 910px); }
+@media (min-width: 1240px) and (orientation: landscape) { .zz-wall { --mon-w: calc(800px + 1.2rem); } }
 .zz-wall .widget-row { flex-wrap: wrap; }
+.zz-wall.zz-wall-left .widget-row, .zz-wall.zz-wall-right .widget-row { max-width: var(--mon-w); }   /* 靠左靠右時長方形也要換到下一列 */
 .pc-mon {
-    display: flex; gap: 1.2rem; box-sizing: border-box; width: min(92vw, 909px); padding: .6rem 1.2rem; color: #fff;
-    background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 222, 179, 0.25); border-radius: 14px;
+    display: flex; gap: 1.2rem; box-sizing: border-box; width: var(--mon-w); padding: .6rem 1.2rem; color: #fff;
+    background: rgba(9, 20, 33, 0.9); border: 1px solid rgba(245, 222, 179, 0.25); border-radius: 14px;
     position: relative; contain: layout paint; transform: translateZ(0);   /* 自己一層，換數字時不用重畫整張桌布 */
 }
 .pm-half { flex: 1; min-width: 0; display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); align-items: center; gap: .3rem; text-align: center; }
@@ -470,5 +473,4 @@ html { overflow-anchor: none; }   /* 淡入時頁面會上移 20px，瀏覽器�
 .pm-cell b { display: block; font-family: "Consolas", "SFMono-Regular", "Menlo", monospace; font-size: 1.2rem; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pm-cell b.warm { color: #ffb74d; }
 .pm-cell b.hot { color: #ff8a7a; }
-@media (min-width: 1240px) and (orientation: landscape) { .pc-mon { width: calc(800px + 1.2rem); } }
 @media (max-width: 760px) { .pc-mon { flex-direction: column; gap: .4rem; } .pm-half + .pm-half { border-left: 0; padding-left: 0; } }
