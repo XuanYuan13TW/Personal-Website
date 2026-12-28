@@ -183,15 +183,15 @@
       if (g.fan != null) l.push(["顯示卡 " + g.name, spin(g.fan)]);
       else if (g.fanPct != null) l.push(["顯示卡 " + g.name, g.fanPct ? g.fanPct + "%" : "停轉"]);
     });
-    (f.list || []).forEach(x => l.push(["主機板風扇接頭 " + x.no + (x.cpu ? "（多半是 CPU）" : ""), spin(x.rpm)]));
+    (f.list || []).forEach(x => l.push([x.name || "主機板風扇接頭 " + x.no + (x.cpu ? "（多半是 CPU）" : ""), spin(x.rpm)]));
     put("fans", l.map(([k, v]) => `<li>${esc(k)}<b>${esc(v)}</b></li>`).join(""));
     const note = {
       off: "主機板上的風扇要按上面的「開啟 CPU 溫度和風扇轉速」才讀得到。",
-      old: "你之前開過 CPU 溫度，更新一次就能讀主機板的風扇。",
+      old: "你之前開過 CPU 溫度，更新一次就能讀風扇轉速。",
       starting: "正在讀主機板的風扇…", working: "正在讀主機板的風扇…",
-      laptop: "筆電的風扇由廠商自己的晶片控制，讀不到轉速。",
+      laptop: "筆電的風扇由廠商自己的晶片控制，這一台還讀不到轉速。目前支援 Acer 的 Nitro 和 Predator。",
       none: "這張主機板的風扇轉速讀不到。",
-      on: (f.list || []).length ? "轉速是每分鐘幾轉。只列有在轉的接頭。" : "主機板上沒有偵測到在轉的風扇。"
+      on: (f.list || []).length ? f.list[0].name ? "轉速是每分鐘幾轉。" : "轉速是每分鐘幾轉。只列有在轉的接頭。" : "主機板上沒有偵測到在轉的風扇。"
     }[f.state] || "";
     const html = esc(note) + (f.state === "old" ? '<br><button type="button" class="btn small" id="fanUp">更新</button>' : "");
     if (shapes.fanNote === html) return;

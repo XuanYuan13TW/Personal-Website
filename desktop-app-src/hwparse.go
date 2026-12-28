@@ -287,6 +287,17 @@ func isLaptop(t []byte) bool {
 	return false
 }
 
+const (
+	acerCPUFan = 0x0201 // 低位元組 1 是讀感測器，高位元組是哪一個
+	acerGPUFan = 0x0601
+)
+
+// 最低一個位元組 0 才是成功，接著兩個位元組是轉速
+func acerRPM(v uint64) (int, bool) {
+	n := int(v >> 8 & 0xFFFF)
+	return n, v&0xFF == 0 && n <= 15000
+}
+
 type monScreen struct {
 	Name string  `json:"name"`
 	W    int     `json:"w"`

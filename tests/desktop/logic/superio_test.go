@@ -169,6 +169,15 @@ func TestFans(t *testing.T) {
 	}
 }
 
+func TestAcer(t *testing.T) {
+	for v, want := range map[uint64]string{0x0992 << 8: "2450 true", 0: "0 true", 0x0992<<8 | 1: "2450 false", 0xFFFF << 8: "65535 false"} {
+		n, ok := acerRPM(v)
+		if got := fmt.Sprint(n, ok); got != want {
+			t.Error(v, got, want)
+		}
+	}
+}
+
 func TestEDID(t *testing.T) {
 	b := make([]byte, 128)
 	copy(b, "\x00\xff\xff\xff\xff\xff\xff\x00")

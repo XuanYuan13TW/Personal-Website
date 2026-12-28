@@ -29,6 +29,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/go-ole/go-ole"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -40,8 +41,8 @@ const (
 	tempTask    = `ZhaiZhaiZai13\CpuTemp`
 	tempExe     = "cputemp.exe"
 	tempShmName = `Local\ZhaiZhaiZai13CpuTemp1`
-	fanShmName  = `Local\ZhaiZhaiZai13Fan1`
-	tempWant    = "ZhaiZhaiZai13MonWant" // 有人在看監控時拿著這個記號
+	fanShmName  = `Local\ZhaiZhaiZai13Fan2` // 內容有改就換號碼，舊的小程式才認得出來
+	tempWant    = "ZhaiZhaiZai13MonWant"    // 有人在看監控時拿著這個記號
 )
 
 //go:embed pawnio/IntelMSR.bin
@@ -69,7 +70,7 @@ type tempShm struct {
 // 風扇另外放一塊。4.21 裝的小程式沒有這一塊，看得出來要不要更新
 type fanShm struct {
 	alive uint64
-	state uint64     // 1 有讀到晶片、2 沒有認得的晶片、3 筆電不讀
+	state uint64     // 1 有讀到晶片、2 沒有認得的晶片、3 筆電還不會讀、4 筆電的 CPU 和顯示卡風扇
 	cpu   uint64     // 多半接 CPU 的是第幾個，從 1 算
 	rpm   [24]uint64 // 轉速加 1，0 是從來沒轉過（多半沒接）
 }
@@ -80,9 +81,10 @@ type fanState struct {
 }
 
 type monFan struct {
-	No  int  `json:"no"`
-	RPM int  `json:"rpm"`
-	CPU bool `json:"cpu"`
+	No   int    `json:"no"`
+	Name string `json:"name"` // 知道是哪個風扇才有
+	RPM  int    `json:"rpm"`
+	CPU  bool   `json:"cpu"`
 }
 
 func tempDir() string {
@@ -156,8 +158,9 @@ func readFans(t tempState) fanState {
 		return fanState{State: "old"}
 	}
 	fanFirstAt = time.Time{}
-	switch atomic.LoadUint64(&fanView.state) {
-	case 1:
+	state := atomic.LoadUint64(&fanView.state)
+	switch state {
+	case 1, 4:
 	case 3:
 		return fanState{State: "laptop"}
 	case 2:
@@ -168,7 +171,13 @@ func readFans(t tempState) fanState {
 	out := fanState{State: "on", List: []monFan{}}
 	for i := range fanView.rpm {
 		if v := atomic.LoadUint64(&fanView.rpm[i]); v > 0 {
-			out.List = append(out.List, monFan{No: i + 1, RPM: int(v - 1), CPU: uint64(i+1) == atomic.LoadUint64(&fanView.cpu)})
+			f := monFan{No: i + 1, RPM: int(v - 1)}
+			if state == 4 && i < 2 {
+				f.Name = [2]string{"CPU 風扇", "顯示卡風扇"}[i]
+			} else {
+				f.CPU = uint64(i+1) == atomic.LoadUint64(&fanView.cpu)
+			}
+			out.List = append(out.List, f)
 		}
 	}
 	return out
@@ -468,6 +477,7 @@ type fanReader struct {
 	chips  []superChip
 	tried  int
 	laptop bool
+	acer   *acerFans
 }
 
 func (f *fanReader) step() {
@@ -476,7 +486,7 @@ func (f *fanReader) step() {
 	}
 	defer func() { atomic.StoreUint64(&f.shm.alive, nowSec()) }()
 	if f.laptop {
-		atomic.StoreUint64(&f.shm.state, 3)
+		f.laptopStep()
 		return
 	}
 	if len(f.chips) == 0 && f.tried >= 3 {
@@ -518,6 +528,28 @@ func sharedWith(sddl string) *windows.SecurityAttributes {
 	sa := &windows.SecurityAttributes{SecurityDescriptor: sd}
 	sa.Length = uint32(unsafe.Sizeof(*sa))
 	return sa
+}
+
+func (f *fanReader) laptopStep() {
+	if f.acer == nil && f.tried < 3 {
+		if f.tried == 0 {
+			_ = ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED)
+		}
+		f.tried++
+		f.acer = openAcerFans()
+	}
+	if f.acer == nil {
+		if f.tried >= 3 {
+			atomic.StoreUint64(&f.shm.state, 3)
+		}
+		return
+	}
+	for i, id := range []uint32{acerCPUFan, acerGPUFan} {
+		if v, ok := f.acer.rpm(id); ok {
+			atomic.StoreUint64(&f.shm.rpm[i], uint64(v+1))
+		}
+	}
+	atomic.StoreUint64(&f.shm.state, 4)
 }
 
 func makeShm[T any](name string) *T {
