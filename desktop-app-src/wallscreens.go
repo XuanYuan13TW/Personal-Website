@@ -86,7 +86,7 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 			}
 			tries = 0
 		} else if moved || tries < 5 || i%15 == 0 {
-			// 換了螢幕、接上或拔掉螢幕、改了解析度，或被系統的桌布層蓋住：重新貼到該在的位置
+			// 換了螢幕、接上或拔掉螢幕、改了解析度、被系統的桌布層蓋住，或蓋住了圖示：重新貼到該在的位置
 			if moved {
 				tries = 0
 			}
@@ -98,7 +98,7 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 				before := wallState(hwnd)
 				done := attachToDesktop(hwnd, r)
 				procShowWindow.Call(hwnd, swShowNoActive)
-				if moved {
+				if moved || n == 1 {
 					redrawDesktop()
 				}
 				logWall("貼到 %v 第 %d 次 %v，之前 %s，現在 %s", r, n, done, before, wallState(hwnd))
@@ -281,5 +281,5 @@ func wallState(hwnd uintptr) string {
 	parent, _, _ := procGetParent.Call(hwnd)
 	var p rect
 	procGetWindowRect.Call(parent, uintptr(unsafe.Pointer(&p)))
-	return fmt.Sprintf("%v 被蓋住=%v 上層 %s %v", r, buried(hwnd), className(parent), p)
+	return fmt.Sprintf("%v 被蓋住=%v 蓋住圖示=%v 上層 %s %v", r, buried(hwnd), hidesIcons(hwnd), className(parent), p)
 }

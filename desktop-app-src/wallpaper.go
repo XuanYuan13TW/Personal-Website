@@ -144,15 +144,19 @@ func attachToDesktop(hwnd uintptr, r rect) bool {
 		return uintptr(r.Left - p.Left), uintptr(r.Top - p.Top)
 	}
 
-	defView := findEx(progman, 0, "SHELLDLL_DefView")
-	if defView != 0 && findEx(progman, 0, "WorkerW") != 0 {
-		// Windows 11 24H2 起：圖示和 WorkerW 都在 Progman 底下，放在圖示後面、原本桌布前面
+	// 放進圖示所在的視窗時一定要排在圖示後面，不然整片圖示會被桌布蓋住
+	behindIcons := func(defView uintptr) bool {
 		procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex|wsExLayered)
 		procSetLayeredAttr.Call(hwnd, 0, 255, lwaAlpha)
 		procSetParent.Call(hwnd, progman)
 		x, y := place(progman)
 		procSetWindowPos.Call(hwnd, defView, x, y, cx, cy, swpNoActivate|swpFrameChanged)
 		return true
+	}
+	defView := findEx(progman, 0, "SHELLDLL_DefView")
+	if defView != 0 && findEx(progman, 0, "WorkerW") != 0 {
+		// Windows 11 24H2 起：圖示和 WorkerW 都在 Progman 底下，放在圖示後面、原本桌布前面
+		return behindIcons(defView)
 	}
 	// Windows 10／舊版 11：圖示所在視窗的下一個 WorkerW 就是桌布層
 	if enumCallback == 0 {
@@ -167,6 +171,9 @@ func attachToDesktop(hwnd uintptr, r rect) bool {
 	procEnumWindows.Call(enumCallback, 0)
 	parent := enumWorker
 	if parent == 0 {
+		if defView != 0 { // 檔案總管還沒把桌布層準備好，先躲在圖示後面，inPlace 會說還沒好，之後再試
+			return behindIcons(defView)
+		}
 		parent = progman
 	}
 	procSetWindowLongPtr.Call(hwnd, gwlExStyle, ex)
@@ -176,11 +183,33 @@ func attachToDesktop(hwnd uintptr, r rect) bool {
 	return true
 }
 
-// 桌布視窗是不是真的在螢幕 r 上，而且沒有被系統的桌布層（WorkerW）蓋住
+// 桌布視窗是不是真的在螢幕 r 上，沒有被系統的桌布層（WorkerW）蓋住，也沒有蓋住圖示
 func inPlace(hwnd uintptr, r rect) bool {
 	var now rect
 	procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&now)))
-	return now == r && !buried(hwnd)
+	return now == r && !buried(hwnd) && !hidesIcons(hwnd)
+}
+
+// 跟圖示在同一個視窗裡：圖示要在桌布前面，而且要有桌布層。
+// 檔案總管有時會重排這幾個視窗，圖示跑到桌布後面就整片不見
+func hidesIcons(hwnd uintptr) bool {
+	parent, _, _ := procGetParent.Call(hwnd)
+	defView := findEx(parent, 0, "SHELLDLL_DefView")
+	if parent == 0 || defView == 0 {
+		return false
+	}
+	return findEx(parent, 0, "WorkerW") == 0 || !inFront(defView, hwnd)
+}
+
+// 同一層的 a 是不是在 b 前面
+func inFront(a, b uintptr) bool {
+	const gwPrev = 3
+	for h, _, _ := procGetWindow.Call(b, gwPrev); h != 0; h, _, _ = procGetWindow.Call(h, gwPrev) {
+		if h == a {
+			return true
+		}
+	}
+	return false
 }
 
 func buried(hwnd uintptr) bool {
