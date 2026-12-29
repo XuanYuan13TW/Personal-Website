@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 58,
-    "name": "測試版 4.31",
+    "version": 59,
+    "name": "測試版 4.32",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "7fc4b81e09bf88ec694379404541dc072aef53060be6db2829e0ff58dba32864",
-    "notes": "修正桌布變黑、出現白色方塊和桌面圖示不見"
+    "sha256": "58f6e7433fd083ed6437a424d49cdf8023d83f103b421929140550c4e0d47da8",
+    "notes": "倒數關機能選重新啟動，有程式開著會先提醒關閉，右下角圖示按左鍵就打開程式"
   },
   "android": {
     "versionCode": 85,

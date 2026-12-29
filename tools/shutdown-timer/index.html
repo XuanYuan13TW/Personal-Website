@@ -11,6 +11,10 @@
   <style>
     .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-top: 1.4rem; }
     .quick .btn { padding: .7rem .3rem; }
+    .how { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: 1.4rem; }
+    .how[hidden] { display: none; }
+    .how .btn { padding: .7rem .3rem; font-size: 1.05rem; }
+    .open { margin: .9rem 0 0; line-height: 1.7; overflow-wrap: anywhere; }
     .own { display: flex; align-items: center; gap: .6rem; margin-top: 1rem; }
     .own label { margin: 0; font-weight: 400; display: flex; align-items: center; gap: .5rem; flex: 1; white-space: nowrap; }
     .own input { font-size: 1.3rem; text-align: center; min-width: 0; }
@@ -31,7 +35,7 @@
   </nav>
   <main>
     <h1>倒數關機</h1>
-    <p class="muted">時間到，電腦自己關機。</p>
+    <p class="muted" id="sub">時間到，電腦自己關機。</p>
     <div id="app"></div>
   </main>
 
@@ -40,7 +44,11 @@
   "use strict";
   const app = document.getElementById("app");
   if (!zzExeOnly(app, "zzOffGet", "倒數關機")) return;
+  // 4.32 起能選重新啟動，有程式開著就不動作。更舊的電腦版維持原本的樣子
+  const pick = typeof window.zzOffInfo === "function" && typeof window.zzOffMode === "function";
+  if (pick) document.getElementById("sub").textContent = "時間到，電腦自己關機或重新啟動。";
   app.innerHTML = `
+    <div class="how" id="how" role="group" aria-label="時間到要做什麼" hidden><button type="button" class="btn" data-r="0">關機</button><button type="button" class="btn" data-r="1">重新啟動</button></div>
     <div id="set">
       <div class="quick"><button type="button" class="btn" data-m="30">30 分</button><button type="button" class="btn" data-m="60">1 小時</button><button type="button" class="btn" data-m="120">2 小時</button><button type="button" class="btn" data-m="180">3 小時</button></div>
       <div class="own"><label><input type="number" id="h" min="0" max="24" step="1" value="1" inputmode="numeric">小時</label><label><input type="number" id="m" min="0" max="59" step="1" value="0" inputmode="numeric">分</label></div>
@@ -48,29 +56,40 @@
     </div>
     <div id="run" hidden>
       <div class="run"><div class="left" id="left"></div><p class="muted" id="when"></p></div>
-      <div class="acts"><button type="button" class="btn primary" id="stop">取消關機</button><button type="button" class="btn" id="more">再加 30 分</button></div>
+      <div class="acts"><button type="button" class="btn primary" id="stop">取消倒數</button><button type="button" class="btn" id="more">再加 30 分</button></div>
     </div>
     <p class="msg" id="msg" role="status"></p>
-    <ul class="note">
+    <p class="open" id="open" hidden></p>
+    <ul class="note">${pick ? `
+      <li><b>時間到還有程式開著，就不會動作，並跳出提示請你先關閉。</b></li>
+      <li>縮小的視窗也算開著，只在右下角圖示的程式和資料夾視窗不算。</li>
+      <li>時間到的前 5 分鐘會跳出提醒，在那裡按「取消」就停止倒數。</li>` : `
       <li><b>時間到會直接關機，還沒存檔的內容會不見。</b></li>
-      <li>關機前 5 分鐘會跳出提醒，在那裡按「取消」就不關機。</li>
+      <li>關機前 5 分鐘會跳出提醒，在那裡按「取消」就不關機。</li>`}
       <li>關掉宅十三助手，倒數照樣進行。</li>
-      <li>電腦睡眠超過關機時間的話，醒來不會關機，倒數自動取消。</li>
+      <li>電腦睡過頭的話，醒來不會動作，倒數自動取消。</li>
     </ul>`;
   const $ = id => document.getElementById(id), MAX = 24 * 3600;
-  let at = 0;
+  let at = 0, restart = false, open = [];
   const now = () => Date.now() / 1000;
   function draw() {
     const left = Math.max(0, Math.ceil(at - now()));
+    const word = restart ? "重新啟動" : "關機";
     $("set").hidden = !!at; $("run").hidden = !at;
+    if (pick) {
+      $("how").hidden = false;
+      document.querySelectorAll(".how .btn").forEach(b => { const on = (b.dataset.r === "1") === restart; b.classList.toggle("primary", on); b.setAttribute("aria-pressed", on); });
+      $("open").hidden = !open.length;
+      $("open").textContent = "現在開著 " + open.length + " 個程式：" + open.slice(0, 8).join("、") + (open.length > 8 ? "…" : "") + "。時間到之前要關閉，才會" + word + "。";
+    }
     if (!at) return;
     const p = x => String(x).padStart(2, "0"), t = new Date(at * 1000);
-    $("left").textContent = left ? Math.floor(left / 3600) + ":" + p(Math.floor(left / 60) % 60) + ":" + p(left % 60) : "正在關機";
+    $("left").textContent = left ? Math.floor(left / 3600) + ":" + p(Math.floor(left / 60) % 60) + ":" + p(left % 60) : "正在" + word;
     $("left").classList.toggle("soon", left <= 300);
-    $("when").textContent = (t.toDateString() === new Date().toDateString() ? "今天 " : "明天 ") + p(t.getHours()) + ":" + p(t.getMinutes()) + " 關機";
+    $("when").textContent = (t.toDateString() === new Date().toDateString() ? "今天 " : "明天 ") + p(t.getHours()) + ":" + p(t.getMinutes()) + " " + word;
     $("more").disabled = left + 1800 > MAX;
   }
-  async function sync() { try { at = await window.zzOffGet(); } catch (e) { } draw(); }
+  async function sync() { try { if (pick) { const s = await window.zzOffInfo(); at = s.at; restart = !!s.restart; open = s.open || []; } else at = await window.zzOffGet(); } catch (e) { } draw(); }
   // 按下去到程式回覆之間不讓人重複按
   async function act(btn, fn) {
     btn.disabled = true; $("msg").textContent = "";
@@ -79,6 +98,10 @@
   }
   const start = async sec => { at = await window.zzOffSet(Math.round(sec)); if (!at) $("msg").textContent = "沒有設定成功，請再按一次。"; };
   document.querySelectorAll(".quick .btn").forEach(b => b.addEventListener("click", () => { $("h").value = Math.floor(b.dataset.m / 60); $("m").value = b.dataset.m % 60; }));
+  document.querySelectorAll(".how .btn").forEach(b => b.addEventListener("click", () => act(b, async () => {
+    const r = b.dataset.r === "1";
+    if (await window.zzOffMode(r)) restart = r; else $("msg").textContent = "沒有成功，請再按一次。";
+  })));
   $("go").addEventListener("click", () => {
     const h = +$("h").value, m = +$("m").value, sec = h * 3600 + m * 60;
     if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0 || sec < 60 || sec > MAX) { $("msg").textContent = "請填 1 分鐘到 24 小時。"; return; }

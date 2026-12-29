@@ -7,6 +7,15 @@
 }
 .fab-main .fab-txt { font-size: 13px; font-weight: 700; line-height: 1.15; letter-spacing: 0.05em; }
 .fab-main .fab-x { display: none; font-size: 22px; }
+/* 首頁這一顆放大，外圈加一道框，比其他按鈕顯眼 */
+.fab-dial .fab-main { position: relative; width: 96px; height: 100px; }
+.fab-main::before, .fab-main::after { content: ""; position: absolute; inset: 4px; background: #0D1B2A; clip-path: inherit; border-radius: inherit; }
+.fab-main::after { inset: 8px; background: #F5DEB3; }
+.fab-main:hover::after { background: #FFEFD0; }
+.fab-main span { position: relative; z-index: 1; }
+.fab-dial .fab-main .fab-txt { font-size: 21px; font-weight: 900; }
+.fab-dial .fab-main .fab-x { font-size: 32px; }
+.fab-dial .fab-reload { margin-right: 22px; }
 .fab-dial.open .fab-main .fab-txt { display: none; }
 .fab-dial.open .fab-main .fab-x { display: block; }
 .fab-reload { pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;
@@ -25,11 +34,14 @@
 .fab-dial.open .note-fab:nth-child(2) { transition-delay: .04s; }
 .drive-fab, .exe-fab[hidden] { display: none; }
 /* 視窗不高時排成兩排，最上面的才不會超出畫面 */
-@media (max-height: 880px) { .fab-items { flex-wrap: wrap-reverse; max-height: calc(100vh - 290px); } }
+@media (max-height: 880px) { .fab-items { flex-wrap: wrap-reverse; max-height: calc(100vh - 340px); } }
 .note-fab span { font-size: 1.15rem; }
 /* 畫面很矮的手機：按鈕矮一點，兩排才放得下 */
 @media (max-height: 640px) { .fab-items { gap: 6px; } .note-fab { padding: .4rem .9rem .4rem .75rem; } }
-@media (max-width: 600px) { .fab-dial { right: 14px; bottom: 72px; } .fab-main { width: 50px; height: 50px; } }
+@media (max-width: 600px) { .fab-dial { right: 14px; bottom: 72px; } .fab-dial .fab-main { width: 66px; height: 70px; } .fab-dial .fab-main .fab-txt { font-size: 15px; } .fab-dial .fab-reload { margin-right: 7px; } }
+@media (max-width: 600px) and (max-height: 880px) { .fab-items { max-height: calc(100vh - 300px); } }
+/* 手機橫放：主按鈕縮小，選單才不會跑出畫面 */
+@media (max-height: 480px) { .fab-dial .fab-main { width: 60px; height: 64px; } .fab-dial .fab-main .fab-txt { font-size: 14px; } .fab-dial .fab-reload { margin-right: 4px; } .fab-items { max-height: calc(100vh - 225px); } }
 footer { padding-bottom: 90px !important; }
 button.note-fab { border: none; font: inherit; font-weight: 700; cursor: pointer; }
 /* 匯出／匯入設定檔 */

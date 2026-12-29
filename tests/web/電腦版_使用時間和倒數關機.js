@@ -72,7 +72,15 @@ const { chromium } = require("playwright");
             keep();
             return true;
           };
-          window.O = { at: 0, log: [] };
+          window.O = { at: 0, log: [], restart: false, open: [] };
+          if (s === "pixel") {
+            // 新版電腦版能選重新啟動，normal 那輪模擬舊版
+            window.zzOffInfo = async () => ({ at: O.at, restart: O.restart, open: O.open });
+            window.zzOffMode = async (r) => {
+              O.restart = r;
+              return true;
+            };
+          }
           window.zzOffGet = async () => O.at;
           window.zzOffSet = async (s) => {
             if (!Number.isInteger(s)) throw new Error("要整數");
@@ -171,6 +179,26 @@ const { chromium } = require("playwright");
       await p.goto(B + "tools/shutdown-timer/index.html");
       await sl(600);
       await S(4);
+      ok(st + " 新版才能選", await p.isVisible("#how"), st === "pixel");
+      if (st === "pixel") {
+        await p.click('[data-r="1"]');
+        ok(
+          "選重新啟動",
+          [await p.evaluate(() => O.restart), await p.getAttribute('[data-r="1"]', "aria-pressed")],
+          [true, "true"],
+        );
+        await p.evaluate(() => {
+          O.open = ["Google Chrome", "<b>壞名字</b>", "Steam"];
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await sl(200);
+        ok(
+          "列出開著的程式",
+          await p.textContent("#open"),
+          "現在開著 3 個程式：Google Chrome、<b>壞名字</b>、Steam。時間到之前要關閉，才會重新啟動。",
+        );
+        await S("open");
+      }
       await p.click("text=2 小時");
       ok("快選", [await p.inputValue("#h"), await p.inputValue("#m")], ["2", "0"]);
       for (const [h, m] of [
@@ -193,6 +221,7 @@ const { chromium } = require("playwright");
       await S(5);
       ok("開始", await p.evaluate(() => O.log), [2700]);
       console.log(await p.textContent("#left"), await p.textContent("#when"));
+      ok("寫對要做什麼", (await p.textContent("#when")).endsWith(st === "pixel" ? "重新啟動" : "關機"), true);
       await p.click("#more");
       await sl(200);
       const l = await p.evaluate(() => O.log[1]);

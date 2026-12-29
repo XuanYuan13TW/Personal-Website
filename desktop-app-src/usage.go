@@ -78,7 +78,7 @@ var openCallback uintptr
 var openFound []uintptr
 
 // 工作列上會出現的視窗，縮小和被蓋住的也算。桌面精靈、桌布、遊戲內疊加畫面這類不算
-func openWindows() []uintptr {
+func taskWindows() []uintptr {
 	if openCallback == 0 {
 		openCallback = windows.NewCallback(func(h, _ uintptr) uintptr {
 			if vis, _, _ := procIsWindowVisible.Call(h); vis == 0 {
@@ -102,6 +102,11 @@ func openWindows() []uintptr {
 	}
 	openFound = openFound[:0]
 	procEnumWindows.Call(openCallback, 0)
+	return openFound
+}
+
+func openWindows() []uintptr {
+	openFound = taskWindows()
 	if fg, _, _ := procGetForeground.Call(); fg != 0 { // 正在用的一定算
 		openFound = append(openFound, fg)
 	}
@@ -140,7 +145,7 @@ func windowExe(hwnd uintptr, was map[uint32]string) (exe, path string, pid uint3
 	}
 	exe = strings.ToLower(exe)
 	switch exe {
-	case "applicationframehost.exe", "lockapp.exe", "logonui.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "searchhost.exe", "searchapp.exe", "textinputhost.exe":
+	case "applicationframehost.exe", "lockapp.exe", "logonui.exe", "wlrmdr.exe", "pickerhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "searchhost.exe", "searchapp.exe", "textinputhost.exe":
 		return "", "", 0
 	}
 	return exe, path, pid
