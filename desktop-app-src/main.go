@@ -320,6 +320,8 @@ func runMain() {
 	_ = v.Bind("zzOffGet", func() int64 { return offGet() })
 	_ = v.Bind("zzOffSet", func(sec int64) int64 { return offSet(sec) })
 	_ = v.Bind("zzOffCancel", func() { offCancel() })
+	_ = v.Bind("zzOffInfo", func() offInfo { return offInfoGet() })
+	_ = v.Bind("zzOffMode", func(restart bool) bool { return offMode(restart) })
 	_ = v.Bind("zzNetProcs", func() NetSnap { return netSnapshot() })
 	_ = v.Bind("zzNetElevate", func() bool { return netElevate() })
 	_ = v.Bind("zzMon", func(full bool) monSnap { return monRead(full) })
@@ -706,7 +708,6 @@ const (
 	tpmRightBtn  = 0x2
 	wmLButtonUp  = 0x0202
 	wmRButtonUp  = 0x0205
-	wmLDblClk    = 0x0203
 
 	cmdLock    = 1
 	cmdTop     = 2
@@ -726,7 +727,7 @@ type tray struct {
 func (t *tray) setTip(st widgetSettings) {
 	tip := "宅十三助手 桌面精靈"
 	if st.Locked {
-		tip += "（已鎖定：點不到，按這裡解鎖）"
+		tip += "（已鎖定：點不到，按右鍵解鎖）"
 	}
 	copy(t.nid.SzTip[:], windows.StringToUTF16(tip))
 	t.nid.UFlags = nifMessage | nifIcon | nifTip
@@ -825,7 +826,7 @@ func runWidget() {
 		st.Locked = on
 		update()
 		if on {
-			t.balloon("桌面精靈已鎖定", "現在滑鼠會直接穿過它，點不到。要解鎖，請按右下角通知區的宅十三助手圖示。")
+			t.balloon("桌面精靈已鎖定", "現在滑鼠會直接穿過它，點不到。要解鎖，請在右下角通知區的宅十三助手圖示按右鍵。")
 		}
 	}
 
@@ -909,14 +910,18 @@ func runWidget() {
 			update()
 		}
 	}
+	var opened time.Time
 	wndProc := windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
 		switch {
 		case msg == wmTray:
 			switch lp & 0xFFFF {
-			case wmLButtonUp, wmRButtonUp:
+			case wmLButtonUp:
+				if time.Since(opened) > 3*time.Second { // 連點兩下只開一次
+					opened = time.Now()
+					showMain()
+				}
+			case wmRButtonUp:
 				showMenu()
-			case wmLDblClk:
-				setLocked(!st.Locked)
 			}
 			return 0
 		case msg == wmHotkey:
@@ -944,7 +949,7 @@ func runWidget() {
 	addIcon()
 	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
 	if st.Locked {
-		t.balloon("桌面精靈目前是鎖定狀態", "滑鼠會穿過它。要解鎖，請按右下角通知區的宅十三助手圖示。")
+		t.balloon("桌面精靈目前是鎖定狀態", "滑鼠會穿過它。要解鎖，請在右下角通知區的宅十三助手圖示按右鍵。")
 	}
 
 	_ = v.Bind("openExternal", func(u string) { openInBrowser(u) })

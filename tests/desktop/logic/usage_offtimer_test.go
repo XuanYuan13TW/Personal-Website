@@ -9,6 +9,11 @@ import (
 )
 
 func run(t *testing.T, name string, at0 int64, change map[int64]int64, skip map[int64]int64, want string) {
+	runOpen(t, name, at0, change, skip, nil, want)
+}
+
+// open：每一對是「幾秒起、幾秒止」有程式開著
+func runOpen(t *testing.T, name string, at0 int64, change, skip map[int64]int64, open [][2]int64, want string) {
 	var s offState
 	at := at0
 	got := ""
@@ -19,11 +24,18 @@ func run(t *testing.T, name string, at0 int64, change map[int64]int64, skip map[
 		if v, ok := skip[now]; ok {
 			now = v
 		}
-		a := s.step(at, now)
+		a := s.step(at, now, func() bool {
+			for _, o := range open {
+				if now >= o[0] && now < o[1] {
+					return true
+				}
+			}
+			return false
+		})
 		if a != offWait {
-			got += fmt.Sprintf("%s@%d ", []string{"", "提醒", "關機", "收回", "結束"}[a], now)
+			got += fmt.Sprintf("%s@%d ", []string{"", "提醒", "關機", "收回", "結束", "擋下"}[a], now)
 		}
-		if a == offEnd {
+		if a == offEnd || a == offBlock {
 			break
 		}
 	}
@@ -41,6 +53,18 @@ func TestOff(t *testing.T) {
 	run(t, "電腦睡過頭", 3600, nil, map[int64]int64{100: 9000}, "結束@9000 ")
 	run(t, "睡到剩 3 分鐘才醒", 3600, nil, map[int64]int64{100: 3420}, "提醒@3420 關機@3540 結束@3631 ")
 }
+func TestOffOpen(t *testing.T) {
+	all := [][2]int64{{0, 1 << 40}}
+	runOpen(t, "一直開著就擋下", 3600, nil, nil, all, "提醒@3300 擋下@3600 ")
+	runOpen(t, "一分鐘也擋得下", 60, nil, nil, all, "擋下@60 ")
+	runOpen(t, "提醒後關掉照常關機", 3600, nil, nil, [][2]int64{{0, 3400}}, "提醒@3300 關機@3540 結束@3631 ")
+	runOpen(t, "最後半分鐘才關掉", 3600, nil, nil, [][2]int64{{0, 3570}}, "提醒@3300 關機@3570 結束@3631 ")
+	runOpen(t, "交給 Windows 後又打開", 3600, nil, nil, [][2]int64{{3580, 1 << 40}}, "提醒@3300 關機@3540 收回@3580 擋下@3600 ")
+	runOpen(t, "又打開又關掉", 3600, nil, nil, [][2]int64{{3580, 3585}}, "提醒@3300 關機@3540 收回@3580 關機@3585 結束@3631 ")
+	runOpen(t, "睡過頭不跳提示", 3600, nil, map[int64]int64{100: 9000}, all, "結束@9000 ")
+	runOpen(t, "按重試，20 秒後關機", 20, nil, nil, nil, "關機@0 結束@51 ")
+}
+
 func TestLog(t *testing.T) {
 	d := t.TempDir()
 	p := filepath.Join(d, "usage.json")

@@ -140,7 +140,7 @@ func windowExe(hwnd uintptr, was map[uint32]string) (exe, path string, pid uint3
 	}
 	exe = strings.ToLower(exe)
 	switch exe {
-	case "applicationframehost.exe", "lockapp.exe", "logonui.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "searchhost.exe", "searchapp.exe", "textinputhost.exe":
+	case "applicationframehost.exe", "lockapp.exe", "logonui.exe", "wlrmdr.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "searchhost.exe", "searchapp.exe", "textinputhost.exe":
 		return "", "", 0
 	}
 	return exe, path, pid
