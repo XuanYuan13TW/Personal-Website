@@ -308,6 +308,11 @@
         .info-thumb { aspect-ratio: 4 / 3; background: #060e1a; }
         .info-thumb img { object-fit: contain; }
         .info-thumb.no-img::before { content: "🖼️"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; }
+        .info-tags { display: flex; flex-direction: column; gap: 0.7rem; margin: 0 0 1.8rem; }
+        .info-tags .video-filter { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; }
+        .info-tags button { font: inherit; font-size: 1rem; color: #F5DEB3; background: rgba(3,11,19,0.6); border: 1px solid rgba(245,222,179,0.35); padding: 0.55rem 1.4rem; min-width: 5.5rem; letter-spacing: 0.08em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .info-tags button.active { background: #F5DEB3; color: #0b1420; font-weight: 700; }
+        .info-card-tags { margin-top: auto; font-size: 0.85rem; color: rgba(255,255,255,0.65); letter-spacing: 0.05em; }
     </style>
     <script src="js/theme.js?v=20261225f"></script>
 </head>
@@ -363,15 +368,18 @@
         </nav>
         <section class="game-section" id="infographics">
             <h3 class="game-section-title">逆水寒一圖流 <small id="infoTotal"></small></h3>
+            <div class="info-tags" id="infoTags"></div>
             <div class="video-grid" id="infoGrid"></div>
         </section>
         <script>
-            // 一圖流清單：之後新增圖片，只要在最上面加一行 { title, id, date }
+            // 一圖流清單：之後新增圖片，只要在最上面加一行 { title, id, date, tags }
+            // tags 要寫下面 TAG_ROWS 有的字，點分類才找得到
             // id 是 Google 雲端分享連結裡 /d/ 和 /view 中間那段
+            const TAG_ROWS = [["素問"], ["3.1.1", "3.1.2"]];   // 分類按鈕，一組一橫排
             const INFOGRAPHICS = [
-                { title: "3.1.1 聯賽 素心配置（素問）", id: "1bxgDQjRa9VCciWCPMvMyCU5o0m6ckq-r", date: "" },
-                { title: "3.1.1 PVE 天問配置（素問）", id: "1rYd3G84e_x5qSlYLd6CR0i5VBneXtpF7", date: "" },
-                { title: "3.1.1 PVE 素心配置", id: "12xS0UnolPVtWPTT7FH1Y5QPF16zBg5qg", date: "" }
+                { title: "3.1.1 聯賽 素心配置", id: "1bxgDQjRa9VCciWCPMvMyCU5o0m6ckq-r", date: "", tags: ["素問", "3.1.1"] },
+                { title: "3.1.1 PVE 天問配置", id: "1rYd3G84e_x5qSlYLd6CR0i5VBneXtpF7", date: "", tags: ["素問", "3.1.1"] },
+                { title: "3.1.1 PVE 素心配置", id: "12xS0UnolPVtWPTT7FH1Y5QPF16zBg5qg", date: "", tags: ["素問", "3.1.1"] }
             ];
             (function () {
                 const grid = document.getElementById("infoGrid");
@@ -380,6 +388,7 @@
                     a.className = "video-card"; a.target = "_blank"; a.rel = "noopener";
                     a.href = "https://drive.google.com/file/d/" + it.id + "/view?usp=sharing";
                     a.dataset.keywords = "逆水寒 一圖流 " + it.title + " " + (it.date || "");
+                    a.dataset.tags = it.tags.join(" ");
                     const th = document.createElement("div"); th.className = "video-thumb info-thumb";
                     const img = new Image(); img.alt = ""; img.loading = "lazy";
                     img.src = "https://drive.google.com/thumbnail?id=" + it.id + "&sz=w800";
@@ -389,7 +398,21 @@
                     const t = document.createElement("div"); t.className = "video-title"; t.textContent = it.title;
                     info.append(t);
                     if (it.date) { const d = document.createElement("div"); d.className = "video-date"; d.textContent = "更新日期：" + it.date.replace(/-/g, "/"); info.append(d); }
+                    const g = document.createElement("div"); g.className = "info-card-tags"; g.textContent = "標籤：" + it.tags.join("、"); info.append(g);
                     a.append(th, info); grid.append(a);
+                });
+                TAG_ROWS.forEach(row => {
+                    const box = document.createElement("div"); box.className = "video-filter";
+                    row.forEach(tag => {
+                        const b = document.createElement("button"); b.type = "button"; b.textContent = tag; b.setAttribute("aria-pressed", "false");
+                        b.onclick = () => {   // 每排選一個，再點一次取消
+                            const on = !b.classList.contains("active");
+                            box.querySelectorAll("button").forEach(x => { x.classList.toggle("active", x === b && on); x.setAttribute("aria-pressed", x === b && on); });
+                            filterTools();
+                        };
+                        box.append(b);
+                    });
+                    document.getElementById("infoTags").append(box);
                 });
                 document.getElementById("infoTotal").textContent = INFOGRAPHICS.length + " 張圖";
             })();
@@ -416,16 +439,14 @@
 
         function filterTools() {
             const words = document.getElementById('toolSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);   // 空格分開的每個詞都要有
+            const tags = [...document.querySelectorAll("#infoTags .active")].map(b => b.textContent);   // 兩排都選時，兩個標籤都要有
             let visible = 0;
             document.querySelectorAll('.tool-card, .video-card').forEach(card => {
                 const text = (card.textContent + ' ' + (card.dataset.keywords || '')).toLowerCase();
-                const match = words.every(w => text.includes(w));
+                const own = (card.dataset.tags || "").split(" ");
+                const match = words.every(w => text.includes(w)) && tags.every(t => own.includes(t));
                 card.style.display = match ? '' : 'none';
                 if (match) visible++;
-            });
-            document.querySelectorAll('.game-section').forEach(sec => {
-                const any = [...sec.querySelectorAll('.tool-card, .video-card')].some(c => c.style.display !== 'none');
-                sec.style.display = any ? '' : 'none';
             });
             document.querySelectorAll('.game-section .toolkit-grid').forEach(g => {
                 const any = [...g.querySelectorAll('.tool-card')].some(c => c.style.display !== 'none');
