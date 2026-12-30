@@ -132,7 +132,13 @@ html, body {
     border: none;
     font-size: 1.5rem;
     color: white;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
 }
+/* 目錄按鈕：三條橫線，打開後轉成三條直線 */
+.menu-toggle .bars { display: flex; flex-direction: column; justify-content: space-between; width: 23px; height: 23px; padding: 2px 0; margin: 4px 0; box-sizing: border-box; transition: transform 0.3s; }
+.menu-toggle .bars i { height: 4px; background: currentColor; }
+.menu-toggle[aria-expanded="true"] .bars { transform: rotate(90deg); }
 
 @media (max-width: 1200px) {
     .nav-links {

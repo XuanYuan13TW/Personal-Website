@@ -1,9 +1,31 @@
 // 全站共用的小功能：手機選單、側目錄、章節展開收合、漂浮圓圈背景
+
+// 選單打開時，選項從按鈕的位置放射出去，飛到自己的位置。離按鈕近的先出發。box 是有底色的外框，跟著往下長
+window.zzBurst = function (from, items, box) {
+    if (!from.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const [x, y] = mid(from);
+    [...items].filter(el => el.offsetWidth).map(el => { const [a, b] = mid(el); return { el, dx: x - a, dy: y - b }; })
+        .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))
+        .forEach((o, i) => o.el.animate(
+            [{ transform: `translate(${o.dx}px, ${o.dy}px) scale(.2)`, opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1 }],
+            { duration: 340, delay: i * 22, easing: "cubic-bezier(.2, 1.1, .35, 1)", fill: "backwards" }));
+    if (box) box.animate([{ clipPath: "inset(-60px -30px 100% -30px)" }, { clipPath: "inset(-60px -30px -30px -30px)" }], { duration: 320, easing: "ease-out" });
+};
+
 (function () {
     const menuToggle = document.querySelector(".menu-toggle");
     const navLinks = document.querySelector(".nav-links");
     if (menuToggle && navLinks) {
-        menuToggle.addEventListener("click", () => navLinks.classList.toggle("active"));
+        // 三條橫線，打開後轉成三條直線（樣子在 styles.css）
+        menuToggle.innerHTML = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>';
+        menuToggle.setAttribute("aria-label", "目錄");
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.addEventListener("click", () => {
+            const open = navLinks.classList.toggle("active");
+            menuToggle.setAttribute("aria-expanded", String(open));
+            if (open) window.zzBurst(menuToggle, navLinks.children, navLinks);
+        });
     }
 
     // 導覽列下拉選單（圖文專區、大推專區）：電腦滑過展開，點按也能開關；手機選單裡點了展開
