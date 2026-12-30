@@ -5,7 +5,7 @@ const { chromium } = require("playwright");
   await Promise.all(
     [
       ["game-guides.html", "toolSearch", ".tool-card, .video-card"],
-      ["nishuihan-infographics.html", "toolSearch", ".video-card"],
+      ["swordofjustice-infographics.html", "toolSearch", ".video-card"],
       ["toolkit.html", "toolSearch", ".tool-card"],
       ["tools/WWM food-guide/index.html", "searchInput", "tbody tr"],
     ].map(async ([f, id, sel]) => {
