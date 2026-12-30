@@ -145,16 +145,34 @@
             // 天氣和字型都好了，算好大小再一次顯示。資料抓不到時 index.html 開頭會在 4 秒後顯示
             Promise.all([window.zzWxReady, document.fonts && document.fonts.ready]).catch(() => { }).then(() => {
                 fit(); document.documentElement.classList.add("zz-wall-ready");
+                if (window.zzWallReady) zzWallReady();   // 試用版記開機花多久
             });
         };
         window.addEventListener("resize", fit);
         // 網站改版時自動重新載入：每 30 分鐘比對首頁內容
         let sig = "";
-        const checkNew = () => fetch(location.pathname, { cache: "no-store" }).then(r => r.text()).then(t => {
-            const k = t.length + ":" + t.slice(-400);
-            if (sig && k !== sig) location.reload(); else sig = k;
-        }).catch(() => { });
-        setTimeout(checkNew, 5000);
+        const mark = t => t.length + ":" + t.slice(-400);
+        const page = how => fetch(location.pathname, { cache: how }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); });
+        const checkNew = () => page("reload").then(t => {
+            const k = mark(t);
+            if (!sig || k === sig) { sig = k; return true; }
+            // 剛重新載入過又不一樣，是網站還在換版，等下一次
+            const last = +sessionStorage.zzWallNew || 0;
+            if (Date.now() - last < 10 * 60e3) return true;
+            sessionStorage.zzWallNew = Date.now();
+            location.reload();
+            return true;
+        }).catch(() => false);
+        // 開機時畫面是存著的那份。網路通了就換最新的天氣，再看網站有沒有改版。還沒通就隔 5、10、20… 秒再試，最久一分鐘
+        let wait = 5000, timer = 0, fresh = false;
+        const renew = async () => {
+            clearTimeout(timer);
+            if (fresh) return;
+            if (await checkNew()) { if (!fresh) { fresh = true; if (window.zzWxFresh) zzWxFresh(); } return; }
+            timer = setTimeout(renew, wait); wait = Math.min(wait * 2, 60000);
+        };
+        page("force-cache").then(t => { sig = mark(t); }).catch(() => { }).then(() => setTimeout(renew, 1500));
+        window.addEventListener("online", renew);
         window.addEventListener("storage", e => { if (e.key === KEY) tick(); });
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
         const css = document.createElement("style");

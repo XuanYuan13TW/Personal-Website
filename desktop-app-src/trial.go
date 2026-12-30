@@ -7,6 +7,9 @@ var trialPage string
 
 func homeURL() string { return siteURL + trialPage }
 
+// 桌布開的網址。帶 ?wall 的，sw.js 會先給存好的頁面，不等網路
+func wallURL() string { return homeURL() + "?wall=1" }
+
 // 試用版的桌面精靈開 widget-trial.html
 func widgetHome() string {
 	if trialPage != "" {

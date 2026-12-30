@@ -4,7 +4,7 @@
 const CACHE = "zz13-offline-v5";   // sw.js 有改就會自動換新版
 const CORE = ["./", "index.html", "toolkit.html", "widget.html", "tools/quick-notes/", "tools/quick-notes/index.html", "tools/alarm/", "tools/alarm/index.html", "tools/qr-code/", "tools/qr-code/index.html"];
 // theme.js 執行後才載入的檔案，頁面原始碼裡找不到，要另外列
-const EXTRA = ["css/geo.css", "css/shape.css", "fonts/zzpixel/zzpixel.css", "fonts/zzpixel/zp00.woff2"];
+const EXTRA = ["css/geo.css", "css/shape.css", "fonts/zzpixel/zzpixel.css", "fonts/zzpixel/zp00.woff2", "data/weather.json", "data/dayoff.json"];
 const SKIP = /\/downloads\/(?!version\.json)/;
 
 function offlinePage() {
@@ -69,12 +69,37 @@ async function fromCache(req) {
     return alt ? await c.match(alt, { ignoreSearch: true }) : null;
 }
 
+// 電腦版桌布（網址帶 ?wall）：剛開機網路常常還沒好，先給存好的，不等網路。
+// 有沒有新版由桌布自己在顯示之後檢查（js/wall-panel.js），用 cache: "reload" 只拿網路上的
+async function isWall(e) {
+    if (e.request.mode === "navigate") return new URL(e.request.url).searchParams.has("wall");
+    const c = e.clientId && await clients.get(e.clientId);
+    return !!c && new URL(c.url).searchParams.has("wall");
+}
+async function wallFirst(e, req, url) {
+    const page = req.mode === "navigate";
+    if (page) url.search = "";   // 存的時候不帶 ?wall，跟主視窗用同一份
+    const c = await caches.open(CACHE), key = page ? url.href : req;
+    // 帶 ?v= 的要版本一樣才能用
+    const hit = page ? await fromCache(new Request(url.href)) || await c.match(url.href + "index.html") : await c.match(req);
+    if (!hit) return null;
+    // 沒帶 ?v= 的檔案背景換新。頁面不在這裡換，桌布要拿存的跟新的比，才知道該不該重新載入
+    if (!page && !url.search && req.cache === "default") e.waitUntil(fetch(req.url, { cache: "no-cache" }).then(r => r.ok && r.type === "basic" && c.put(key, r)).catch(() => { }));
+    return hit;
+}
+
 self.addEventListener("fetch", e => {
     const req = e.request;
     if (req.method !== "GET") return;
     const url = new URL(req.url);
     if (url.origin !== location.origin || !req.url.startsWith(self.registration.scope) || SKIP.test(url.pathname)) return;
     e.respondWith((async () => {
+        // reload：只要網路上的，拿不到就算失敗。force-cache：有存的就用存的
+        const only = req.cache === "reload" && req.mode !== "navigate";
+        if (!only && (req.mode === "navigate" || req.cache === "default" || req.cache === "force-cache") && (req.cache === "force-cache" && req.mode !== "navigate" || await isWall(e))) {
+            const hit = await wallFirst(e, req, url).catch(() => null);
+            if (hit) return hit;
+        }
         // 網頁和沒帶 ?v= 的檔案每次都跟伺服器確認有沒有新版，不吃瀏覽器的 10 分鐘快取
         const fresh = req.mode === "navigate" || !url.search ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req);
         const net = fresh.then(async r => {
@@ -87,6 +112,7 @@ self.addEventListener("fetch", e => {
             }
             return r;
         });
+        if (only) return net;
         // 網路太慢（4 秒沒回應）就先用存著的，網路回來的那份照樣更新進快取
         const slow = new Promise(res => setTimeout(res, 4000)).then(() => fromCache(req));
         try {

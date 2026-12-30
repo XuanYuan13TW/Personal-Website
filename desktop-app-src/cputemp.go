@@ -392,19 +392,13 @@ func fetchPawn(to string) error {
 }
 
 func taskXML(sid, exe string) []byte {
-	s := `<?xml version="1.0" encoding="UTF-16"?>
+	return utf16File(`<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
 <RegistrationInfo><Description>宅十三助手讀 CPU 溫度。有人在看監控時才執行。</Description></RegistrationInfo>
 <Principals><Principal id="Author"><UserId>` + sid + `</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
 <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Enabled>true</Enabled></Settings>
 <Actions Context="Author"><Exec><Command>` + strings.ReplaceAll(exe, "&", "&amp;") + `</Command><Arguments>--cpu-temp</Arguments></Exec></Actions>
-</Task>`
-	u, _ := windows.UTF16FromString(s)
-	b := []byte{0xFF, 0xFE}
-	for _, c := range u[:len(u)-1] {
-		b = binary.LittleEndian.AppendUint16(b, c)
-	}
-	return b
+</Task>`)
 }
 
 func runTempRemove() {

@@ -100,7 +100,7 @@
     }
     // 停班停課：data/dayoff.json 由 GitHub 排程更新，只看選的縣市，其他縣市寫數量
     let off = null;
-    const loadOff = () => fetch("data/dayoff.json", { cache: "no-cache" })
+    const loadOff = (how = "no-cache") => fetch("data/dayoff.json", { cache: how })
         .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(j => { off = j; showOff(); })
         .catch(() => { });
@@ -135,7 +135,7 @@
         Object.keys(data.counties[selC.value] || {}).forEach(n => selT.add(new Option(n, n)));
         if (keep && data.counties[selC.value][keep]) selT.value = keep;
     }
-    const load = () => fetch("data/weather.json", { cache: "no-cache" })
+    const load = (how = "no-cache") => fetch("data/weather.json", { cache: how })
         .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(j => {
             const first = !data;
@@ -165,7 +165,10 @@
     // 首頁常常整天開著（電腦版、桌布），每 30 分鐘換一次資料，看不到的分頁等切回來再換
     let got = Date.now();
     const again = () => { if (document.hidden || Date.now() - got < 29 * 60e3) return; got = Date.now(); load(); loadOff(); };
-    window.zzWxReady = Promise.all([load(), loadOff()]);   // 桌布等這兩份資料畫好才顯示工具
+    // 桌布先用存著的資料，不等網路。顯示之後 js/wall-panel.js 再叫 zzWxFresh 換成最新的
+    const first = window.__zzWallpaper ? "force-cache" : "no-cache";
+    window.zzWxFresh = () => { got = Date.now(); load("reload"); loadOff("reload"); };
+    window.zzWxReady = Promise.all([load(first), loadOff(first)]);   // 桌布等這兩份資料畫好才顯示工具
     setInterval(again, 60000);
     document.addEventListener("visibilitychange", again);
     window.addEventListener("online", () => { if (!data) load(); });

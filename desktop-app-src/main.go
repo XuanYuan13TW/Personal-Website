@@ -228,8 +228,9 @@ func newView(title string, w, h uint, sub string) webview2.WebView {
 
 func load(v webview2.WebView, url string) {
 	// 網站有離線快取（sw.js）：曾經在有網路時打開過，就算現在沒網路也直接開，用存著的頁面
-	mark := filepath.Join(dataDir(""), "offline_ready_"+filepath.Base(url))
-	if url == siteURL {
+	page, _, _ := strings.Cut(url, "?") // ? 不能當檔名
+	mark := filepath.Join(dataDir(""), "offline_ready_"+filepath.Base(page))
+	if page == siteURL {
 		mark = filepath.Join(dataDir(""), "offline_ready_main")
 	}
 	_ = v.Bind("retry", func() {

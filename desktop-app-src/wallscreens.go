@@ -66,6 +66,33 @@ func parkNewWindow(stop chan bool) {
 	}
 }
 
+// 剛登入時檔案總管還沒準備好：前一分鐘每 0.2 秒試一次，不等 keepWall 的 2 秒
+func attachSoon(v webview2.WebView, hwnd uintptr) {
+	for i := 0; i < 300; i++ {
+		time.Sleep(200 * time.Millisecond)
+		done := make(chan bool, 1)
+		v.Dispatch(func() {
+			if vis, _, _ := procIsWindowVisible.Call(hwnd); vis != 0 {
+				done <- true
+				return
+			}
+			ok := attachToDesktop(hwnd, wallAt.get())
+			if ok {
+				procShowWindow.Call(hwnd, swShowNoActive)
+				logStart("貼到桌面")
+			}
+			done <- ok
+		})
+		select {
+		case ok := <-done:
+			if ok {
+				return
+			}
+		case <-time.After(5 * time.Second): // 主執行緒正在忙，或程式要結束了
+		}
+	}
+}
+
 // 告訴網頁這個螢幕要放桌布、工具還是都放
 func wallScreenJS(l []screenInfo, me string) string {
 	s, ok := findScreen(l, me)
@@ -150,7 +177,7 @@ func keepWall(v webview2.WebView, hwnd uintptr, placed rect, where func() (rect,
 		}
 		if !c && time.Since(loaded) > 6*time.Hour {
 			loaded = time.Now()
-			v.Dispatch(func() { v.Navigate(homeURL()) })
+			v.Dispatch(func() { v.Navigate(wallURL()) })
 		}
 	}
 }
@@ -243,6 +270,8 @@ func runExtraWall(id string) {
 	darkBack(v)
 	if attachToDesktop(hwnd, s.rect()) {
 		procShowWindow.Call(hwnd, swShowNoActive)
+	} else {
+		go attachSoon(v, hwnd)
 	}
 	go keepWall(v, hwnd, s.rect(), func() (rect, []screenInfo, bool) {
 		l := wallScreens()
@@ -259,7 +288,7 @@ func runExtraWall(id string) {
 		v.Init(trialScript())
 	}
 	followLook(v, func() {}) // 換風格時主程序會重開，這裡跟著結束
-	load(v, homeURL())
+	load(v, wallURL())
 	v.Run()
 	redrawDesktop()
 }

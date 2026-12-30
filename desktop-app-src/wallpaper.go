@@ -12,7 +12,6 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 )
 
 const (
@@ -121,19 +120,20 @@ func showMain() {
 }
 
 // 系統回呼的名額有限而且不會釋放，只建一次重複用（只有主執行緒會用到）
-var enumCallback, enumWorker uintptr
+var enumCallback, enumWorker, enumIcons uintptr
 
 // 桌面的圖示和桌布層在哪裡。layer 是舊版 Windows 的桌布層，新版（Windows 11 24H2 起）兩個都在 Progman 底下
 func desktopLayers(progman uintptr) (defView uintptr, inProgman bool, layer uintptr) {
 	if enumCallback == 0 {
 		enumCallback = windows.NewCallback(func(h, _ uintptr) uintptr {
 			if findEx(h, 0, "SHELLDLL_DefView") != 0 {
+				enumIcons = h
 				enumWorker = findEx(0, h, "WorkerW")
 			}
 			return 1
 		})
 	}
-	enumWorker = 0
+	enumWorker, enumIcons = 0, 0
 	procEnumWindows.Call(enumCallback, 0) // 圖示所在視窗的下一個 WorkerW 就是舊版的桌布層
 	defView = findEx(progman, 0, "SHELLDLL_DefView")
 	return defView, defView != 0 && findEx(progman, 0, "WorkerW") != 0, enumWorker
@@ -146,6 +146,9 @@ func attachToDesktop(hwnd uintptr, r rect) bool {
 		return false
 	}
 	defView, inProgman, layer := desktopLayers(progman)
+	if enumIcons == 0 {
+		return false // 剛登入，圖示還沒建好。等它好了再請檔案總管準備桌布層
+	}
 	if !inProgman && layer == 0 {
 		// 請檔案總管準備桌布層。已經有就不要再叫，免得桌面重建閃一下
 		var res uintptr
@@ -262,18 +265,6 @@ func refreshWallpaper() {
 	procSystemParamsInfo.Call(spiSetWall, 0, uintptr(unsafe.Pointer(&buf[0])), 2)
 }
 
-func wallAutoStart() bool {
-	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
-	if err != nil {
-		return false
-	}
-	defer k.Close()
-	_, _, err = k.GetStringValue(wallRunName)
-	return err == nil
-}
-
-func setWallAutoStart(on bool) { setRunKey(wallRunName, "--wallpaper", on) }
-
 // 主程式用：桌布模式開著嗎
 func wallRunning() bool {
 	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16(wallClass))), 0)
@@ -331,6 +322,9 @@ func runWallpaper() {
 			return
 		}
 	}
+	if hasArg(logonArg) && !logonAllowed() {
+		return
+	}
 	// 自動更新後重開時，舊的桌布程序還沒完全結束，最多等 10 秒讓它放掉互斥鎖
 	wait := 0
 	for _, a := range os.Args[1:] {
@@ -349,13 +343,20 @@ func runWallpaper() {
 		return
 	}
 	// 開機自動啟動時檔案總管可能還沒好，最多等 30 秒
-	for i := 0; i < 30; i++ {
+	for i := 0; i < 600; i++ {
 		if p, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16("Progman"))), 0); p != 0 {
 			break
 		}
-		time.Sleep(time.Second)
+		time.Sleep(50 * time.Millisecond)
 	}
 	resetWallLog()
+	logStart("桌布程式啟動")
+	go watchRunKey()
+	if trialPage != "" && !hasArg(logonArg) && inRunKey(wallRunName) {
+		setWallAutoStart(true) // 正式版有設開機自動開，試用版跟著設，才試得到開機速度
+	} else {
+		go keepWallTask()
+	}
 	v := wallView()
 	if v == nil {
 		return
@@ -373,6 +374,9 @@ func runWallpaper() {
 	darkBack(v)
 	if attachToDesktop(hwnd, placed) {
 		procShowWindow.Call(hwnd, swShowNoActive)
+		logStart("貼到桌面")
+	} else {
+		go attachSoon(v, hwnd)
 	}
 	kids := wallKids{}
 	defer kids.stop()
@@ -420,7 +424,7 @@ func runWallpaper() {
 		procDestroyMenu.Call(m)
 		switch cmd {
 		case cmdWallLoad:
-			v.Navigate(homeURL())
+			v.Navigate(wallURL())
 		case cmdWallAuto:
 			setWallAutoStart(!wallAutoStart())
 		case cmdWallPet:
@@ -464,7 +468,7 @@ func runWallpaper() {
 			swapIcon()
 			return 0
 		case msg == wmWallLoad:
-			v.Navigate(homeURL())
+			v.Navigate(wallURL())
 			return 0
 		case msg == wmWallQuit:
 			closing = true
@@ -514,6 +518,7 @@ func runWallpaper() {
 
 	_ = v.Bind("openExternal", func(u string) {})
 	bindDeskWall(v)
+	_ = v.Bind("zzWallReady", func() { logStart("工具出現") })
 	_ = v.Bind("zzMon", func(full bool) monSnap { return monRead(full) })
 	v.Init(wallScript)
 	v.Init(first)
@@ -532,7 +537,7 @@ func runWallpaper() {
 		})
 	}
 	followLook(v, restart)
-	load(v, homeURL())
+	load(v, wallURL())
 	autoUpdate(restart)
 	v.Run()
 	if !closing && time.Since(started) > time.Minute {
