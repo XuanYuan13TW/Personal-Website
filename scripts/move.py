@@ -10,6 +10,8 @@ for f in subprocess.run(["git", "-c", "core.quotepath=off", "ls-files", "*.html"
     if tag in s: continue
     bad += 1
     if "--check" in sys.argv: print("沒有", f); continue
+    if re.search(r'js/move\.js\?v=\w+', s):   # 已經有了，只換版本
+        open(f, "w", encoding="utf-8", newline="").write(re.sub(r'js/move\.js\?v=\w+', "js/move.js?v=" + V, s)); continue
     s = re.sub(r'[ \t]*<script src="[./]*js/move\.js[^>]*></script>\r?\n', "", s)
     t, n = re.subn(r'([ \t]*)(<meta charset=[^>]*>)([ \t]*\r?\n)?', lambda m: m[1] + m[2] + (m[3] or "\n") + m[1] + tag + (m[3] or "\n"), s, count=1, flags=re.I)
     if not n: print("找不到 charset", f); continue
