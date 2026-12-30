@@ -133,8 +133,10 @@
         if (!box || box.querySelector(".zz-data-warn")) return;
         var p = document.createElement("p");
         p.className = "zz-data-warn";
-        p.style.cssText = "max-width:640px;width:calc(100% - 24px);box-sizing:border-box;margin:.8rem auto;padding:.55rem .9rem;border:1px dashed rgba(245,222,179,.45);color:#F5DEB3;font-size:.85rem;line-height:1.6;text-align:center";
-        p.innerHTML = "⚠ 筆記、月曆備註、加油紀錄等資料只存在這個瀏覽器。清除瀏覽資料時勾選「Cookie 和其他網站資料」會一起刪掉且無法復原，只清「快取的圖片和檔案」不受影響。清理前請先到首頁「十三工具 → 💾 匯出設定」備份。";
+        p.style.cssText = "max-width:800px;width:calc(100% - 24px);box-sizing:border-box;margin:.8rem auto;padding:.55rem .9rem;border:1px dashed rgba(245,222,179,.45);color:#F5DEB3;font-size:.85rem;line-height:1.6;text-align:center";
+        p.innerHTML = ["⚠ 筆記、月曆備註、加油紀錄等資料只存在本地。",
+            "清除瀏覽資料時勾選「Cookie 和其他網站資料」會一起刪掉且無法復原，只清「快取的圖片和檔案」不受影響。",
+            "清理前請先到「十三工具 → 💾 匯出設定」備份。"].map(function (t) { return '<span style="display:block;text-wrap:balance">' + t + "</span>"; }).join("");
         box.appendChild(p);
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add); else add();

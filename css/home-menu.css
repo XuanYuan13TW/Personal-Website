@@ -43,6 +43,7 @@
 /* 手機橫放：主按鈕縮小，選單才不會跑出畫面 */
 @media (max-height: 480px) { .fab-dial .fab-main { width: 60px; height: 64px; } .fab-dial .fab-main .fab-txt { font-size: 14px; } .fab-dial .fab-reload { margin-right: 4px; } .fab-items { max-height: calc(100vh - 225px); } }
 footer { padding-bottom: 90px !important; }
+@media (max-width: 600px) { footer { padding-bottom: 150px !important; } }   /* 捲到底時，按鈕不蓋到頁尾警語 */
 button.note-fab { border: none; font: inherit; font-weight: 700; cursor: pointer; }
 /* 匯出／匯入設定檔 */
 .cfg-mask { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
