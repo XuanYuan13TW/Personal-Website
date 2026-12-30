@@ -125,6 +125,15 @@
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
 })();
 
+// 頁尾版權的年份自動換成今年，不用每年改。電腦時間錯得比 2026 早就不動
+(function () {
+    function set() {
+        var y = new Date().getFullYear();
+        if (y > 2026) document.querySelectorAll(".zz-year").forEach(function (el) { el.textContent = y; });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", set); else set();
+})();
+
 // 頁尾資料提醒（作者 2026-12-24 要求）：網頁版資料存在瀏覽器，清「Cookie 和網站資料」會一起刪掉
 (function () {
     if (window.__zzWallpaper || /ZhaiZhaiZai13App/.test(navigator.userAgent)) return;
@@ -133,8 +142,10 @@
         if (!box || box.querySelector(".zz-data-warn")) return;
         var p = document.createElement("p");
         p.className = "zz-data-warn";
-        p.style.cssText = "max-width:640px;width:calc(100% - 24px);box-sizing:border-box;margin:.8rem auto;padding:.55rem .9rem;border:1px dashed rgba(245,222,179,.45);color:#F5DEB3;font-size:.85rem;line-height:1.6;text-align:center";
-        p.innerHTML = "⚠ 筆記、月曆備註、加油紀錄等資料只存在這個瀏覽器。清除瀏覽資料時勾選「Cookie 和其他網站資料」會一起刪掉且無法復原，只清「快取的圖片和檔案」不受影響。清理前請先到首頁「十三工具 → 💾 匯出設定」備份。";
+        p.style.cssText = "max-width:800px;width:calc(100% - 24px);box-sizing:border-box;margin:.8rem auto;padding:.55rem .9rem;border:1px dashed rgba(245,222,179,.45);color:#F5DEB3;font-size:.85rem;line-height:1.6;text-align:center";
+        p.innerHTML = ["⚠ 筆記、月曆備註、加油紀錄等資料只存在本地。",
+            "清除瀏覽資料時勾選「Cookie 和其他網站資料」會一起刪掉且無法復原，只清「快取的圖片和檔案」不受影響。",
+            "清理前請先到「十三工具 → 💾 匯出設定」備份。"].map(function (t) { return '<span style="display:block;text-wrap:balance">' + t + "</span>"; }).join("");
         box.appendChild(p);
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add); else add();
