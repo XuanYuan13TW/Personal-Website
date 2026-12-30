@@ -33,6 +33,11 @@ const (
 	cmdWallLoad  = 201
 	cmdWallAuto  = 202
 	cmdWallClose = 203
+	cmdWallOpen  = 204 // 桌面精靈的選單用
+	cmdWallPet   = 205 // 開啟桌面精靈
+
+	wmWallLoad      = 0x8000 + 10 // WM_APP+10：桌面精靈的選單請桌布重新整理
+	widgetTrayClass = "ZhaiZhaiZai13Tray"
 )
 
 var (
@@ -301,6 +306,12 @@ func renewWallpaper() {
 	}
 }
 
+// 桌面精靈開著時，右下角只留它的圖示，選單合在一起。4.32 以前的桌面精靈選單沒有桌布的項目，也沒在標題寫版本
+func widgetHasIcon() bool {
+	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(utf16(widgetTrayClass))), 0)
+	return h != 0 && strings.HasPrefix(windowTitle(h), widgetTrayClass+" ")
+}
+
 func wallVersion(title string) int {
 	n, _ := strconv.Atoi(strings.TrimPrefix(title, wallClass+" "))
 	return n
@@ -374,7 +385,9 @@ func runWallpaper() {
 	t := &tray{}
 	hinst, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 	taskbarCreated, _, _ := procRegisterWinMsg.Call(uintptr(unsafe.Pointer(utf16("TaskbarCreated"))))
+	icon := false
 	addIcon := func() {
+		icon = true
 		ico, _, _ := procLoadImage.Call(hinst, 2, 1, 16, 16, 0)
 		t.nid.CbSize = uint32(unsafe.Sizeof(t.nid))
 		t.nid.HWnd = t.msgWnd
@@ -382,7 +395,7 @@ func runWallpaper() {
 		t.nid.UFlags = nifMessage | nifIcon | nifTip
 		t.nid.UCallbackMessage = wmTray
 		t.nid.HIcon = ico
-		copy(t.nid.SzTip[:], windows.StringToUTF16("宅十三助手 桌布模式"))
+		copy(t.nid.SzTip[:], windows.StringToUTF16(appTitle))
 		procShellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid)))
 	}
 	showMenu := func() {
@@ -395,8 +408,9 @@ func runWallpaper() {
 			auto = mfChecked
 		}
 		add(mfString, cmdWallLoad, "重新整理桌布")
-		add(mfString|auto, cmdWallAuto, "開機時自動開啟")
+		add(mfString|auto, cmdWallAuto, "開機時自動開啟桌布模式")
 		add(mfSeparator, 0, "")
+		add(mfString, cmdWallPet, "開啟桌面精靈")
 		add(mfString, cmdWallClose, "關閉桌布模式")
 		var pt struct{ X, Y int32 }
 		procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
@@ -409,10 +423,27 @@ func runWallpaper() {
 			v.Navigate(homeURL())
 		case cmdWallAuto:
 			setWallAutoStart(!wallAutoStart())
+		case cmdWallPet:
+			startWidgetProcess()
 		case cmdWallClose:
 			setWallAutoStart(false)
 			closing = true
 			v.Terminate()
+		}
+	}
+	// 桌面精靈開了就收起這個圖示，關了再放回來。連續兩次沒看到才放，精靈更新重開時才不會閃一下
+	missing := 0
+	swapIcon := func() {
+		if widgetHasIcon() {
+			missing = 0
+			if icon {
+				icon = false
+				procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
+			}
+			return
+		}
+		if missing++; !icon && missing >= 2 {
+			addIcon()
 		}
 	}
 	var opened time.Time
@@ -429,6 +460,12 @@ func runWallpaper() {
 				showMenu()
 			}
 			return 0
+		case msg == 0x0113: // WM_TIMER
+			swapIcon()
+			return 0
+		case msg == wmWallLoad:
+			v.Navigate(homeURL())
+			return 0
 		case msg == wmWallQuit:
 			closing = true
 			v.Terminate()
@@ -444,7 +481,9 @@ func runWallpaper() {
 			if ok, _, _ := procIsWindow.Call(hwnd); ok != 0 {
 				attachToDesktop(hwnd, wallAt.get())
 			}
-			addIcon()
+			if icon {
+				addIcon()
+			}
 			return 0
 		}
 		r, _, _ := procDefWindowProc.Call(h, msg, wp, lp)
@@ -454,7 +493,10 @@ func runWallpaper() {
 	wc.CbSize = uint32(unsafe.Sizeof(wc))
 	procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
 	t.msgWnd, _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16(wallClass))), uintptr(unsafe.Pointer(utf16(wallClass+" "+itoa(appVersion)))), 0, 0, 0, 0, 0, 0, 0, hinst, 0)
-	addIcon()
+	if !widgetHasIcon() {
+		addIcon()
+	}
+	procSetTimer.Call(t.msgWnd, 1, 2000, 0)
 	defer procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&t.nid)))
 
 	kids.keep(extra)
