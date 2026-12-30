@@ -1,0 +1,27 @@
+name: 桌布開機測試
+on: { push: { branches: [ci-net] } }
+permissions: { contents: read }
+jobs:
+  t:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 9
+    defaults: { run: { working-directory: desktop-app-src, shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: |
+          mkdir C:\zz | Out-Null
+          go build -ldflags "-H windowsgui" -o C:\zz\zzwall.exe .
+          go test -c -o C:\zz\t.exe .
+          icacls C:\zz /grant "Everyone:(OI)(CI)F" | Out-Null
+          $env:ZZ_EXE = "C:\zz\zzwall.exe"
+          $p = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid()) -AsPlainText -Force
+          New-LocalUser zzuser -Password $p | Out-Null
+          Add-LocalGroupMember -Group Users -Member zzuser -EA 0
+          $c = New-Object PSCredential("$env:COMPUTERNAME\zzuser", $p)
+          Set-Content C:\zz\u.cmd "set TEMP=C:\zz`r`nset TMP=C:\zz`r`nset ZZ_EXE=C:\zz\zzwall.exe`r`nC:\zz\t.exe -test.v -test.run TestUser > C:\zz\u.txt 2>&1"
+          Start-Process cmd.exe "/c C:\zz\u.cmd" -Credential $c -LoadUserProfile -WorkingDirectory C:\zz -Wait
+          Get-Content C:\zz\u.txt -Encoding utf8
+          C:\zz\t.exe "-test.v" "-test.run" TestAdmin
