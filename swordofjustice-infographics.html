@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>宅宅仔十三－逆水寒一圖流</title>
-    <link rel="stylesheet" href="styles.css?v=20261230b">
+    <link rel="stylesheet" href="styles.css?v=20261230c">
     <link rel="icon" href="images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="images/apple-touch-icon.png">
     <style>
         body {
@@ -312,6 +312,14 @@
         .game-jump.info-tags:last-of-type { margin-bottom: 2rem; }
         .info-tags a { -webkit-tap-highlight-color: transparent; }
         .info-tags a.active, .info-tags a.active:hover { background: #F5DEB3; border-color: #F5DEB3; color: #0b1420; font-weight: 700; }
+        .info-view { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #05080d; overflow: hidden; }
+        .info-view::backdrop { background: #05080d; }
+        .info-stage { width: 100%; height: 100%; overflow: auto; overscroll-behavior: contain; display: flex; }
+        .info-stage img { margin: auto; flex: none; max-width: 100%; max-height: 100%; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+        .info-stage.big img { max-width: none; max-height: none; cursor: zoom-out; }
+        .info-close { position: absolute; top: 12px; right: 12px; width: 48px; height: 48px; padding: 0; border: 1px solid #F5DEB3; background: rgba(3,11,19,0.85); color: #F5DEB3; font-size: 1.5rem; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .info-fail { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; color: #fff; }
+        .info-fail a { color: #F5DEB3; }
         .info-card-tags { margin-top: auto; font-size: 0.85rem; color: rgba(255,255,255,0.65); letter-spacing: 0.05em; }
     </style>
     <script src="js/theme.js?v=20261225f"></script>
@@ -390,6 +398,12 @@
                     a.href = "https://drive.google.com/file/d/" + it.id + "/view?usp=sharing";
                     a.dataset.keywords = "逆水寒 一圖流 " + it.title + " " + (it.date || "");
                     a.dataset.tags = it.tags.join(" ");
+                    a.onclick = e => {
+                        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                        e.preventDefault();
+                        history.pushState({ pic: it.id }, "", location.href);   // 按返回鍵是關掉大圖，不是離開這頁
+                        showPic();
+                    };
                     const th = document.createElement("div"); th.className = "video-thumb info-thumb";
                     const img = new Image(); img.alt = ""; img.loading = "lazy";
                     img.src = "https://drive.google.com/thumbnail?id=" + it.id + "&sz=w800";
@@ -418,6 +432,50 @@
                     document.getElementById("infoTags").append(nav);
                     return links;
                 });
+                // 看大圖：先放小圖，大圖載好再換上。點一下放大，再點一下縮回
+                const view = document.createElement("dialog"); view.className = "info-view";
+                view.innerHTML = '<div class="info-stage"><img alt=""></div><button type="button" class="info-close" aria-label="關閉">✕</button><p class="info-fail" hidden>大圖載入失敗，<a target="_blank" rel="noopener">到雲端看原圖</a></p>';
+                document.body.append(view);
+                const stage = view.querySelector(".info-stage"), pic = stage.firstChild, fail = view.querySelector(".info-fail");
+                function showPic() {
+                    const it = INFOGRAPHICS.find(x => history.state && x.id === history.state.pic);
+                    document.documentElement.style.overflow = it ? "hidden" : "";
+                    if (!it) { if (view.open) view.close(); pic.removeAttribute("src"); return; }
+                    const url = "https://drive.google.com/thumbnail?id=" + it.id + "&sz=w";
+                    fit(); fail.hidden = true;
+                    pic.alt = it.title; pic.src = url + 800;
+                    view.setAttribute("aria-label", it.title);
+                    const large = new Image();
+                    const still = () => view.open && history.state && history.state.pic === it.id;
+                    large.onload = () => { if (still()) pic.src = large.src; };
+                    large.onerror = () => { if (still()) { fail.querySelector("a").href = "https://drive.google.com/file/d/" + it.id + "/view?usp=sharing"; fail.hidden = false; } };
+                    large.src = url + 4000;
+                    if (!view.open) view.showModal();
+                }
+                function fit() { stage.classList.remove("big"); pic.style.width = pic.style.height = ""; }
+                pic.onclick = e => {
+                    if (stage.classList.contains("big")) return fit();
+                    const b = pic.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+                    const w = Math.max(b.width * 1.8, Math.min(pic.naturalWidth, b.width * 3));
+                    pic.style.width = w + "px"; pic.style.height = w * b.height / b.width + "px";
+                    stage.classList.add("big");
+                    stage.scrollTo(x * w - stage.clientWidth / 2, y * w * b.height / b.width - stage.clientHeight / 2);   // 點哪裡就放大哪裡
+                };
+                // 電腦用滑鼠拖著看，拖完那一下不算點擊
+                let drag = null;
+                stage.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) drag = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop, moved: false }; });
+                addEventListener("pointermove", e => {
+                    if (!drag || !(e.buttons & 1)) return;
+                    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) drag.moved = true;
+                    if (drag.moved) stage.scrollTo(drag.l - e.clientX + drag.x, drag.t - e.clientY + drag.y);
+                });
+                stage.addEventListener("click", e => { if (drag && drag.moved) e.stopPropagation(); else if (e.target === stage) history.back(); drag = null; }, true);
+                pic.ondragstart = () => false;
+                view.querySelector(".info-close").onclick = () => history.back();
+                view.addEventListener("cancel", e => { e.preventDefault(); history.back(); });
+                addEventListener("popstate", showPic);
+                if (history.state && history.state.pic) history.replaceState(null, "", location.href);   // 看大圖時重新整理，回到清單
+
                 // 照網址亮按鈕。每排選一個，再點一次取消，所以每顆按鈕的連結要跟著現在選的改
                 function pick() {
                     const want = location.hash.slice(1).split("-");
@@ -454,7 +512,7 @@
         </div>
     </footer>
 
-    <script src="js/site.js?v=20261230b"></script>
+    <script src="js/site.js?v=20261230c"></script>
     <script>
 
         function filterTools() {
