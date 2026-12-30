@@ -1,6 +1,6 @@
 """每一頁 <meta charset> 後面放 js/move.js（舊網址轉到 xuanyuan13.com）。新增頁面後再跑一次。--check 只檢查"""
 import re, subprocess, sys, os
-V = "20261230a"
+V = "20261230b"
 SKIP = {"scripts/nav.html", "audio-app-src/ui/index.html", "nishuihan-infographics.html", "trial.html"}
 bad = 0
 for f in subprocess.run(["git", "-c", "core.quotepath=off", "ls-files", "*.html"], capture_output=True, text=True).stdout.splitlines():

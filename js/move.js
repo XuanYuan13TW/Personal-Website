@@ -6,7 +6,6 @@
     var OLD = "https://xuanyuan13tw.github.io", DIR = "/Personal-Website", NEW = "https://xuanyuan13.com", TAG = "#zzmove=", DONE = "zzMovedIn";
     var root = document.documentElement;
     if (location.origin === OLD) {
-        return;   // 先讓新網址準備好再打開
         if (window.top !== window || window.ZZ13App || window.__zzWallpaper || (window.chrome && chrome.webview) || /ZhaiZhaiZai13App/.test(navigator.userAgent)) return;
         if (navigator.onLine === false || /[?&]stay\b/.test(location.search) || location.pathname.indexOf(DIR + "/") !== 0) return;
         var hash = location.hash;
