@@ -725,9 +725,9 @@ type tray struct {
 }
 
 func (t *tray) setTip(st widgetSettings) {
-	tip := "宅十三助手 桌面精靈"
+	tip := appTitle
 	if st.Locked {
-		tip += "（已鎖定：點不到，按右鍵解鎖）"
+		tip += "（桌面精靈已鎖定，按右鍵解鎖）"
 	}
 	copy(t.nid.SzTip[:], windows.StringToUTF16(tip))
 	t.nid.UFlags = nifMessage | nifIcon | nifTip
@@ -875,10 +875,24 @@ func runWidget() {
 			add(m, mfString, cmdShow, "顯示桌面精靈"+keyHint(hot.Show))
 		}
 		add(m, mfString, cmdHome, "回到右下角")
+		// 桌布模式是另一個程序，選單合在這裡，按了再傳過去
+		wall := wallHost() != 0
 		add(m, mfSeparator, 0, "")
-		add(m, mfString|chk(st.Auto), cmdAuto, "開機時自動開啟")
+		if wall {
+			add(m, mfString, cmdWallLoad, "重新整理桌布")
+			add(m, mfSeparator, 0, "")
+		}
+		add(m, mfString|chk(st.Auto), cmdAuto, "開機時自動開啟桌面精靈")
+		if wall {
+			add(m, mfString|chk(wallAutoStart()), cmdWallAuto, "開機時自動開啟桌布模式")
+		}
 		add(m, mfSeparator, 0, "")
 		add(m, mfString, cmdExit, "關閉桌面精靈")
+		if wall {
+			add(m, mfString, cmdWallClose, "關閉桌布模式")
+		} else {
+			add(m, mfString, cmdWallOpen, "開啟桌布模式")
+		}
 		var pt struct{ X, Y int32 }
 		procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
 		procSetForeground.Call(t.msgWnd)
@@ -905,6 +919,14 @@ func runWidget() {
 			pushSettings()
 		case cmd == cmdExit:
 			v.Terminate()
+		case cmd == cmdWallLoad:
+			procPostMessage.Call(wallHost(), wmWallLoad, 0, 0)
+		case cmd == cmdWallAuto:
+			setWallAutoStart(!wallAutoStart())
+		case cmd == cmdWallClose || cmd == cmdWallOpen:
+			if (wallHost() != 0) == (cmd == cmdWallClose) { // 選單開著時狀態變了就不動作
+				toggleWallpaper()
+			}
 		case cmd >= cmdOpacity+30 && cmd <= cmdOpacity+100:
 			st.Opacity = int(cmd - cmdOpacity)
 			update()
@@ -940,10 +962,10 @@ func runWidget() {
 		r, _, _ := procDefWindowProc.Call(h, msg, wp, lp)
 		return r
 	})
-	wc := wndClassEx{LpfnWndProc: wndProc, HInstance: hinst, LpszClassName: utf16("ZhaiZhaiZai13Tray")}
+	wc := wndClassEx{LpfnWndProc: wndProc, HInstance: hinst, LpszClassName: utf16(widgetTrayClass)}
 	wc.CbSize = uint32(unsafe.Sizeof(wc))
 	procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
-	t.msgWnd, _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16("ZhaiZhaiZai13Tray"))), uintptr(unsafe.Pointer(utf16("ZhaiZhaiZai13Tray"))), 0, 0, 0, 0, 0, 0, 0, hinst, 0)
+	t.msgWnd, _, _ = procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16(widgetTrayClass))), uintptr(unsafe.Pointer(utf16(widgetTrayClass+" "+itoa(appVersion)))), 0, 0, 0, 0, 0, 0, 0, hinst, 0)
 	hot.register(t.msgWnd)
 	defer hot.release(t.msgWnd)
 	addIcon()
