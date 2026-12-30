@@ -170,6 +170,13 @@
     try { id = localStorage.getItem(KEY) || "bluegold"; } catch (e) { }
     if (!THEMES[id]) id = "bluegold";
     var T = THEMES[id];
+    // 告訴瀏覽器這一頁本來就是深色（或淺色）設計，手機的深色模式才不會再把顏色壓暗一次（作者 2026-12-30 三星瀏覽器變黑）
+    (function () {
+        var cs = T.light ? "only light" : "dark", m = document.querySelector('meta[name="color-scheme"]') || document.createElement("meta");
+        m.name = "color-scheme"; m.content = cs;
+        if (!m.parentNode) document.head.appendChild(m);
+        document.documentElement.style.colorScheme = cs;
+    })();
     window.ZZTheme = { themes: THEMES, current: id, set: function (k) { window.ZZSwitch.go(function () { try { localStorage.setItem(KEY, k); } catch (e) { } location.reload(); }); } };
     // 換了配色再按上一頁：瀏覽器拿出的是舊畫面，配色不同就重新載入
     window.addEventListener("pageshow", function (e) {
