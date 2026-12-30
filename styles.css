@@ -753,3 +753,8 @@ width: 100%;    /* 讓標題占滿整行 */
     font-size: 1.1rem; font-weight: 700; z-index: 9000; transition: opacity 0.25s, transform 0.25s; width: max-content; max-width: 86vw; text-align: center; line-height: 1.5;
 }
 .zz-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+
+/* 左上角標誌的消散動畫，方塊在 js/site.js 畫 */
+.logo-container { position: relative; }
+.logo-bits { position: absolute; max-width: none; pointer-events: none; z-index: 5; }
+.logo-gone img, .logo-gone .logo { opacity: 0 !important; }

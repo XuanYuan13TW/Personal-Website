@@ -74,6 +74,78 @@ window.zzBurst = function (from, items, box) {
     });
 })();
 
+// 滑鼠移到左上角的標誌和「宅宅仔十三」，化成電子方塊由左到右消散，移開再組回來。只在播的那一秒畫，平常不耗電
+(function () {
+    const box = document.querySelector(".logo-container"), img = box && box.querySelector("img"), h1 = box && box.querySelector(".logo");
+    if (!img || !h1 || window.__zzWallpaper || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const STEP = 2, TIME = 1000, PAD = [12, 20, 130, 60];   // 方塊大小、毫秒、四周多畫的範圍（左上右下）
+    let canvas, ctx, bits, W, H, at = 0, dir = 0, last = 0, timer;
+
+    // 把標誌和文字照原樣畫一次，每 2 點取一格顏色
+    function build() {
+        const o = box.getBoundingClientRect(), a = img.getBoundingClientRect(), b = h1.getBoundingClientRect(), cs = getComputedStyle(h1);
+        W = Math.ceil(b.right - a.left) + PAD[0] + PAD[2];
+        H = Math.ceil(Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top)) + PAD[1] + PAD[3];
+        const x0 = a.left - PAD[0], y0 = Math.min(a.top, b.top) - PAD[1];
+        const src = document.createElement("canvas"); src.width = W; src.height = H;
+        const g = src.getContext("2d", { willReadFrequently: true });
+        g.drawImage(img, a.left - x0, a.top - y0, a.width, a.height);
+        g.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+        if ("letterSpacing" in g) g.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
+        g.fillStyle = cs.color;
+        const m = g.measureText(h1.textContent);
+        g.fillText(h1.textContent, b.left - x0 + parseFloat(cs.paddingLeft), (b.top + b.bottom) / 2 - y0 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
+        const d = g.getImageData(0, 0, W, H).data;
+        bits = [];
+        for (let y = 0; y < H; y += STEP) for (let x = 0; x < W; x += STEP) {
+            const i = (y * W + x) * 4;
+            if (d[i + 3] < 90) continue;
+            bits.push({ x, y, wait: x / W * 0.45 + Math.random() * 0.2, dx: 15 + Math.random() * 95, dy: (Math.random() - 0.4) * 60,
+                c: `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`, glow: Math.random() < 0.35 });
+        }
+        if (!canvas) {
+            canvas = document.createElement("canvas"); canvas.className = "logo-bits"; canvas.setAttribute("aria-hidden", "true");
+            box.append(canvas); ctx = canvas.getContext("2d");
+        }
+        const r = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = W * r; canvas.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0);
+        canvas.style.cssText = `left:${x0 - o.left - box.clientLeft}px;top:${y0 - o.top - box.clientTop}px;width:${W}px;height:${H}px`;
+    }
+    function draw() {
+        ctx.clearRect(0, 0, W, H);
+        for (const b of bits) {
+            const k = Math.min(1, Math.max(0, (at - b.wait) / 0.35));
+            if (k === 1) continue;
+            ctx.globalAlpha = 1 - k * k;
+            ctx.fillStyle = k > 0.05 && b.glow ? "#7DF9FF" : b.c;
+            // 位置對齊格子，看起來是一格一格跳的
+            ctx.fillRect(b.x + Math.round(b.dx * k * k / STEP) * STEP, b.y + Math.round(b.dy * k * k / STEP) * STEP, STEP, STEP);
+        }
+    }
+    function frame(t) {
+        at = Math.min(1, Math.max(0, at + dir * Math.min(t - last, 50) / TIME));
+        last = t;
+        if (at === 0 && dir < 0) { dir = 0; ctx.clearRect(0, 0, W, H); box.classList.remove("logo-gone"); return; }
+        draw();
+        if (at === 1 && dir > 0) { dir = 0; return; }
+        requestAnimationFrame(frame);
+    }
+    function go(d) {
+        if (d < 0 && !box.classList.contains("logo-gone")) return;
+        if (d > 0 && !box.classList.contains("logo-gone")) {
+            if (!img.complete || !img.naturalWidth) return;
+            build(); at = 0; draw(); box.classList.add("logo-gone");
+        }
+        const idle = dir === 0;
+        dir = d;
+        if (idle) { last = performance.now(); requestAnimationFrame(frame); }
+    }
+    [img, h1].forEach(el => {
+        el.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { clearTimeout(timer); go(1); } });
+        el.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { clearTimeout(timer); timer = setTimeout(go, 120, -1); } });   // 從圖移到字中間有縫，等一下才組回來
+    });
+})();
+
 // 漂浮圓圈背景：畫在 #bgCanvas，範圍是 heroSelector 那一區
 function initFloatingBg(heroSelector, opts) {
     const o = Object.assign({ count: 50, maxSize: 40, speed: 1.5, alpha: 0.5 }, opts);
