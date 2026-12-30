@@ -1,7 +1,7 @@
 // 匯出／匯入設定檔：把這個裝置存在本機的資料（月曆備註、筆記、月經日記、配色、動畫、鈴聲、各工具設定，App 再加鬧鐘）打包成一個 txt
 (function () {
     const $ = id => document.getElementById(id), APP = window.ZZ13App;
-    const SKIP = ["fx-twd", "zzTimer", "zzSwLaps", "zzAlarmKeep"];   // 匯率快取、正在跑的計時，不用帶。zzAlarmKeep 另外處理
+    const SKIP = ["fx-twd", "zzTimer", "zzSwLaps", "zzAlarmKeep", "zzMovedIn", "zzSamsungTip"];   // 匯率快取、正在跑的計時，不用帶。zzAlarmKeep 另外處理
     const LABEL = { zzCalNotes: "月曆備註", zzNotes: "隨手筆記", zzPeriod: "月經日記", zzFuel: "記錄加油", zzWidgetTools: "桌面精靈快捷欄", zzCalc: "計算機", zzTheme: "配色", zzStyle: "風格", zzAnim: "首頁動畫", zzSlogan: "首頁標語", zzWallCfg: "桌布模式", zzCdSound: "倒數鈴聲", wxCounty: "天氣地點", wxTown: "天氣地點", "bill-splitter-v1": "分帳", "bill-quick": "分帳", "bill-tab": "分帳", "lucky-wheel-v1": "抽籤轉盤", zzNetCmp: "網路檢測", zzFavTools: "工具置頂", solidWp: "純色桌布", solidWpRecent: "純色桌布" };
     const p2 = n => String(n).padStart(2, "0");
     const parse = t => { try { return JSON.parse(t) || {}; } catch (e) { return {}; } };

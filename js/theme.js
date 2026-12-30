@@ -151,6 +151,30 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add); else add();
 })();
 
+// 三星瀏覽器的深色模式會把網站再壓暗一次，網站擋不掉，只能教使用者關（作者 2026-12-30 要求，兩個做法都寫）。按「知道了」就不再出現
+(function () {
+    var KEY = "zzSamsungTip";
+    if (!/SamsungBrowser/.test(navigator.userAgent) || /ZhaiZhaiZai13App/.test(navigator.userAgent) || window.top !== window) return;
+    try { if (localStorage.getItem(KEY)) return; } catch (e) { return; }
+    function add() {
+        var d = document.createElement("div");
+        d.className = "zz-samsung-tip"; d.setAttribute("role", "region"); d.setAttribute("aria-label", "三星瀏覽器顏色提示");
+        d.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:950;max-width:560px;max-height:calc(100vh - 24px);overflow:auto;margin:0 auto;box-sizing:border-box;padding:1rem 1.1rem;background:#0a1628;color:#fff;border:2px solid #F5DEB3;font-size:1rem;line-height:1.65;text-align:left";
+        d.innerHTML = '<div style="color:#F5DEB3;font-weight:700;font-size:1.1rem">畫面看起來太暗嗎？</div>' +
+            '<div>三星瀏覽器的深色模式會把網站再壓暗一次。選一個做法就好：</div>' +
+            '<div style="margin-top:.5rem"><b style="color:#F5DEB3">做法一</b>　點右下角選單 →「設定」→「實驗室」（有的版本在「實用功能」裡），打開「使用網站深色主題」，再重新整理。</div>' +
+            '<div style="margin-top:.5rem"><b style="color:#F5DEB3">做法二</b>　點右下角選單，選「淺色模式」。</div>' +
+            '<div style="font-size:.88rem;margin-top:.5rem;color:rgba(255,255,255,.75)">每個版本的選項名稱會有點不同。</div>' +
+            '<button type="button" style="display:block;width:100%;min-height:44px;margin-top:.7rem;border:0;background:#F5DEB3;color:#0D1B2A;font:inherit;font-weight:700;cursor:pointer">知道了，不再顯示</button>';
+        d.querySelector("button").addEventListener("click", function () {
+            try { localStorage.setItem(KEY, "1"); } catch (e) { }
+            d.remove();
+        });
+        document.documentElement.appendChild(d);   // body 進場時會移動，放外面才會固定在畫面下方
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add); else add();
+})();
+
 // 全站配色切換：藍金（原本）、白金、黑金、粉黑、綠白、黑紅
 // 做法：網站原本的顏色都寫死在 CSS 裡，這裡在載入後把「原本的配色」逐一換成所選配色，
 // 不用改動每一頁的樣式。選擇存在 localStorage，全站共用。
@@ -170,6 +194,13 @@
     try { id = localStorage.getItem(KEY) || "bluegold"; } catch (e) { }
     if (!THEMES[id]) id = "bluegold";
     var T = THEMES[id];
+    // 告訴瀏覽器這一頁本來就是深色（或淺色）設計，手機的深色模式才不會再把顏色壓暗一次（作者 2026-12-30 三星瀏覽器變黑）
+    (function () {
+        var cs = T.light ? "only light" : "dark", m = document.querySelector('meta[name="color-scheme"]') || document.createElement("meta");
+        m.name = "color-scheme"; m.content = cs;
+        if (!m.parentNode) document.head.appendChild(m);
+        document.documentElement.style.colorScheme = cs;
+    })();
     window.ZZTheme = { themes: THEMES, current: id, set: function (k) { window.ZZSwitch.go(function () { try { localStorage.setItem(KEY, k); } catch (e) { } location.reload(); }); } };
     // 換了配色再按上一頁：瀏覽器拿出的是舊畫面，配色不同就重新載入
     window.addEventListener("pageshow", function (e) {
