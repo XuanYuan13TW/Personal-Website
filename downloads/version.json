@@ -1,10 +1,10 @@
 {
   "windows": {
-    "version": 61,
-    "name": "測試版 4.33",
+    "version": 62,
+    "name": "測試版 4.34",
     "url": "downloads/%E5%AE%85%E5%8D%81%E4%B8%89%E5%8A%A9%E6%89%8B.exe",
-    "sha256": "e50e81b76003466580d1fabee074c6440746dd6371bd5bd8552906e2c011d8c4",
-    "notes": "桌面精靈和桌布模式合成一個右下角圖示"
+    "sha256": "e84f0ec5a55490712af374ecace8d14bf76a148cc55be29c7fdac34519903389",
+    "notes": "開機後桌布更快出現"
   },
   "android": {
     "versionCode": 85,
