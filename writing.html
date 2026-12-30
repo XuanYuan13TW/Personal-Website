@@ -109,5 +109,31 @@
     <script src="js/site.js?v=20261230b"></script>
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>
+    <!-- 十三工具：由 scripts/fab.py 從首頁產生，不要直接改這裡 -->
+    <link rel="stylesheet" href="css/home-menu.css?v=20261230b">
+    <div class="fab-dial" id="fabDial">
+        <div class="fab-items" id="fabItems">
+            <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="開啟藍牙+導航"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">開啟藍牙+導航</b></button>
+            <button type="button" class="note-fab drive-fab" id="navFab" aria-label="只開導航"><span aria-hidden="true">🧭</span>只開導航</button>
+            <button type="button" class="note-fab drive-fab" id="btFab" aria-label="只開藍牙"><span aria-hidden="true">🎧</span>只開藍牙</button>
+            <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
+            <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+            <a href="tools/calculator/index.html" class="note-fab" aria-label="計算機"><span aria-hidden="true">🧮</span>計算機</a>
+            <a href="tools/fuel/index.html" class="note-fab" aria-label="記錄加油"><span aria-hidden="true">⛽</span>記錄加油</a>
+            <a href="tools/net-check/index.html" class="note-fab" aria-label="網路檢測"><span aria-hidden="true">📶</span>網路檢測</a>
+            <a href="tools/app-time/index.html" class="note-fab exe-fab" hidden aria-label="程式使用時間"><span aria-hidden="true">🖥️</span>程式使用時間</a>
+            <a href="tools/pc-monitor/index.html" class="note-fab exe-fab" hidden aria-label="電腦監控"><span aria-hidden="true">🌡️</span>電腦監控</a>
+            <a href="tools/shutdown-timer/index.html" class="note-fab exe-fab" hidden aria-label="倒數關機"><span aria-hidden="true">🔌</span>倒數關機</a>
+            <a href="feedback.html" class="note-fab" aria-label="意見回饋"><span aria-hidden="true">💬</span>意見回饋</a>
+            <a href="index.html#export" class="note-fab" aria-label="匯出／匯入設定檔"><span aria-hidden="true">💾</span>匯出設定</a>
+            <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
+        </div>
+        <button type="button" class="fab-reload" id="reloadFab" hidden aria-label="重新整理並檢查更新" title="重新整理並檢查更新"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        <button type="button" class="fab-main" id="fabMain" aria-label="展開十三工具" aria-expanded="false" aria-controls="fabItems"><span class="fab-txt" aria-hidden="true">十三<br>工具</span><span class="fab-x" aria-hidden="true">✕</span></button>
+    </div>
+    <script src="js/home/tools-menu.js?v=20261230b"></script>
+    <script src="js/home/app-buttons.js?v=20261230b"></script>
+    <script src="js/home/drive-buttons.js?v=20261230b"></script>
+    <!-- 十三工具結束 -->
 </body>
 </html>
