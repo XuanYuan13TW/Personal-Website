@@ -125,6 +125,15 @@
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
 })();
 
+// 頁尾版權的年份自動換成今年，不用每年改。電腦時間錯得比 2026 早就不動
+(function () {
+    function set() {
+        var y = new Date().getFullYear();
+        if (y > 2026) document.querySelectorAll(".zz-year").forEach(function (el) { el.textContent = y; });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", set); else set();
+})();
+
 // 頁尾資料提醒（作者 2026-12-24 要求）：網頁版資料存在瀏覽器，清「Cookie 和網站資料」會一起刪掉
 (function () {
     if (window.__zzWallpaper || /ZhaiZhaiZai13App/.test(navigator.userAgent)) return;
