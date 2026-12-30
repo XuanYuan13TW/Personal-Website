@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+.gitattributes
+.wrangler
+.assetsignore
+node_modules
+wrangler.jsonc
+README.md
+android-app-src
+audio-app-src
+desktop-app-src
+feedback-apps-script
+build
+scripts
+tests
+*.py

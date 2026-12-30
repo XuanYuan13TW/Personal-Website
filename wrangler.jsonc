@@ -1,0 +1,10 @@
+{
+  // Cloudflare 用這個檔把網站放上 xuanyuan13.com（只放靜態檔案，不跑程式，讀取次數不計費）
+  "name": "personal-website",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}
