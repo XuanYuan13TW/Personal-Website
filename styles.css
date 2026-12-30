@@ -71,8 +71,7 @@ html, body {
     display: inline-flex;
     align-items: center;
     height: 32px;
-    padding-bottom: 0;
-    padding-right: 10px;
+    padding: 0 5px;   /* 左右一樣，底線才會在文字正中間 */
     font-family: inherit;
     font-size: 1rem;
     font-weight: 500;
@@ -82,9 +81,7 @@ html, body {
 .nav-links a.active {
     color: #F5DEB3;
     border-bottom: 3px solid #F5DEB3;
-    display: inline-flex;
-    align-items: center;
-    padding-bottom: 0;
+    margin-bottom: -3px;   /* 底線不佔高度，文字才跟其他選項同高 */
 }
 
 /* 新增這一條，讓 logo 的顏色不受影響 */
@@ -96,13 +93,13 @@ html, body {
 /* 導覽列下拉選單 */
 .nav-parent {
     background: none; border: none; cursor: pointer; color: white;
-    display: inline-flex; align-items: center; gap: 0.25rem; height: 32px; padding: 0 10px 0 0;
+    display: inline-flex; align-items: center; gap: 0.25rem; height: 32px; padding: 0 5px;
     font: inherit; font-size: 1rem; font-weight: 500; letter-spacing: 0.02em;
 }
 .nav-parent .caret { font-size: 0.7rem; opacity: 0.7; transition: transform 0.2s; }
 .nav-parent.active { color: #F5DEB3; box-shadow: inset 0 -3px 0 #F5DEB3; }
 .nav-sub {
-    list-style: none; margin: 0; padding: 0.4rem; position: absolute; top: 100%; left: -0.6rem; min-width: 8.5rem;
+    list-style: none; margin: 0; padding: 0.4rem; position: absolute; top: 100%; left: calc(5px - 0.6rem); min-width: 8.5rem;
     background: rgba(4, 9, 15, 0.97); border: 1px solid rgba(245, 222, 179, 0.2); border-radius: 10px;
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); display: none; z-index: 1002;
 }
