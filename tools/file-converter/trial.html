@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <script src="../../js/move.js?v=20261230b"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>試用版 轉換壓縮 — 宅宅仔十三</title>
+  <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
+  <link rel="stylesheet" href="../tool-base.css">
+  <link rel="stylesheet" href="convert.css?v=20261231k">
+  <script src="../../js/theme.js?v=20261231k"></script>
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../../toolkit.html">← 返回十三工具包</a>
+    <a href="../../index.html">← 返回主站</a>
+  </nav>
+  <main class="wide">
+    <h1>轉換壓縮（試用版）</h1>
+    <p class="muted">檔案只在你的裝置上處理，不會上傳到任何地方。</p>
+
+    <div class="tabs" id="tabs" role="tablist" aria-label="選擇功能">
+      <button type="button" role="tab" data-tab="doc">📄 文件轉換</button>
+      <button type="button" role="tab" data-tab="audio">🎵 音檔轉換</button>
+      <button type="button" role="tab" data-tab="video">🎬 影片轉換</button>
+      <button type="button" role="tab" data-tab="audio-zip">🎧 音檔壓縮</button>
+      <button type="button" role="tab" data-tab="video-zip">📼 影片壓縮</button>
+      <button type="button" role="tab" data-tab="doc-zip">🗜️ PDF．圖片壓縮</button>
+    </div>
+
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇檔案">
+      <b id="dropTitle"></b>
+      <span class="muted small" id="dropSay"></span>
+    </div>
+    <input type="file" id="file" aria-label="選擇檔案" multiple hidden>
+
+    <div class="opts" id="opts"></div>
+    <label class="mem"><input type="checkbox" id="mem"> 記住這次的選擇</label>
+
+    <div class="actions">
+      <button class="btn primary" id="run" type="button" disabled>開始</button>
+      <button class="btn" id="stop" type="button" hidden>停止</button>
+      <button class="btn" id="dlAll" type="button" hidden>全部下載（ZIP）</button>
+      <button class="btn" id="clear" type="button" hidden>清空</button>
+      <span class="small" id="msg" role="status" aria-live="polite"></span>
+    </div>
+
+    <div class="files" id="files"></div>
+    <section id="outBox" hidden>
+      <h2>完成的檔案</h2>
+      <div class="files" id="outs"></div>
+    </section>
+
+    <section class="small muted" id="help"></section>
+    <p class="small muted lic">使用的元件：<a href="https://ffmpeg.org" target="_blank" rel="noopener">FFmpeg</a>（GPL，<a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank" rel="noopener">原始碼</a>）、Mediabunny、PDF.js、pdf-lib、UPNG、SheetJS 等，<a href="vendor/授權.txt">授權說明</a></p>
+  </main>
+  <div id="stage" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="../../js/app-bridge.js?v=20261225a"></script>
+  <script src="../../js/ask.js?v=20261225b"></script>
+  <script src="docs-trial.js?v=20261231m"></script>
+  <script src="media-trial.js?v=20261231m"></script>
+  <script src="compress.js?v=20261231k"></script>
+  <script src="app-trial.js?v=20261231m"></script>
+  <script src="../../js/back-to-top.js"></script>
+</body>
+</html>
