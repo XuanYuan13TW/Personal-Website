@@ -39,6 +39,7 @@
 | 共用的 CSS 或 JS | 改完跑 `python3 scripts/bump.py 版本號 檔案`，不然使用者會看到舊的 |
 | 一般風格的背景圖形、卡片框線 | 改 `scripts/shape_css.py` 再跑一次，不要直接改 `css/shape.css` |
 | 農曆 | 表格由 `scripts/lunar_table.js` 產生，`js/lunar.js` 和手機版 `Lunar.java` 各一份，要一起改 |
+| 檔案轉換的元件 | `tools/file-converter/vendor/`，授權在裡面的 `授權.txt`。換 FFmpeg 要用 gzip 壓成 `ffmpeg-core.bin`，Cloudflare 單檔上限 25 MB |
 
 ## 要知道的規則
 

@@ -327,6 +327,7 @@ func runMain() {
 	_ = v.Bind("zzNetElevate", func() bool { return netElevate() })
 	_ = v.Bind("zzMon", func(full bool) monSnap { return monRead(full) })
 	_ = v.Bind("zzFans", liveFans)
+	bindOffice(v)
 	_ = v.Bind("zzCpuTemp", func(on bool) bool { return cpuTempSwitch(on) })
 	_ = v.Bind("zzCheckUpdate", func() {
 		manualUpdate(func(msg string) {

@@ -1,0 +1,15 @@
+檔案轉換工具用到的元件和授權
+
+FFmpeg（@ffmpeg/core 0.13.0）        GPL-2.0-or-later   全文在 media/ffmpeg-LICENSE.txt
+  原始碼：https://github.com/ffmpegwasm/ffmpeg.wasm 和 https://ffmpeg.org
+  ffmpeg-core.bin 是原版 ffmpeg-core.wasm 用 gzip 壓小，內容沒有修改
+Mediabunny 1.66.8                     MPL-2.0            全文在 media/mediabunny-LICENSE.txt
+  原始碼：https://github.com/Vanilagy/mediabunny
+PDF.js                                Apache-2.0         https://github.com/mozilla/pdf.js
+  標準字型的授權在 pdf/standard_fonts/
+docx-preview                          Apache-2.0         https://github.com/VolodymyrBaydalka/docxjs
+SheetJS 0.18.5                        Apache-2.0         https://sheetjs.com
+Mammoth                               BSD-2-Clause       https://github.com/mwilliamson/mammoth.js
+JSZip 3.10.1                          MIT                https://github.com/Stuk/jszip
+jsPDF 2.5.1                           MIT                https://github.com/parallax/jsPDF
+html2canvas 1.4.1                     MIT                https://html2canvas.hertzen.com

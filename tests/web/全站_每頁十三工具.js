@@ -34,7 +34,7 @@ const want0 = [...fs.readFileSync(path.join(root, "index.html"), "utf8").match(/
       await p.click("#fabMain");
       await p.waitForTimeout(700);
       const r = await p.$$eval("#fabItems .note-fab", (a) => a.filter((x) => x.offsetWidth).map((x) => { const q = x.getBoundingClientRect(); return { t: x.getAttribute("aria-label"), href: x.getAttribute("href"), ok: q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight && x.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)) }; }));
-      const want = { app: 11, exe: 10, "": 7 }[kind];
+      const want = { app: 12, exe: 11, "": 8 }[kind];
       if (r.length !== want || r.some((x) => !x.ok)) no(at, "選項不對", r.length, r.filter((x) => !x.ok).map((x) => x.t).join());
       for (const x of r) if (x.href && !fs.existsSync(path.join(root, x.href.split("#")[0]))) no(at, "連結不存在", x.href);
       if ((await p.isVisible("#reloadFab")) !== !!kind) no(at, "重新整理按鈕");

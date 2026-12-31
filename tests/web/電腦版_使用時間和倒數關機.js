@@ -265,7 +265,7 @@ const { chromium } = require("playwright");
         ok(
           "高 " + h + " 選單在畫面內、沒重疊",
           [r.length, Math.min(...r.map((x) => x[0])) >= 0, over],
-          [10, true, false],
+          [11, true, false],
         );
         if (h === 620) await S(8);
       }

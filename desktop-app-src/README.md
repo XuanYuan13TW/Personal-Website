@@ -12,6 +12,7 @@ Windows 桌面程式，開啟後直接載入 https://xuanyuan13tw.github.io/Pers
 - `--off-timer`：倒數關機（shutdown.go、offstep.go），沒有視窗，倒數完或取消就結束
 - 電腦監控（hwmon.go、hwparse.go、hwconf.go）：網頁叫 `zzMon` 才開始讀佔用、溫度和型號，每 3 秒一次，10 秒沒人要就停，不用系統管理員
 - CPU 溫度和主機板風扇轉速（cputemp.go、superio.go，筆電是 laptopfan.go）：使用者在電腦監控頁按「開啟 CPU 溫度和風扇轉速」才會裝 PawnIO 驅動。`--cpu-temp-setup=`、`--cpu-temp-remove` 是安裝和移除，`--cpu-temp` 是排程工作叫起來讀溫度的小程式，放在 Program Files\ZhaiZhaiZai13。模組檔的來源和授權看 pawnio/README.md
+- 檔案轉換（office.go）：網頁叫 `zzOfficePdf`，用 PowerShell 請電腦裡的 Word、Excel 轉成 PDF，巨集關掉，兩分鐘沒好就放棄
 
 建置（在 Linux 或 Windows 都行）：
 

@@ -8,6 +8,7 @@
     ["scan", "📷", "QR掃描", "tools/qr-code/index.html#scan"],
     ["notes", "📝", "隨手筆記", "tools/quick-notes/index.html"],
     ["calc", "🧮", "計算機", "tools/calculator/index.html"],
+    ["fileconv", "🔁", "檔案轉換", "tools/file-converter/index.html"],
     ["fuel", "⛽", "記錄加油", "tools/fuel/index.html"],
     ["net", "📶", "網路檢測", "tools/net-check/index.html"],
     ["apptime", "🖥️", "使用時間", "tools/app-time/index.html"],
@@ -26,7 +27,7 @@
     ["chart", "🌈", "色碼表", "tools/color-chart/index.html"],
     ["solid", "🖼️", "純色桌布", "tools/solid-wallpaper/index.html"],
     ["wheel", "🎡", "抽籤轉盤", "tools/lucky-wheel/index.html"],
-  ], TOOLS = 9;
+  ], TOOLS = 10;
   const find = k => ITEMS.find(i => i[0] === k);
   function read() {
     let a; try { a = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }

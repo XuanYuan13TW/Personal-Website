@@ -33,6 +33,19 @@
     .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 16px; }
     .bg-pick { display: flex; align-items: center; gap: .5rem; }
     .bg-pick input[type=color] { width: 46px; height: 36px; padding: 2px; }
+    .file.now { border-color: var(--accent); }
+    .file img { cursor: pointer; }
+    .pv { margin-top: 18px; }
+    .pv-box { position: relative; overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: 12px; background: repeating-conic-gradient(#2a3442 0 25%, #1b2532 0 50%) 0 0 / 20px 20px; text-align: center; }
+    .pv-in { position: relative; display: inline-block; vertical-align: top; max-width: 100%; touch-action: pan-y; cursor: ew-resize; }
+    .pv-in img { display: block; max-width: 100%; max-height: 60vh; user-select: none; -webkit-user-drag: none; }
+    .pv-box.real .pv-in, .pv-box.real .pv-in img { max-width: none; max-height: none; }
+    .pv-in #pvOld { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .pv-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #F5DEB3; box-shadow: 0 0 4px #000; pointer-events: none; }
+    .pv-tag { position: absolute; top: 8px; padding: .1rem .5rem; background: rgba(6,14,26,.8); color: var(--accent); font-size: .75rem; pointer-events: none; }
+    .pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 8px; }
+    .pv-bar input[type=range] { flex: 1 1 160px; padding: 0; accent-color: #F5DEB3; }
+    #pvSay { flex: 1 1 100%; } #pvSay .down { color: #9fe3b8; } #pvSay .up { color: #ff8a80; }
   </style>
     <script src="../../js/theme.js?v=20261230g"></script>
 </head>
@@ -43,7 +56,7 @@
   </nav>
   <main class="wide">
     <h1>圖片壓縮．改尺寸</h1>
-    <p class="muted">單張或多張都行。圖片只在你的瀏覽器裡處理，不會上傳到任何地方。</p>
+    <p class="muted">單張或多張都行，改設定馬上看得到效果。圖片只在你的瀏覽器裡處理，不會上傳到任何地方。</p>
 
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇圖片">
       <b>點這裡選圖片，或直接把圖片拖進來</b>
@@ -95,6 +108,16 @@
       </div>
     </div>
 
+    <div class="pv" id="pv" hidden>
+      <h2>預覽：<span id="pvName" style="overflow-wrap:anywhere"></span></h2>
+      <div class="pv-box" id="pvBox"><div class="pv-in" id="pvIn"><img id="pvNew" alt="壓縮後的樣子" draggable="false"><img id="pvOld" alt="壓縮前的樣子" draggable="false"><span class="pv-line" id="pvLine"></span><span class="pv-tag" style="left:8px">壓縮前</span><span class="pv-tag" style="right:8px">壓縮後</span></div></div>
+      <div class="pv-bar">
+        <input type="range" id="pvAt" min="0" max="100" value="50" aria-label="左右拉，比較壓縮前後">
+        <button class="btn small" id="pvReal" type="button" aria-pressed="false">放大到實際大小</button>
+        <span class="muted small" id="pvSay" role="status"></span>
+      </div>
+    </div>
+
     <div class="actions">
       <button class="btn primary" id="run" type="button" disabled>開始處理</button>
       <button class="btn" id="dlAll" type="button" hidden>全部下載（ZIP）</button>
@@ -108,7 +131,7 @@
     const PRESETS = [["2560×1440", 2560, 1440], ["1920×1080", 1920, 1080], ["1280×720", 1280, 720], ["1080×1080 方形", 1080, 1080], ["1080×1920 直式", 1080, 1920], ["1280×720 YT 縮圖", 1280, 720], ["2560×429 橫幅", 2560, 429], ["800×800", 800, 800]];
     PRESETS.forEach(([t, w, h]) => {
       const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: t });
-      b.onclick = () => { $("w").value = w; $("h").value = h; };
+      b.onclick = () => { $("w").value = w; $("h").value = h; preview(); };
       $("presets").append(b);
     });
     let items = []; // {file, url, out:{blob,w,h,name}}
@@ -130,7 +153,7 @@
 
     function addFiles(list) {
       [...list].filter(f => f.type.startsWith("image/")).forEach(file => items.push({ file, url: URL.createObjectURL(file) }));
-      renderList(); syncUI();
+      renderList(); syncUI(); preview();
     }
     $("drop").onclick = () => $("file").click();
     $("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
@@ -139,13 +162,16 @@
     ["dragleave", "drop"].forEach(t => $("drop").addEventListener(t, e => { e.preventDefault(); $("drop").classList.remove("over"); }));
     $("drop").addEventListener("drop", e => addFiles(e.dataTransfer.files));
     window.addEventListener("paste", e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) addFiles(fs); });
-    $("clear").onclick = () => { items.forEach(i => URL.revokeObjectURL(i.url)); items = []; renderList(); syncUI(); $("sum").textContent = ""; };
+    $("clear").onclick = () => { items.forEach(i => URL.revokeObjectURL(i.url)); items = []; pvItem = null; renderList(); syncUI(); preview(); $("sum").textContent = ""; };
 
     function renderList() {
       const box = $("files"); box.innerHTML = "";
       items.forEach((it, idx) => {
-        const row = document.createElement("div"); row.className = "file";
-        const img = new Image(); img.src = it.url; img.alt = "";
+        const row = document.createElement("div"); row.className = "file" + (it === pvItem ? " now" : "");
+        const img = new Image(); img.src = it.url; img.alt = "預覽 " + it.file.name; img.title = "點一下預覽這張";
+        img.tabIndex = 0; img.setAttribute("role", "button");
+        img.onclick = () => { pvItem = it; renderList(); preview(); $("pv").scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+        img.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); img.onclick(); } };
         const info = document.createElement("div");
         const name = document.createElement("div"); name.className = "name"; name.textContent = it.out ? it.out.name : it.file.name;
         const meta = document.createElement("div"); meta.className = "meta";
@@ -162,7 +188,7 @@
           right.append(dl);
         }
         const x = Object.assign(document.createElement("button"), { type: "button", className: "x", textContent: "×", title: "移除" });
-        x.onclick = () => { URL.revokeObjectURL(it.url); items.splice(idx, 1); renderList(); syncUI(); };
+        x.onclick = () => { URL.revokeObjectURL(it.url); items.splice(idx, 1); if (it === pvItem) { pvItem = null; preview(); } renderList(); syncUI(); };
         right.append(x);
         row.append(img, info, right); box.append(row);
       });
@@ -187,7 +213,8 @@
       }
       return { c, w, h };
     }
-    async function processOne(it) {
+    // 照目前的設定畫一張並壓好。預覽和正式處理共用，看到的就是下載到的
+    async function render(it) {
       const bmp = await loadBitmap(it.file);
       const sw = bmp.width, sh = bmp.height; it.srcW = sw; it.srcH = sh;
       const m = $("mode").value, W = Math.max(1, +$("w").value || 1), H = Math.max(1, +$("h").value || 1);
@@ -222,8 +249,47 @@
       const blob = await new Promise(r => canvas.toBlob(r, fmt, q));
       const ext = { "image/jpeg": "jpg", "image/webp": "webp", "image/png": "png" }[fmt];
       const base = it.file.name.replace(/\.[^.]+$/, "");
-      it.out = { blob, w: cw, h: ch, name: base + ($("suffix").value || "") + "." + ext };
+      if (!blob) throw new Error("尺寸太大");
+      return { canvas, out: { blob, w: cw, h: ch, name: base + ($("suffix").value || "") + "." + ext } };
     }
+    async function processOne(it) { it.out = (await render(it)).out; }
+
+    // 預覽：改設定就重畫，左邊是還沒壓縮的，右邊是壓縮後的
+    let pvItem = null, pvTimer = 0, pvSeq = 0;
+    function preview() {
+      clearTimeout(pvTimer);
+      const me = ++pvSeq;
+      if (!pvItem) { pvItem = items[0] || null; if (pvItem) renderList(); }
+      $("pv").hidden = !pvItem;
+      if (!pvItem) { setImg("pvNew", null); setImg("pvOld", null); return; }
+      $("pvName").textContent = pvItem.file.name;
+      $("pvSay").textContent = "預覽更新中…";
+      pvTimer = setTimeout(async () => {
+        const it = pvItem;
+        try {
+          const { canvas, out } = await render(it);
+          if (me !== pvSeq) return;
+          const old = await new Promise(r => canvas.toBlob(r, "image/png"));
+          if (me !== pvSeq) return;
+          setImg("pvNew", out.blob); setImg("pvOld", old);
+          for (const id of ["pvNew", "pvOld"]) { $(id).width = out.w; $(id).height = out.h; $(id).style.height = id === "pvNew" ? "auto" : ""; }
+          const pct = Math.round((1 - out.blob.size / it.file.size) * 100), s = document.createElement("span");
+          s.className = pct >= 0 ? "down" : "up"; s.textContent = pct >= 0 ? "（小了 " + pct + "%）" : "（大了 " + -pct + "%）";
+          $("pvSay").replaceChildren(it.srcW + "×" + it.srcH + " → " + out.w + "×" + out.h + "，" + kb(it.file.size) + " → " + kb(out.blob.size) + " ", s);
+        } catch (e) { if (me === pvSeq) { setImg("pvNew", null); setImg("pvOld", null); $("pvSay").textContent = "這張圖沒辦法預覽"; } }
+      }, 200);
+    }
+    function setImg(id, blob) {
+      const im = $(id); if (im.dataset.url) URL.revokeObjectURL(im.dataset.url);
+      if (blob) im.src = im.dataset.url = URL.createObjectURL(blob); else { im.removeAttribute("src"); delete im.dataset.url; }
+    }
+    function split() { const v = $("pvAt").value; $("pvOld").style.clipPath = "inset(0 " + (100 - v) + "% 0 0)"; $("pvLine").style.left = v + "%"; }
+    $("pvAt").oninput = split; split();
+    const slide = e => { const b = $("pvIn").getBoundingClientRect(); $("pvAt").value = Math.max(0, Math.min(100, (e.clientX - b.left) / b.width * 100)); split(); };
+    $("pvIn").onpointerdown = e => { $("pvIn").setPointerCapture(e.pointerId); slide(e); };
+    $("pvIn").onpointermove = e => { if (e.buttons) slide(e); };
+    $("pvReal").onclick = () => { const on = $("pvBox").classList.toggle("real"); $("pvReal").setAttribute("aria-pressed", on); $("pvReal").textContent = on ? "縮回看整張" : "放大到實際大小"; };
+    ["mode", "fmt", "w", "h", "noUpscale", "pct", "bg", "q"].forEach(id => $(id).addEventListener("input", () => preview()));
     $("run").onclick = async () => {
       $("run").disabled = true; $("run").textContent = "處理中…";
       let before = 0, after = 0, n = 0;
