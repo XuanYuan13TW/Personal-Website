@@ -1,0 +1,20 @@
+name: 檔案轉換測試
+on: { push: { branches: [ci-office] } }
+permissions: { contents: read }
+jobs:
+  t:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults: { run: { working-directory: desktop-app-src, shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: go test -v -run TestOffice .
+      - run: |
+          go build -ldflags "-H windowsgui -s -w" -o $env:RUNNER_TEMP\zz.exe .
+          $p = Start-Process $env:RUNNER_TEMP\zz.exe -PassThru; Start-Sleep 15
+          "exited: $($p.HasExited)  title: $((Get-Process -Id $p.Id).MainWindowTitle)"
+          if ($p.HasExited) { exit 1 }
+          Stop-Process -Id $p.Id
+        if: always()
