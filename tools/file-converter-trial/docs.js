@@ -172,6 +172,10 @@ window.ZZDocs = (function () {
       const x = new DOMParser().parseFromString(await zip.file(name).async("string"), "application/xml"), was = specs.length; let turned = false;
       if (x.getElementsByTagName("parsererror").length) continue;
       const kid = (n, t) => [...n.children].find(c => c.localName === t);
+      for (const q of x.getElementsByTagNameNS("*", "p")) {   // 段落最後多按的 Tab 看不見，留著卻會把字擠到下一行。有底線的是填空線，要留
+        const last = [...q.getElementsByTagNameNS("*", "r")].flatMap(r => [...r.children].filter(n => n.localName !== "rPr")).pop();
+        if (last && last.localName === "tab" && !last.parentNode.getElementsByTagNameNS("*", "u").length) { last.remove(); turned = true; }
+      }
       for (const f of x.getElementsByTagNameNS("*", "rFonts")) for (const t of f.attributes) {   // 名稱帶括號的字型（像 華康中圓體(P)）要加引號，瀏覽器才認得
         if (/^(ascii|eastAsia|hAnsi)$/.test(t.localName) && /[^\w\s\-\u0080-\uffff]/.test(t.value) && !/['"]/.test(t.value)) { t.value = t.value.split(";").map(n => `'${n.trim()}'`).join(", "); turned = true; }
       }
@@ -252,7 +256,7 @@ window.ZZDocs = (function () {
       for (const sh of d.styleSheets) for (const r of sh.cssRules) if (r.style) lh(r.style);
       d.querySelectorAll("p[style*='line-height']").forEach(p => lh(p.style, p));
       d.querySelectorAll("tr").forEach(t => { t.style.textAlign = ""; });   // 這是整張表置中，不是文字置中
-      d.head.insertAdjacentHTML("beforeend", "<style>section.docx>article{display:flow-root}</style>");
+      d.head.insertAdjacentHTML("beforeend", "<style>section.docx>article{display:flow-root}section.docx{text-autospace:normal}</style>");
       d.querySelectorAll("img").forEach(i => {   // 裁切過的圖：放大的中心要跟著裁切位置走，不然會偏掉
         const m = /rect\(([\d.]+)% ([\d.]+)% ([\d.]+)% ([\d.]+)%/.exec(i.style.clipPath); if (!m) return;
         const [t, r, b, l] = [+m[1], 100 - m[2], 100 - m[3], +m[4]];
@@ -263,12 +267,25 @@ window.ZZDocs = (function () {
       while (secs.length > 1 && !secs[0].querySelector("img,svg,table") && !secs[0].textContent.trim()) secs.shift().remove();
       // 照 Word 記下的欄寬排，不讓瀏覽器自己重新分配
       d.querySelectorAll("table").forEach(t => {
-        const c = [...t.querySelectorAll(":scope>colgroup>col")].map(n => num(n.style.width)), sum = c.reduce((a, b) => a + b, 0);
-        if (c.length && c.every(v => v > 0) && (!/pt$/.test(t.style.width) || Math.abs(num(t.style.width) - sum) < sum * .03)) { t.style.tableLayout = "fixed"; t.style.width = sum + "pt"; }
+        const cols = [...t.querySelectorAll(":scope>colgroup>col")], c = cols.map(n => num(n.style.width)), was = c.reduce((a, b) => a + b, 0);
+        // 儲存格自己寫的寬度跟表格的欄寬不同時，Word 照儲存格的
+        const own = [], odd = [];
+        for (const r of t.rows) {
+          let x = 0;   // 上下合併時，被併掉的格子還在，只是藏起來，所以照順序數就對
+          for (const td of r.cells) {
+            const w = /pt$/.test(td.style.width) ? num(td.style.width) : 0;
+            if (td.colSpan === 1 && w > 0) { own[x] ??= w; if (Math.abs(own[x] - w) > 1) odd[x] = 1; }
+            x += td.colSpan;
+          }
+          if (x !== c.length) odd[0] = 1;
+        }
+        if (c.length && !odd.some(Boolean) && c.every((v, i) => own[i] > 0)) cols.forEach((n, i) => { c[i] = own[i]; n.style.width = own[i] + "pt"; });
+        const sum = c.reduce((a, b) => a + b, 0);
+        if (c.length && c.every(v => v > 0) && (!/pt$/.test(t.style.width) || Math.abs(num(t.style.width) - was) < was * .03 || Math.abs(num(t.style.width) - sum) < sum * .03)) { t.style.tableLayout = "fixed"; t.style.width = sum + "pt"; }
       });
       await ready(d);
       d.querySelectorAll("td img,td svg").forEach(i => {   // 圖比格子寬就等比縮小
-        const box = i.parentElement, td = i.closest("td"), cs = d.defaultView.getComputedStyle(td), room = td.clientWidth - num(cs.paddingLeft) - num(cs.paddingRight), k = room / i.getBoundingClientRect().width;
+        const box = i.parentElement, td = i.closest("td"), cs = d.defaultView.getComputedStyle(td), room = td.clientWidth - num(cs.paddingLeft) - num(cs.paddingRight), k = room / (i.offsetWidth || i.getBoundingClientRect().width);
         if (!(k > .2 && k < 1) || Math.max(num(box.style.left), num(i.style.left)) >= MARK - 1) return;
         for (const n of [i, box]) if (n.style.width && n.style.height) { n.style.width = num(n.style.width) * k + "pt"; n.style.height = num(n.style.height) * k + "pt"; }
       });
