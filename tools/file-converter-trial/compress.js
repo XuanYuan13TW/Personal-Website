@@ -1,11 +1,11 @@
 // PDF、圖片壓縮。PDF 只把裡面的圖片縮小重壓，文字和向量圖不動，照樣能選字、搜尋
 window.ZZSmall = (function () {
-  const LIB = new URL("vendor/pdf-lib.min.js", document.currentScript.src).href;
-  let lib;
-  const load = () => lib ??= new Promise((ok, no) => {
-    const s = document.createElement("script"); s.src = LIB; s.onload = () => ok(window.PDFLib);
-    s.onerror = () => { lib = null; s.remove(); no(new Error("元件載入失敗，請確認網路")); }; document.head.append(s);
+  const BASE = new URL("vendor/", document.currentScript.src).href, loaded = {};
+  const add = n => loaded[n] ??= new Promise((ok, no) => {
+    const s = document.createElement("script"); s.src = BASE + n; s.onload = ok;
+    s.onerror = () => { delete loaded[n]; s.remove(); no(new Error("元件載入失敗，請確認網路")); }; document.head.append(s);
   });
+  const load = async () => { await add("pdf-lib.min.js"); return window.PDFLib; };
   const stem = n => n.replace(/\.[^.]+$/, "");
   const STOP = "已停止";
   const toBlob = (c, type, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("圖片太大，壓不了")), type, q));
@@ -26,30 +26,46 @@ window.ZZSmall = (function () {
   const size = (w, h, max) => { const k = Math.min(1, max / Math.max(w, h)); return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))]; };
 
   // ---------- 圖片 ----------
-  const PIC = { hi: [4096, .85], mid: [2560, .75], low: [1600, .6] };
+  const PIC = { hi: [4096, .85], mid: [2560, .75], low: [1600, .6] }, COLORS = { hi: 256, mid: 256, low: 64 };
+  const TYPE = { jpg: "image/jpeg", webp: "image/webp", png: "image/png" };
+  // PNG 沒有畫質能調，改成減少顏色數，透明照樣保留
+  async function png(c, colors) {
+    await add("pako_deflate.min.js"); await add("upng.js"); await pause();
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    return new Blob([window.UPNG.encode([d.buffer], c.width, c.height, colors)], { type: "image/png" });
+  }
   async function image(file, o, say, stopped) {
     say("壓縮中…");
     let bmp; try { bmp = await createImageBitmap(file); } catch (e) { throw new Error("這張圖讀不出來"); }
-    const type = o.pic === "webp" ? "image/webp" : "image/jpeg", W = bmp.width, H = bmp.height;
-    const make = async (max, q) => { const [w, h] = size(W, H, max); return toBlob(shrink(bmp, W, H, w, h, type === "image/jpeg"), type, q); };
-    let blob;
+    const own = file.type === "image/png" || /\.png$/i.test(file.name) ? "png" : file.type === "image/webp" || /\.webp$/i.test(file.name) ? "webp" : "jpg";
+    const pic = o.pic === "same" ? own : o.pic, type = TYPE[pic], W = bmp.width, H = bmp.height;
+    const draw = max => { const [w, h] = size(W, H, max); return shrink(bmp, W, H, w, h, pic === "jpg"); };
+    const cap = o.mb * 1048576, stop = () => { if (stopped()) throw new Error(STOP); };
+    let blob, same = false;
     try {
-      if (!o.mb) blob = await make(...PIC[o.level]);
+      if (!o.mb) blob = pic === "png" ? await png(draw(PIC[o.level][0]), COLORS[o.level]) : await toBlob(draw(PIC[o.level][0]), type, PIC[o.level][1]);
+      else if (pic === own && file.size <= cap) same = true;   // 本來就夠小
       else {
-        const cap = o.mb * 1048576; let best = null;
-        // 先降畫質，還是太大才縮小尺寸
+        let best = null;
+        // 先降畫質（PNG 是減顏色），還是太大才縮小尺寸
         for (let max = Math.max(W, H); !best && max >= 64; max = Math.round(max * .75)) {
+          const c = draw(max);
+          if (pic === "png") {
+            for (const n of [256, 64]) { stop(); const b = await png(c, n); if (b.size <= cap) { best = b; break; } if (b.size > cap * 3) break; }
+            continue;
+          }
           let lo = .45, hi = .92;
-          if ((blob = await make(max, lo)).size > cap) continue;
+          if ((blob = await toBlob(c, type, lo)).size > cap) continue;
           best = blob;
-          for (let n = 0; n < 5; n++) { if (stopped()) throw new Error(STOP); const q = (lo + hi) / 2, b = await make(max, q); if (b.size <= cap) { best = b; lo = q; } else hi = q; }
+          for (let n = 0; n < 5; n++) { stop(); const q = (lo + hi) / 2, b = await toBlob(c, type, q); if (b.size <= cap) { best = b; lo = q; } else hi = q; }
         }
         if (!best) throw new Error(`壓不到 ${o.mb} MB，請把大小調高`);
         blob = best;
       }
     } finally { bmp.close(); }
-    if (blob.type !== type) throw new Error("這個瀏覽器不會存 WebP，請改選 JPG");
-    return { name: stem(file.name) + "_壓縮." + (o.pic === "webp" ? "webp" : "jpg"), blob };
+    if (!same && blob.type !== type) throw new Error("這個瀏覽器不會存 WebP，請改選 JPG");
+    if (same || (pic === own && blob.size >= file.size)) blob = new Blob([file], { type });   // 壓了沒有變小就給原檔
+    return { name: stem(file.name) + "_壓縮." + pic, blob };
   }
 
   // ---------- PDF ----------

@@ -53,8 +53,8 @@
     "doc-zip": {
       title: "點這裡選要壓縮的 PDF 或圖片，或直接拖進來", say: "支援 PDF、JPG、PNG、WebP、BMP，一次多個也行", accept: ".pdf,.jpg,.jpeg,.png,.webp,.bmp,application/pdf,image/*", ok: f => !!Z.kind(f), go: "開始壓縮", zip: true,
       opts: [WAY(), sel("level", "壓縮程度", [["hi", "輕（畫質最好）"], ["mid", "中（建議）", 1], ["low", "強（檔案最小）"]], o => o.way === "level"), MB(5),
-        sel("pic", "圖片存成", [["jpg", "JPG（到處都能看）"], ["webp", "WebP（更小，保留透明）"]])],
-      help: ["PDF 只壓裡面的圖片，文字不變，照樣能選字和搜尋。整份都是文字的 PDF 本來就小，壓不了多少。", '要指定圖片的寬高，或邊調邊看畫質，用<a href="../image-resizer/index.html">圖片壓縮．改尺寸</a>。'],
+        sel("pic", "圖片存成", [["same", "跟原檔一樣", 1], ["png", "PNG（保留透明）"], ["jpg", "JPG（照片最省）"], ["webp", "WebP（更小，保留透明）"]])],
+      help: ["PDF 只壓裡面的圖片，文字不變，照樣能選字和搜尋。整份都是文字的 PDF 本來就小，壓不了多少。", "PNG 靠減少顏色變小，圖示、截圖看不太出差別。照片存成 JPG 會更小。", '要指定圖片的寬高，或邊調邊看畫質，用<a href="../image-resizer/index.html">圖片壓縮．改尺寸</a>。'],
       run: (f, o, say) => Z.run(f, { level: o.level, pic: o.pic, mb: o.way === "mb" ? o.mb : 0 }, say, () => stopped),
     },
   };
