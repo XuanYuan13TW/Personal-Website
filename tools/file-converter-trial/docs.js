@@ -168,10 +168,13 @@ window.ZZDocs = (function () {
     const zip = await window.JSZip.loadAsync(buf), specs = [];
     const pages = +(/<Pages>(\d+)/.exec(await zip.file("docProps/app.xml")?.async("string") || "") || [])[1] || 0;
     let changed = false;
-    for (const name of Object.keys(zip.files).filter(n => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n))) {
+    for (const name of Object.keys(zip.files).filter(n => /^word\/(document|styles|header\d*|footer\d*)\.xml$/.test(n))) {
       const x = new DOMParser().parseFromString(await zip.file(name).async("string"), "application/xml"), was = specs.length; let turned = false;
       if (x.getElementsByTagName("parsererror").length) continue;
       const kid = (n, t) => [...n.children].find(c => c.localName === t);
+      for (const f of x.getElementsByTagNameNS("*", "rFonts")) for (const t of f.attributes) {   // 名稱帶括號的字型（像 華康中圓體(P)）要加引號，瀏覽器才認得
+        if (/^(ascii|eastAsia|hAnsi)$/.test(t.localName) && /[^\w\s\-\u0080-\uffff]/.test(t.value) && !/['"]/.test(t.value)) { t.value = t.value.split(";").map(n => `'${n.trim()}'`).join(", "); turned = true; }
+      }
       for (const b of x.getElementsByTagNameNS("*", "bidi")) {   // 由右到左的段落，Word 的「靠右」畫出來是靠左
         if ([...b.attributes].some(t => t.localName === "val" && /^(0|false|off)$/.test(t.value))) continue;
         const jc = kid(b.parentNode, "jc"), k = jc && [...jc.attributes].find(t => t.localName === "val");
