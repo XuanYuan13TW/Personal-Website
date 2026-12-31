@@ -17,9 +17,11 @@ window.ZZMedia = (function () {
     try { r = await fetch(HERE + "vendor/media/ffmpeg-core.bin"); } catch (e) { }
     if (!r || !r.ok) throw new Error("轉檔元件下載失敗，請確認網路後再試一次");
     if (typeof DecompressionStream !== "function") throw new Error("這個瀏覽器太舊，請更新後再試");
-    const total = 12198464; let got = 0;   // 約 12 MB，只有第一次要下載
+    const total = 12198447; let got = 0;   // 約 12 MB，只有第一次要下載
     const count = new TransformStream({ transform(c, t) { got += c.length; say("第一次使用，下載轉檔元件…", Math.min(1, got / total)); t.enqueue(c); } });
-    const buf = await new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    let buf;
+    try { buf = await new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }
+    catch (e) { throw new Error("轉檔元件沒有下載完整，請再試一次"); }
     return wasmURL = URL.createObjectURL(new Blob([buf], { type: "application/wasm" }));
   }
   function call(msg) {
