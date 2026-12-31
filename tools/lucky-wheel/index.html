@@ -85,7 +85,7 @@
         const sp = document.createElement("span"); sp.textContent = (i + 1) + ".";
         const inp = Object.assign(document.createElement("input"), { value: n, placeholder: "項目 " + (i + 1) + " 的名稱", maxLength: 30 });
         inp.oninput = () => { names[i] = inp.value; save(); resetActive(); };
-        inp.onkeydown = e => { if (e.key === "Enter") box.querySelectorAll("input")[i + 1]?.focus(); };
+        inp.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) box.querySelectorAll("input")[i + 1]?.focus(); };
         row.append(sp, inp); box.append(row);
       });
     }

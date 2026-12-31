@@ -157,7 +157,7 @@
                 saveNote(key, ti.value, ta.value); showMemo();
             };
             ti.addEventListener("input", () => { warn.hidden = true; ti.classList.remove("bad"); });
-            ti.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); ta.focus(); } if (ev.key === "Escape") showMemo(); });
+            ti.addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); ta.focus(); } if (ev.key === "Escape") showMemo(); });
             ta.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) save(); if (ev.key === "Escape") showMemo(); });
             const row = document.createElement("div"); row.className = "tip-btns";
             row.append(btn("儲存", true, save), btn("取消", false, showMemo));

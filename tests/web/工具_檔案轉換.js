@@ -29,6 +29,24 @@ function wav(sec) {
   await p.selectOption("#o-to", "xlsx"); const t = await go();
   ok("圖片轉 Excel 會說明", /完成 1 個，1 個沒有成功/.test(t) && /圖片沒有文字/.test(await p.textContent("#files")), t);
   ok("電話的 0 還在", await p.evaluate(async () => { const x = window.XLSX, f = new File(["電話\n0912345678"], "a.csv"); const [o] = await ZZDocs.run([f], { to: "xlsx" }, () => { }, () => false); const w = x.read(await o.blob.arrayBuffer()); return w.Sheets[w.SheetNames[0]].A2.v; }) === "0912345678");
+  // 看起來像數字、日期的字要照原樣，隱藏的和空白的不要印
+  const kept = await p.evaluate(async () => {
+    await ZZDocs.load("xlsx"); await ZZDocs.load("jszip"); const X = XLSX, no = () => false, say = () => { };
+    const vals = ["+886912345678", "00123", "1-2", "1/2", "115/1/2", "02-12345678", "1234567890123456789", "3E5"];
+    const read = async f => { const [o] = await ZZDocs.run([f], { to: "xlsx" }, say, no), w = X.read(await o.blob.arrayBuffer()), s = w.Sheets[w.SheetNames[0]]; return Object.keys(s).filter(k => k[0] !== "!").map(k => s[k]); };
+    const z = new JSZip(), P = "http://schemas.openxmlformats.org/", H = '<?xml version="1.0"?>', all = [...vals, "1,234", "50%"];
+    z.file("[Content_Types].xml", `${H}<Types xmlns="${P}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
+    z.file("_rels/.rels", `${H}<Relationships xmlns="${P}package/2006/relationships"><Relationship Id="rId1" Type="${P}officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+    z.file("word/document.xml", `${H}<w:document xmlns:w="${P}wordprocessingml/2006/main"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>${all.map(v => `<w:tr><w:tc><w:p><w:r><w:t>${v}</w:t></w:r></w:p></w:tc></w:tr>`).join("")}</w:tbl></w:body></w:document>`);
+    const csv = await read(new File([vals.join(",") + ',"1,234",50%'], "a.csv")), doc = await read(new File([await z.generateAsync({ type: "blob" })], "a.docx"));
+    const good = a => vals.every((v, i) => a[i].t === "s" && a[i].v === v) && a[8].v === 1234 && a[9].v === .5;
+    const wb = X.utils.book_new(), s = X.utils.aoa_to_sheet([["甲", "藏", "丙"], ["藏", "藏", "藏"], ["尾", "藏", "2"]]); s["!cols"] = [, { hidden: true }]; s["!rows"] = [, { hidden: true }]; s["!ref"] = "A1:Z3000";
+    X.utils.book_append_sheet(wb, s, "看"); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["密"]]), "密"); wb.Workbook = { Sheets: [{ Hidden: 0 }, { Hidden: 1 }] };
+    const real = X.utils.sheet_to_html, seen = []; X.utils.sheet_to_html = (...a) => { const h = real(...a); seen.push(h.replace(/<[^>]+>/g, "|")); return h; };
+    const pages = await ZZDocs.run([new File([X.write(wb, { type: "array", bookType: "xlsx" })], "h.xlsx")], { to: "jpg", scale: 1.5 }, say, no); X.utils.sheet_to_html = real;
+    return { csv: good(csv), doc: good(doc), pages: pages.length, hide: seen.length === 1 && !/藏|密/.test(seen[0]) && /甲.*丙.*尾.*2/.test(seen[0]) };
+  });
+  ok("電話、編號、1-2 轉 Excel 照原樣", kept.csv && kept.doc, kept); ok("隱藏和空白的不印", kept.pages === 1 && kept.hide, kept);
   await p.click("#clear"); ok("清空", await p.isDisabled("#run") && await p.isHidden("#outBox"));
   await p.setInputFiles("#file", file("舊.doc", "x")); await go(); ok("舊版 .doc 說明", /另存成 .docx/.test(await p.textContent("#files")));
   // 惡意內容不執行
@@ -45,7 +63,7 @@ function wav(sec) {
   await p.fill("#o-start", "abc"); await p.click("#run"); ok("時間寫錯會說", /1:30/.test(await p.textContent("#msg")));
   await p.fill("#o-start", "2"); await p.fill("#o-end", "1"); await p.click("#run"); ok("結束比開始早", /結束時間/.test(await p.textContent("#msg")));
   await open("audio-zip"); await p.selectOption("#o-way", "mb"); await p.fill("#o-mb", "0.05"); await p.setInputFiles("#file", file("長.wav", wav(10), "audio/wav")); await go();
-  ok("壓到指定大小", (await head(1)).length <= 0.05 * 1048576, await p.textContent("#outs"));
+  ok("壓到指定大小", (await head(1)).length <= 0.05 * 1048576 && await p.evaluate(async b => { for (const mb of [.057, .38]) { const o = await ZZMedia.audio(new File([Uint8Array.from(b)], "a.wav"), { zip: true, to: "mp3", mb }, () => { }); if (o.blob.size > mb * 1048576) return false; } return true; }, [...wav(12)]), await p.textContent("#outs"));
 
   // 影片：先錄一段再轉
   await open("video");

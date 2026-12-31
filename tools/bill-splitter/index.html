@@ -208,7 +208,7 @@
     function renderAll() { save(); renderPeople(); renderExpenses(); calc(); }
 
     $("addPerson").onclick = addPerson;
-    $("newPerson").addEventListener("keydown", e => { if (e.key === "Enter") addPerson(); });
+    $("newPerson").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) addPerson(); });
     $("addExpense").onclick = () => {
       if (!state.people.length) { toast("請先新增成員"); $("newPerson").focus(); return; }
       state.expenses.push({ desc: "", amount: 0, payer: state.people[0], split: [...state.people] });
