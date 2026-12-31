@@ -461,7 +461,7 @@
       if (e.isComposing || e.keyCode === 229) return;   // 注音、拼音選字中的 Enter 和 Esc 不算
       if (e.key === "Escape") close();
       else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("memoSave").click(); }
-      else if (e.key === "Enter" && e.target === $("memoT")) { e.preventDefault(); $("memoB").focus(); }
+      else if (e.key === "Enter" && !e.isComposing && e.target === $("memoT")) { e.preventDefault(); $("memoB").focus(); }
     });
     // 主視窗改了備註，這裡跟著換（正在寫就等關掉再換）
     window.addEventListener("storage", e => { if ((e.key === "zzCalNotes" || e.key === null) && !editing) render(); });

@@ -230,7 +230,7 @@
     }
     busy = "";
     if (tab === here) drawItems(), drawOuts(), msg(stopped ? "已停止" : bad ? `完成 ${good} 個，${bad} 個沒有成功` : "完成，按下載存檔", stopped || bad ? "warn" : "ok");
-    else toast(TABS[here].go.slice(2) + "完成了");
+    else toast(TABS[here].go.slice(2) + (stopped ? "已停止" : bad ? `完成 ${good} 個，${bad} 個沒有成功` : "完成了"));
     sync();
   }
   $("mem").onchange = () => { st().mem = $("mem").checked; remember(); };

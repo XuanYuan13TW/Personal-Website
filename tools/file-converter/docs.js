@@ -308,25 +308,64 @@ window.ZZDocs = (function () {
     } catch (e) { console.warn(e); } finally { if (fr) fr.remove(); }
     return htmlPages(await docxHtml(file), scale, false);
   }
-  async function readBook(file) {
+  // 元件會把看起來像數字、日期的字都換掉。電話、編號、卡號、「1-2」這種照原本的字留著，不然會變成別的東西
+  // raw 是同一張表，但每格都是原本的字
+  function keepText(ws, raw) {
+    for (const [k, c] of Object.entries(ws)) {
+      if (k[0] === "!" || c.t === "s" || !raw[k]) continue;
+      const t = String(raw[k].v ?? "").trim(), pct = /^-?\d+(\.\d+)?%$/.exec(t);
+      if (pct && c.t === "n") c.z = pct[1] ? "0." + "0".repeat(pct[1].length - 1) + "%" : "0%";
+      else if (c.t === "d" ? !/^(\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}[-\/]\d{1,2}[-\/]\d{4})(\D|$)/.test(t) : c.t !== "n" || /^[-+]?0\d|^\+|^\d+E\d+$/i.test(t) || t.replace(/\D/g, "").length > 15) { ws[k] = { t: "s", v: t }; continue; }
+      else if (c.t === "d") c.z = (/^\d{4}-/.test(t) ? "yyyy-mm-dd" : "yyyy/m/d") + (/\d:\d/.test(t) ? " hh:mm" : "");
+      else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) c.z = "#,##0" + (t.includes(".") ? "." + "0".repeat(t.split(".")[1].length) : "");
+      c.w = t;   // 印成 PDF 時照原本的樣子
+    }
+    return ws;
+  }
+  async function readBook(file, styles) {
     await load("xlsx");
     const u8 = new Uint8Array(await file.arrayBuffer());
     if (/\.csv$/i.test(file.name)) {   // CSV 沒有寫編碼：先當 UTF-8，不是就當 Big5（舊版 Excel 存的）
       let t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(u8); } catch (e) { t = new TextDecoder("big5").decode(u8); }
-      const wb = window.XLSX.read(t.replace(/^\ufeff/, ""), { type: "string", cellDates: true, cellText: true });
-      // 電話、編號、卡號留著當文字，不然前面的 0 或後面幾位會不見
-      for (const n of wb.SheetNames) for (const [k, c] of Object.entries(wb.Sheets[n])) if (k[0] !== "!" && c.t === "n" && /^(0\d+|\d{16,})$/.test(c.w || "")) { c.t = "s"; c.v = c.w; }
+      t = t.replace(/^\ufeff/, "");
+      const wb = window.XLSX.read(t, { type: "string", cellDates: true }), raw = window.XLSX.read(t, { type: "string", raw: true });
+      for (const n of wb.SheetNames) keepText(wb.Sheets[n], raw.Sheets[n]);
       return wb;
     }
-    try { return window.XLSX.read(u8, { type: "array", cellDates: true }); }
+    try { return window.XLSX.read(u8, { type: "array", cellDates: true, cellStyles: !!styles }); }
     catch (e) { throw new Error(/password|encrypt/i.test(e.message) ? "這份 Excel 有密碼，請先解除密碼" : "這份 Excel 讀不出來，檔案可能壞了"); }
   }
+  // 只留看得到的：拿掉隱藏的列和欄，後面整片空白的也不要，不然會多出很多白紙
+  function visible(ws) {
+    const X = window.XLSX.utils, cells = [], merges = ws["!merges"] || [];
+    let R = -1, C = -1;
+    for (const [k, c] of Object.entries(ws)) {
+      if (k[0] === "!" || !String(c.w ?? c.v ?? "").trim()) continue;
+      const at = X.decode_cell(k); cells.push([at, c]);
+      const m = merges.find(m => m.s.r === at.r && m.s.c === at.c), e = m ? m.e : at;
+      R = Math.max(R, e.r); C = Math.max(C, e.c);
+    }
+    if (R < 0) return null;
+    // 原本第幾列、第幾欄，拿掉隱藏的以後變成第幾
+    const map = (last, info) => { let n = 0; const to = []; for (let i = 0; i <= last + 1; i++) { to[i] = n; if (!info?.[i]?.hidden) n++; } return to; };
+    const rs = map(R, ws["!rows"]), cs = map(C, ws["!cols"]), all = { "!merges": [], "!ref": X.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, rs[R + 1] - 1), c: Math.max(0, cs[C + 1] - 1) } }) };
+    const span = (a, b, to, last) => [to[a], to[Math.min(b, last) + 1] - 1];
+    let any = false;
+    for (const [at, c] of cells) {
+      const m = merges.find(m => m.s.r === at.r && m.s.c === at.c), e = m ? m.e : at, [r1, r2] = span(at.r, e.r, rs, R), [c1, c2] = span(at.c, e.c, cs, C);
+      if (r2 < r1 || c2 < c1) continue;   // 整格都藏起來了
+      any = true; all[X.encode_cell({ r: r1, c: c1 })] = c;
+      if (r2 > r1 || c2 > c1) all["!merges"].push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+    }
+    return any ? all : null;
+  }
   async function xlsxPages(file, scale) {
-    const wb = await readBook(file), X = window.XLSX, out = [];
-    for (const n of wb.SheetNames) {   // 每張工作表從新的一頁開始
-      const ws = wb.Sheets[n]; if (!ws["!ref"]) continue;
+    const wb = await readBook(file, true), X = window.XLSX, out = [], info = wb.Workbook?.Sheets || [];
+    const show = wb.SheetNames.filter((n, i) => !info[i]?.Hidden);
+    for (const n of show) {   // 每張工作表從新的一頁開始，隱藏的不印
+      const ws = visible(wb.Sheets[n]); if (!ws) continue;
       const t = X.utils.sheet_to_html(ws, { header: "", footer: "" }).replace(/^[\s\S]*?<table/i, "<table").replace(/<\/table>[\s\S]*$/i, "</table>");
-      out.push(...await htmlPages((wb.SheetNames.length > 1 ? `<h2>${esc(n)}</h2>` : "") + t, scale, true));
+      out.push(...await htmlPages((show.length > 1 ? `<h2>${esc(n)}</h2>` : "") + t, scale, true));
     }
     return out.length ? out : htmlPages("<p>（空白工作表）</p>", scale, true);
   }
@@ -406,7 +445,7 @@ window.ZZDocs = (function () {
     if (k === "docx") {
       const d = new DOMParser().parseFromString(await docxHtml(f), "text/html"), tabs = [...d.querySelectorAll("table")];
       await load("xlsx");
-      sheets = tabs.length ? tabs.map((t, i) => ({ name: `表格${i + 1}`, ws: window.XLSX.utils.table_to_sheet(t) })) : [{ name: "內容", rows: [...d.body.children].map(n => [n.textContent.trim()]).filter(r => r[0]) }];
+      sheets = tabs.length ? tabs.map((t, i) => ({ name: `表格${i + 1}`, ws: keepText(window.XLSX.utils.table_to_sheet(t, { cellDates: true }), window.XLSX.utils.table_to_sheet(t, { raw: true })) })) : [{ name: "內容", rows: [...d.body.children].map(n => [n.textContent.trim()]).filter(r => r[0]) }];
     }
     await load("xlsx");
     const X = window.XLSX;

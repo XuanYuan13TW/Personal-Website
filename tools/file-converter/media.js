@@ -124,8 +124,10 @@ window.ZZMedia = (function () {
         ...(mono ? ["-ac", "1"] : ["-af", "aformat=channel_layouts=stereo|mono"]), ...low, ...audioArgs(o.to, r), "/out." + o.to], "/out." + o.to, len, say, o.zip ? "壓縮中…" : "轉換中…");
     };
     let r = await make(rate);
-    if (o.mb && r.out && r.out.length > o.mb * 1048576) r = await make(rate * o.mb * 1048576 / r.out.length * .95);
+    // MP3 只有固定幾種位元率，會自己挑接近的，所以一直調低到放得下
+    for (let n = 0; o.mb && r.out && r.out.length > o.mb * 1048576 && n < 4; n++) r = await make(rate *= Math.min(.9, o.mb * 1048576 / r.out.length * .95));
     if (!r.out || !r.out.length) throw new Error(why(r));
+    if (o.mb && r.out.length > o.mb * 1048576) throw new Error(`壓不到 ${o.mb} MB，請把大小調高`);
     return { name: stem(file.name) + (o.zip ? "_壓縮" : "") + "." + o.to, blob: new Blob([r.out], { type: MIME[o.to] }) };
   }
   const why = r => /No space|Cannot allocate|memory/i.test(r.log) ? "檔案太大，記憶體不夠" : /Invalid data|moov atom/i.test(r.log) ? "檔案壞了或沒有錄完整，讀不出來" : "這個檔案轉不了";

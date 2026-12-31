@@ -469,7 +469,7 @@
         const ok = document.createElement("button"); ok.type = "button"; ok.className = "ic"; ok.textContent = "✔"; ok.setAttribute("aria-label", "儲存名稱");
         const done = () => { const v = inp.value.trim(); if (!v) { $("carMsg").textContent = "名稱不能空白"; inp.focus(); return; } c.name = v; save(); $("carMsg").textContent = ""; drawCars(); };
         ok.addEventListener("click", done);
-        inp.addEventListener("keydown", e => { if (e.key === "Enter") done(); if (e.key === "Escape") drawCars(); });
+        inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) done(); if (e.key === "Escape") drawCars(); });
         row.replaceChildren(inp, ok); inp.focus(); inp.select();
       });
       const del = document.createElement("button"); del.type = "button"; del.className = "ic"; del.textContent = "🗑"; del.setAttribute("aria-label", "刪除車輛");
@@ -495,7 +495,7 @@
     S.cars.push(c); S.cur = c.id; save(); $("carNew").value = "";
     closeCars(); resetForm(); drawCars(); msg("✅ 已新增「" + c.name + "」，現在記的是這台車");
   });
-  $("carNew").addEventListener("keydown", e => { if (e.key === "Enter") $("carAdd").click(); });
+  $("carNew").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("carAdd").click(); });
   drawCars();
 
   resetForm();

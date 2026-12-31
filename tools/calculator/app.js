@@ -310,7 +310,7 @@
     let zhCur = null; try { zhCur = new Intl.DisplayNames(["zh-TW"], { type: "currency" }); } catch (e) { }
     const curName = c => { let n = ALIAS[c]; if (!n && zhCur) try { n = zhCur.of(c); } catch (e) { } return n && n !== c ? n : c; };
     let curs = [];
-    const units = () => mode === "currency" ? curs.map(c => [curName(c), c]) : U[mode].units;
+    const units = () => mode === "currency" ? curs.map(c => [curName(c), c]) : U[mode] ? U[mode].units : [];
     function setFx(d, cached) {
         fx = d.rates; curs = MAIN.filter(c => fx[c]).concat(Object.keys(fx).filter(c => !MAIN.includes(c) && fx[c] > 0).sort());
         const t = new Date(d.time_last_update_unix * 1000);
