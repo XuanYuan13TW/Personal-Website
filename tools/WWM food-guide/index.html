@@ -68,16 +68,6 @@
             color: var(--muted); font-size: .75rem; z-index: 1;
         }
 
-        /* ── Lightbox ── */
-        .lightbox {
-            display: none; position: fixed; inset: 0; z-index: 9999;
-            background: rgba(0,0,0,0.92); justify-content: center; align-items: center;
-        }
-        .lightbox.active { display: flex; }
-        .lightbox img { max-width: 92%; max-height: 92vh; border: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 0 40px rgba(245,222,179,0.2); }
-        .lightbox .close { position: absolute; top: 15px; right: 30px; color: var(--accent); font-size: 50px; cursor: pointer; transition: color .2s; line-height: 1; }
-        .lightbox .close:hover { color: #fff; }
-
         /* ── Search ── */
         .search-bar {
             display: flex; gap: 10px; margin-bottom: 24px; align-items: center; flex-wrap: wrap;
@@ -116,7 +106,7 @@
         .footer-site-map a:hover { text-decoration: underline; border-bottom-color: var(--accent); }
         .footer-map-sep { color: var(--muted); opacity: 0.75; user-select: none; }
     </style>
-    <script src="../../js/theme.js?v=20261230g"></script>
+    <script src="../../js/theme.js?v=20261231k"></script>
 </head>
 <body>
 <div class="wrap">
@@ -191,24 +181,11 @@
 </div>
 
 
-<!-- Lightbox -->
-<div class="lightbox" id="lightbox" onclick="closeLightbox()">
-    <span class="close" onclick="closeLightbox()">×</span>
-    <img id="lightbox-img" alt="">
-</div>
-
+<script src="../../js/zoom-view.js?v=20261231k"></script>
 <script>
 function openLightbox(img) {
-    if (img && img.src) {
-        document.getElementById('lightbox-img').src = img.src;
-        document.getElementById('lightbox').classList.add('active');
-    }
+    if (img && img.src) ZZZoom({ src: img.src, alt: img.alt });
 }
-function closeLightbox() {
-    document.getElementById('lightbox').classList.remove('active');
-}
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
-
 
 let currentFilter = 'all';
 

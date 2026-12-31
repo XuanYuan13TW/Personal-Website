@@ -119,7 +119,7 @@ const URL = "http://localhost:8813/" + (process.env.WPAGE || "widget.html");
         "QR掃描",
         "隨手筆記",
         "計算機",
-        "檔案轉換",
+        "轉換壓縮",
         "記錄加油",
         "網路檢測",
         "使用時間",

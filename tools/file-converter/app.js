@@ -1,6 +1,6 @@
 // 檔案轉換．壓縮：分頁、檔案清單、下載。實際轉檔在 docs.js 和 media.js
 (function () {
-  const $ = id => document.getElementById(id), D = window.ZZDocs, M = window.ZZMedia;
+  const $ = id => document.getElementById(id), D = window.ZZDocs, M = window.ZZMedia, Z = window.ZZSmall;
   const Q = [["keep", "跟原本一樣（最快）"], ["hi", "高"], ["mid", "中，檔案較小"], ["low", "低，檔案最小"]];
   const SIDE = [["0", "跟原本一樣"], ["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["360", "360p"]];
   const RATE = [["320000", "320 kbps（最好）"], ["192000", "192 kbps（建議）", 1], ["128000", "128 kbps"], ["64000", "64 kbps（講話錄音）"]];
@@ -18,7 +18,7 @@
         sel("scale", "清晰度", [["1.5", "一般（檔案較小）"], ["2", "清楚", 1], ["3", "高解析"]], o => o.to !== "xlsx"),
         { id: "merge", label: "多個檔案合併成一份", check: true, on: (o, n) => n > 1 && (o.to === "pdf" || o.to === "docx") }],
       help: [D.hasOffice() ? "電腦有裝 Word、Excel 時，會請它們轉成 PDF 和圖片，外觀跟原檔一樣。沒裝就用內建排版，字型和細部排版會有差別。" : "Word、Excel 用內建排版轉換，字型和細部排版會跟原檔有差別。要跟原檔一樣，請用電腦版宅十三助手，電腦要有裝 Office。",
-        "PDF 或圖片轉 Word：每頁以圖片放進 Word，外觀一樣，文字不能編輯。", "轉 Excel：PDF 依文字位置拆成欄位，Word 取出裡面的表格。圖片和掃描的 PDF 沒有文字，不能轉 Excel。", '要縮小圖片，用<a href="../image-resizer/index.html">圖片壓縮．改尺寸</a>。'],
+        "PDF 或圖片轉 Word：每頁以圖片放進 Word，外觀一樣，文字不能編輯。", "轉 Excel：PDF 依文字位置拆成欄位，Word 取出裡面的表格。圖片和掃描的 PDF 沒有文字，不能轉 Excel。", '要讓檔案變小，用上面的「PDF．圖片壓縮」。'],
     },
     audio: {
       title: "點這裡選音檔，或直接拖進來", say: "支援 MP3、M4A、WAV、FLAC、OGG、OPUS、WMA、AAC、AMR 等。放影片會取出聲音", accept: "audio/*,video/*,.m4a,.flac,.ogg,.opus,.wma,.amr,.ape,.aac,.m4r,.mkv,.wmv,.flv", ok: isMedia, go: "開始轉換",
@@ -49,6 +49,13 @@
         sel("side", "畫面大小", [["0", "自動"], ...SIDE.slice(1)]), { id: "mute", label: "拿掉聲音", check: false }, TRIM],
       help: ["指定大小時，會自動算出剛好的畫質，太長的影片會順便縮小畫面。Discord 免費帳號單檔上限是 20 MB。", "MP4、MOV、WebM、MKV 用顯示卡加速，比較快。其他格式要慢慢壓。壓縮時不要關掉這一頁。"],
       run: (f, o, say) => M.video(f, { zip: true, to: "mp4", level: o.level, side: +o.side, mute: o.mute, mb: o.way === "mb" ? o.mb : 0, ...o.trim }, say),
+    },
+    "doc-zip": {
+      title: "點這裡選要壓縮的 PDF 或圖片，或直接拖進來", say: "支援 PDF、JPG、PNG、WebP、BMP，一次多個也行", accept: ".pdf,.jpg,.jpeg,.png,.webp,.bmp,application/pdf,image/*", ok: f => !!Z.kind(f), go: "開始壓縮", zip: true,
+      opts: [WAY(), sel("level", "壓縮程度", [["hi", "輕（畫質最好）"], ["mid", "中（建議）", 1], ["low", "強（檔案最小）"]], o => o.way === "level"), MB(5),
+        sel("pic", "圖片存成", [["same", "跟原檔一樣", 1], ["png", "PNG（保留透明）"], ["jpg", "JPG（照片最省）"], ["webp", "WebP（更小，保留透明）"]])],
+      help: ["PDF 只壓裡面的圖片，文字不變，照樣能選字和搜尋。整份都是文字的 PDF 本來就小，壓不了多少。", "PNG 靠減少顏色變小，圖示、截圖看不太出差別。照片存成 JPG 會更小。", '要指定圖片的寬高，或邊調邊看畫質，用<a href="../image-resizer/index.html">圖片壓縮．改尺寸</a>。'],
+      run: (f, o, say) => Z.run(f, { level: o.level, pic: o.pic, mb: o.way === "mb" ? o.mb : 0 }, say, () => stopped),
     },
   };
   const S = {}; for (const k in TABS) S[k] = { items: [], outs: [], val: {}, mem: false };
@@ -162,6 +169,9 @@
           const p = Math.round((1 - o.blob.size / o.from) * 100), m = r.querySelector(".meta"); m.textContent = size(o.from) + " → " + size(o.blob.size) + " "; m.append(el("span", "down", `（小了 ${p}%）`));
         }
         const t = o.blob.type.split("/")[0];
+        if (t === "image" && TABS[tab].zip) {
+          const p = el("img", "pic"); p.alt = o.name; p.src = o.url = URL.createObjectURL(o.blob); r.querySelector(".in").append(p);
+        }
         if (t === "audio" || t === "video") {   // 先聽先看，滿意再下載
           const p = el(t); p.controls = true; p.preload = "metadata"; p.playsInline = true; p.src = o.url = URL.createObjectURL(o.blob);
           p.onerror = () => p.remove();   // 瀏覽器不會播的格式（AVI）就不放
@@ -181,7 +191,7 @@
     if (busy) return toast("處理中，等完成再加檔案");
     let good = all.filter(T().ok);
     if (!good.length) {   // 放錯分頁就換到對的那一頁
-      const zip = /-zip$/.test(tab) ? "-zip" : "", k = M.kind(all[0]), to = k ? k + zip : D.kind(all[0]) ? "doc" : "";
+      const zip = /-zip$/.test(tab) ? "-zip" : "", k = M.kind(all[0]), to = k ? k + zip : zip && Z.kind(all[0]) ? "doc-zip" : D.kind(all[0]) ? "doc" : "";
       if (to && to !== tab) { show(to); good = all.filter(T().ok); }
     }
     st().items.push(...good.map(file => ({ file })));

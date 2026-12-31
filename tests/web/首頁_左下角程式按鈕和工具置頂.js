@@ -216,26 +216,26 @@ const U = "http://localhost:8813/";
       const ord = () =>
         p.$$eval("#toolGrid > *", (l) =>
           l.map((x) =>
-            x.classList.contains("fav-line")
-              ? "|"
+            x.matches(".tool-cat")
+              ? "#" + x.textContent.trim()
               : x.querySelector(".tool-card-title").textContent.slice(0, 4),
           ),
         );
       const o0 = await ord();
-      ok(T + "原本順序不變", o0.length === 19 || !o0.includes("|"), o0);
+      ok(T + "分類開頭、沒有置頂", o0[0] === "#檔案和圖片" && !o0.includes("#★ 置頂"), o0);
       const star = (t) => p.locator(".tool-card", { hasText: t }).locator(".fav-star");
       await star("隨手筆記").click();
       await star("匯率換算器").click();
       let o = await ord();
       ok(
         T + "照按的順序置頂",
-        o[0] === "隨手筆記" && o[1] === "匯率換算" && o[2] === "|" && o.length === o0.length + 1,
+        o.slice(0, 4).join() === "#★ 置頂,隨手筆記,匯率換算,#檔案和圖片" && o.length === o0.length + 1,
         o.slice(0, 4),
       );
       ok(T + "沒有打開工具", p.url().endsWith("toolkit.html"), p.url());
       await p.reload();
       await p.waitForTimeout(500);
-      ok(T + "重開記得", (await ord()).slice(0, 3).join() === "隨手筆記,匯率換算,|", 0);
+      ok(T + "重開記得", (await ord()).slice(0, 3).join() === "#★ 置頂,隨手筆記,匯率換算", 0);
       await p.evaluate(() => scrollTo(0, 0));
       await p.screenshot({ path: `${TMP}/fav-${st}${w}.png` });
       const cover = await p.$$eval(".tool-card", (l) =>
@@ -254,14 +254,21 @@ const U = "http://localhost:8813/";
       await p.fill("#toolSearch", "筆記");
       await p.waitForTimeout(80);
       ok(
-        T + "搜尋照常、沒有分隔線",
-        (await p.$$eval(
-          "#toolGrid > *",
-          (l) => l.filter((x) => getComputedStyle(x).display !== "none").length,
-        )) >= 1 && !(await p.isVisible(".fav-line")),
+        T + "搜尋照常、沒有空標題",
+        (await p.$$eval("#toolGrid > *", (l) => {
+          const s = l.filter((x) => getComputedStyle(x).display !== "none").map((x) => x.matches(".tool-cat"));
+          return s.length >= 2 && s[0] && !s[s.length - 1] && !s.some((h, i) => h && s[i + 1]);
+        })),
         0,
       );
       await p.fill("#toolSearch", "");
+      await p.evaluate(() => { localStorage.zzFavTools = JSON.stringify(["tools/file-converter/index.html#audio", "tools/file-converter/index.html#video"]); });
+      await p.reload();
+      await p.waitForTimeout(500);
+      ok(T + "舊的三張轉換卡片，置頂併成一張", (await ord()).slice(0, 3).join() === "#★ 置頂,轉換壓縮,#檔案和圖片", (await ord()).slice(0, 3));
+      await star("轉換壓縮").click();
+      await star("隨手筆記").click();
+      await star("匯率換算器").click();
       await star("隨手筆記").focus();
       await p.keyboard.press("Enter");
       await star("匯率換算器").click();

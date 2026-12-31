@@ -5,7 +5,7 @@
     <script src="js/move.js?v=20261230b"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>宅宅仔十三－逆水寒一圖流</title>
-    <link rel="stylesheet" href="styles.css?v=20261230d">
+    <link rel="stylesheet" href="styles.css?v=20261231k">
     <link rel="icon" href="images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="images/apple-touch-icon.png">
     <style>
         body {
@@ -313,17 +313,9 @@
         .game-jump.info-tags:last-of-type { margin-bottom: 2rem; }
         .info-tags a { -webkit-tap-highlight-color: transparent; }
         .info-tags a.active, .info-tags a.active:hover { background: #F5DEB3; border-color: #F5DEB3; color: #0b1420; font-weight: 700; }
-        .info-view { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #05080d; overflow: hidden; }
-        .info-view::backdrop { background: #05080d; }
-        .info-stage { width: 100%; height: 100%; overflow: auto; overscroll-behavior: contain; display: flex; }
-        .info-stage img { margin: auto; flex: none; max-width: 100%; max-height: 100%; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
-        .info-stage.big img { max-width: none; max-height: none; cursor: zoom-out; }
-        .info-close { position: absolute; top: 12px; right: 12px; width: 48px; height: 48px; padding: 0; border: 1px solid #F5DEB3; background: rgba(3,11,19,0.85); color: #F5DEB3; font-size: 1.5rem; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        .info-fail { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; color: #fff; }
-        .info-fail a { color: #F5DEB3; }
         .info-card-tags { margin-top: auto; font-size: 0.85rem; color: rgba(255,255,255,0.65); letter-spacing: 0.05em; }
     </style>
-    <script src="js/theme.js?v=20261230g"></script>
+    <script src="js/theme.js?v=20261231k"></script>
 </head>
 <body>
     <nav class="navbar">
@@ -380,6 +372,7 @@
             <h3 class="game-section-title">逆水寒一圖流 <small id="infoTotal"></small></h3>
             <div class="video-grid" id="infoGrid"></div>
         </section>
+        <script src="js/zoom-view.js?v=20261231k"></script>
         <script>
             // 一圖流清單：之後新增圖片，只要在最上面加一行 { title, id, date, tags }
             // tags 要寫下面 TAG_ROWS 有的字，點分類才找得到
@@ -402,8 +395,8 @@
                     a.onclick = e => {
                         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
                         e.preventDefault();
-                        history.pushState({ pic: it.id }, "", location.href);   // 按返回鍵是關掉大圖，不是離開這頁
-                        showPic();
+                        const url = "https://drive.google.com/thumbnail?id=" + it.id + "&sz=w";
+                        ZZZoom({ src: url + 800, large: url + 4000, alt: it.title, cloud: a.href });
                     };
                     const th = document.createElement("div"); th.className = "video-thumb info-thumb";
                     const img = new Image(); img.alt = ""; img.loading = "lazy";
@@ -433,50 +426,6 @@
                     document.getElementById("infoTags").append(nav);
                     return links;
                 });
-                // 看大圖：先放小圖，大圖載好再換上。點一下放大，再點一下縮回
-                const view = document.createElement("dialog"); view.className = "info-view";
-                view.innerHTML = '<div class="info-stage"><img alt=""></div><button type="button" class="info-close" aria-label="關閉">✕</button><p class="info-fail" hidden>大圖載入失敗，<a target="_blank" rel="noopener">到雲端看原圖</a></p>';
-                document.body.append(view);
-                const stage = view.querySelector(".info-stage"), pic = stage.firstChild, fail = view.querySelector(".info-fail");
-                function showPic() {
-                    const it = INFOGRAPHICS.find(x => history.state && x.id === history.state.pic);
-                    document.documentElement.style.overflow = it ? "hidden" : "";
-                    if (!it) { if (view.open) view.close(); pic.removeAttribute("src"); return; }
-                    const url = "https://drive.google.com/thumbnail?id=" + it.id + "&sz=w";
-                    fit(); fail.hidden = true;
-                    pic.alt = it.title; pic.src = url + 800;
-                    view.setAttribute("aria-label", it.title);
-                    const large = new Image();
-                    const still = () => view.open && history.state && history.state.pic === it.id;
-                    large.onload = () => { if (still()) pic.src = large.src; };
-                    large.onerror = () => { if (still()) { fail.querySelector("a").href = "https://drive.google.com/file/d/" + it.id + "/view?usp=sharing"; fail.hidden = false; } };
-                    large.src = url + 4000;
-                    if (!view.open) view.showModal();
-                }
-                function fit() { stage.classList.remove("big"); pic.style.width = pic.style.height = ""; }
-                pic.onclick = e => {
-                    if (stage.classList.contains("big")) return fit();
-                    const b = pic.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
-                    const w = Math.max(b.width * 1.8, Math.min(pic.naturalWidth, b.width * 3));
-                    pic.style.width = w + "px"; pic.style.height = w * b.height / b.width + "px";
-                    stage.classList.add("big");
-                    stage.scrollTo(x * w - stage.clientWidth / 2, y * w * b.height / b.width - stage.clientHeight / 2);   // 點哪裡就放大哪裡
-                };
-                // 電腦用滑鼠拖著看，拖完那一下不算點擊
-                let drag = null;
-                stage.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) drag = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop, moved: false }; });
-                addEventListener("pointermove", e => {
-                    if (!drag || !(e.buttons & 1)) return;
-                    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) drag.moved = true;
-                    if (drag.moved) stage.scrollTo(drag.l - e.clientX + drag.x, drag.t - e.clientY + drag.y);
-                });
-                stage.addEventListener("click", e => { if (drag && drag.moved) e.stopPropagation(); else if (e.target === stage) history.back(); drag = null; }, true);
-                pic.ondragstart = () => false;
-                view.querySelector(".info-close").onclick = () => history.back();
-                view.addEventListener("cancel", e => { e.preventDefault(); history.back(); });
-                addEventListener("popstate", showPic);
-                if (history.state && history.state.pic) history.replaceState(null, "", location.href);   // 看大圖時重新整理，回到清單
-
                 // 照網址亮按鈕。每排選一個，再點一次取消，所以每顆按鈕的連結要跟著現在選的改
                 function pick() {
                     const want = location.hash.slice(1).split("-");
@@ -557,18 +506,18 @@
             <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="開啟藍牙+導航"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">開啟藍牙+導航</b></button>
             <button type="button" class="note-fab drive-fab" id="navFab" aria-label="只開導航"><span aria-hidden="true">🧭</span>只開導航</button>
             <button type="button" class="note-fab drive-fab" id="btFab" aria-label="只開藍牙"><span aria-hidden="true">🎧</span>只開藍牙</button>
-            <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
-            <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
-            <a href="tools/calculator/index.html" class="note-fab" aria-label="計算機"><span aria-hidden="true">🧮</span>計算機</a>
-            <a href="tools/file-converter/index.html" class="note-fab" aria-label="檔案轉換"><span aria-hidden="true">🔁</span>檔案轉換</a>
             <a href="tools/fuel/index.html" class="note-fab" aria-label="記錄加油"><span aria-hidden="true">⛽</span>記錄加油</a>
+            <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+            <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
+            <a href="tools/calculator/index.html" class="note-fab" aria-label="計算機"><span aria-hidden="true">🧮</span>計算機</a>
+            <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
+            <a href="tools/file-converter/index.html" class="note-fab" aria-label="轉換壓縮"><span aria-hidden="true">🔁</span>轉換壓縮</a>
             <a href="tools/net-check/index.html" class="note-fab" aria-label="網路檢測"><span aria-hidden="true">📶</span>網路檢測</a>
             <a href="tools/app-time/index.html" class="note-fab exe-fab" hidden aria-label="程式使用時間"><span aria-hidden="true">🖥️</span>程式使用時間</a>
             <a href="tools/pc-monitor/index.html" class="note-fab exe-fab" hidden aria-label="電腦監控"><span aria-hidden="true">🌡️</span>電腦監控</a>
             <a href="tools/shutdown-timer/index.html" class="note-fab exe-fab" hidden aria-label="倒數關機"><span aria-hidden="true">🔌</span>倒數關機</a>
-            <a href="feedback.html" class="note-fab" aria-label="意見回饋"><span aria-hidden="true">💬</span>意見回饋</a>
             <a href="index.html#export" class="note-fab" aria-label="匯出／匯入設定檔"><span aria-hidden="true">💾</span>匯出設定</a>
-            <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
+            <a href="feedback.html" class="note-fab" aria-label="意見回饋"><span aria-hidden="true">💬</span>意見回饋</a>
         </div>
         <button type="button" class="fab-reload" id="reloadFab" hidden aria-label="重新整理並檢查更新" title="重新整理並檢查更新"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
         <button type="button" class="fab-main" id="fabMain" aria-label="展開十三工具" aria-expanded="false" aria-controls="fabItems"><span class="fab-txt" aria-hidden="true">十三<br>工具</span><span class="fab-x" aria-hidden="true">✕</span></button>

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <script src="../../js/move.js?v=20261230b"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>檔案轉換．壓縮 — 宅宅仔十三</title>
+  <title>轉換壓縮 — 宅宅仔十三</title>
   <link rel="icon" href="../../images/favicon.png" type="image/png"><link rel="apple-touch-icon" href="../../images/apple-touch-icon.png">
   <link rel="stylesheet" href="../tool-base.css">
-  <link rel="stylesheet" href="convert.css?v=20261231a">
-  <script src="../../js/theme.js?v=20261230g"></script>
+  <link rel="stylesheet" href="convert.css?v=20261231k">
+  <script src="../../js/theme.js?v=20261231k"></script>
 </head>
 <body>
   <nav class="top-nav">
@@ -16,7 +16,7 @@
     <a href="../../index.html">← 返回主站</a>
   </nav>
   <main class="wide">
-    <h1>檔案轉換．壓縮</h1>
+    <h1>轉換壓縮</h1>
     <p class="muted">檔案只在你的裝置上處理，不會上傳到任何地方。</p>
 
     <div class="tabs" id="tabs" role="tablist" aria-label="選擇功能">
@@ -25,6 +25,7 @@
       <button type="button" role="tab" data-tab="video">🎬 影片轉換</button>
       <button type="button" role="tab" data-tab="audio-zip">🎧 音檔壓縮</button>
       <button type="button" role="tab" data-tab="video-zip">📼 影片壓縮</button>
+      <button type="button" role="tab" data-tab="doc-zip">🗜️ PDF．圖片壓縮</button>
     </div>
 
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇檔案">
@@ -51,15 +52,16 @@
     </section>
 
     <section class="small muted" id="help"></section>
-    <p class="small muted lic">使用的元件：<a href="https://ffmpeg.org" target="_blank" rel="noopener">FFmpeg</a>（GPL，<a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank" rel="noopener">原始碼</a>）、Mediabunny、PDF.js、SheetJS 等，<a href="vendor/授權.txt">授權說明</a></p>
+    <p class="small muted lic">使用的元件：<a href="https://ffmpeg.org" target="_blank" rel="noopener">FFmpeg</a>（GPL，<a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank" rel="noopener">原始碼</a>）、Mediabunny、PDF.js、pdf-lib、UPNG、SheetJS 等，<a href="vendor/授權.txt">授權說明</a></p>
   </main>
   <div id="stage" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status"></div>
   <script src="../../js/app-bridge.js?v=20261225a"></script>
   <script src="../../js/ask.js?v=20261225b"></script>
-  <script src="docs.js?v=20261231a"></script>
+  <script src="docs.js?v=20261231k"></script>
   <script src="media.js?v=20261231b"></script>
-  <script src="app.js?v=20261231a"></script>
+  <script src="compress.js?v=20261231k"></script>
+  <script src="app.js?v=20261231k"></script>
   <script src="../../js/back-to-top.js"></script>
 </body>
 </html>

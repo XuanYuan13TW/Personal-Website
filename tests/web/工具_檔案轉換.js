@@ -1,4 +1,4 @@
-// 檔案轉換．壓縮：每個分頁真的轉一次再檢查結果，還有分頁切換、記住選擇、停止、錯誤訊息。圖片縮放的預覽也在這裡
+// 轉換壓縮：每個分頁真的轉一次再檢查結果，還有分頁切換、記住選擇、停止、錯誤訊息。圖片縮放的預覽也在這裡
 const { chromium } = require("playwright");
 const U = "http://localhost:8813/tools/";
 let bad = 0, n = 0; const ok = (m, c, x) => { n++; if (!c) { bad++; console.log("XX", m, x === undefined ? "" : JSON.stringify(x)); } };
@@ -59,6 +59,15 @@ function wav(sec) {
   await p.setInputFiles("#file", clip); await go(); ok("WebM 轉 MP4", (await outs()).join() === "片.mp4" && (await head(1)).subarray(4, 8).toString() === "ftyp", await p.textContent("#files"));
   await p.selectOption("#o-to", "gif"); await p.fill("#o-end", "1"); await go(); ok("轉 GIF", (await head(2)).subarray(0, 3).toString() === "GIF");
   await open("video-zip"); await p.selectOption("#o-level", "low"); await p.setInputFiles("#file", clip); await go(); ok("影片壓縮有變小", /小了/.test(await p.textContent("#outs")), await p.textContent("#files"));
+
+  // PDF．圖片壓縮
+  const noise = Buffer.from(await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 900; c.height = 600; const x = c.getContext("2d"); for (let i = 0; i < 4000; i++) { x.fillStyle = `hsl(${i * 37 % 360} 70% ${30 + i % 50}% / .6)`; x.fillRect(i * 97 % 800, i * 53 % 500, 90, 60); } return c.toDataURL("image/png").split(",")[1]; }), "base64");
+  await open("doc-zip"); await p.setInputFiles("#file", file("照.png", noise, "image/png")); await go();
+  let z = await head(1); ok("PNG 壓完還是 PNG、有變小", z.subarray(1, 4).toString() === "PNG" && z.length < noise.length, [z.length, noise.length]);
+  await p.click("#clear");
+  const fat = Buffer.from(await p.evaluate(async b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "照.png", { type: "image/png" }); const [o] = await ZZDocs.run([f], { to: "pdf", scale: 2 }, () => { }, () => false); return [...new Uint8Array(await o.blob.arrayBuffer())]; }, noise.toString("base64")));
+  await p.setInputFiles("#file", file("大.pdf", fat, "application/pdf")); await go();
+  z = await head(1); ok("PDF 壓縮", z.subarray(0, 5).toString() === "%PDF-" && z.length <= fat.length, [z.length, fat.length]);
 
   // 停止、放錯分頁、記住選擇
   await open("doc"); await p.setInputFiles("#file", file("歌.wav", wav(60), "audio/wav")); ok("放錯分頁會自己換", /#audio$/.test(p.url()), p.url());

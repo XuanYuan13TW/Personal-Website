@@ -26,18 +26,6 @@ window.ZZDocs = (function () {
     return [c, x];
   }
   const toBlob = (c, type, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("畫面太大，請把清晰度調低")), type, q));
-  // 一張長圖切成一頁一頁
-  function slice(full, ph) {
-    const out = [];
-    for (let y = 0; y < full.height; y += ph) {
-      const h = Math.min(ph, full.height - y);
-      if (y && h < 4) break;   // 四捨五入多出來的幾個像素不算一頁
-      const [c, x] = canvas(full.width, ph);
-      x.drawImage(full, 0, y, full.width, h, 0, 0, full.width, h);
-      out.push(c);
-    }
-    return out;
-  }
 
   // ---------- 讀 ----------
   async function openPdf(file) {
@@ -95,21 +83,77 @@ window.ZZDocs = (function () {
     d.querySelectorAll("*").forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && !/^data:image\//i.test(a.value))) n.removeAttribute(a.name); }));
     return d.body.innerHTML;
   }
+  // ---------- 用瀏覽器自己的排版畫成圖（html2canvas 會漏字、圖片會跑位，只當備用） ----------
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  function frame(css) {
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;left:-20000px;top:0;width:1400px;height:2000px;border:0"; fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
+    document.body.append(fr);
+    const d = fr.contentDocument;
+    d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;color:#000}${css || ""}</style></head><body></body></html>`); d.close();
+    return [fr, d];
+  }
+  async function ready(d) {
+    await d.fonts?.ready;
+    await Promise.all([...d.images].map(i => i.decode().catch(() => { })));
+    await wait(100);
+  }
+  // 整份內容放進一張 SVG，編號才會接續
+  async function snap(d) {
+    const w = Math.max(1400, d.documentElement.scrollWidth), h = Math.ceil(d.body.getBoundingClientRect().height) + 50, X = new XMLSerializer();
+    const css = [...d.querySelectorAll("style")].map(s => X.serializeToString(s)).join("");
+    const body = [...d.body.childNodes].filter(n => n.nodeName !== "STYLE").map(n => X.serializeToString(n)).join("");
+    const xml = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="margin:0;color:#000;width:${d.body.clientWidth}px">${css}${body}</div></foreignObject></svg>`.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "");
+    const im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+    await im.decode();
+    const [, x] = canvas(2, 2); x.drawImage(im, 0, 0, 2, 2); x.getImageData(0, 0, 1, 1);   // 不給讀的瀏覽器在這裡就會報錯
+    return (el, scale) => {
+      const r = el.getBoundingClientRect(), [c, y] = canvas(r.width * scale, r.height * scale);
+      y.drawImage(im, r.left, r.top, r.width, r.height, 0, 0, c.width, c.height);
+      return c;
+    };
+  }
+  async function painter(d) {
+    try { return await snap(d); }
+    catch (e) { console.warn(e); await load("h2c"); return (el, scale) => window.html2canvas(el, { scale, backgroundColor: "#ffffff", logging: false }); }
+  }
+  // 比一頁長就分頁，切在兩行字或兩列表格中間
+  function paginate(el, c, scale, H, top, bottom) {
+    const h = c.height / scale, W = c.width;
+    if (h <= H + 2) { if (h >= H - 2) return [c]; const [p, x] = canvas(W, H * scale); x.drawImage(c, 0, 0); return [p]; }
+    if (h <= H * 1.12) {   // 字型不同多出一點點，縮小放回同一頁
+      const [p, x] = canvas(W, H * scale), k = p.height / c.height; x.imageSmoothingQuality = "high";
+      x.drawImage(c, (W - W * k) / 2, 0, W * k, p.height); return [p];
+    }
+    const y0 = el.getBoundingClientRect().top, box = [], d = el.ownerDocument;
+    el.querySelectorAll("tr,img,svg").forEach(n => { const r = n.getBoundingClientRect(); if (r.height < H * .6) box.push([r.top - y0, r.bottom - y0]); });
+    // 上下兩行的框會疊到一點，上下各縮 15%
+    const tw = d.createTreeWalker(el, 4), g = d.createRange();
+    while (tw.nextNode()) if (tw.currentNode.data.trim()) { g.selectNodeContents(tw.currentNode); for (const r of g.getClientRects()) box.push([r.top - y0 + r.height * .15, r.bottom - y0 - r.height * .15]); }
+    const end = Math.max(...box.map(b => b[1]), 0) + 4, out = [];
+    for (let y = 0; y < Math.min(end, h);) {
+      const pad = y ? top : 0, room = H - pad - bottom; let to = y + room;
+      if (to < end) for (let hit = true; hit;) { hit = false; for (const b of box) if (b[0] < to - 1 && b[1] > to + 1) { to = b[0]; hit = true; } }
+      if (to < y + room * .3) to = y + room;
+      const n = Math.min(to, h) - y, [p, x] = canvas(W, H * scale);
+      x.drawImage(c, 0, y * scale, W, n * scale, 0, pad * scale, W, n * scale);
+      out.push(p); y = to;
+    }
+    return out;
+  }
   async function htmlPages(html, scale, wide) {
-    await load("h2c");
-    const st = document.getElementById("stage"), page = document.createElement("div"), W = wide ? 1123 : 794, PH = wide ? 794 : 1123;
-    page.style.cssText = `width:${W}px;padding:${wide ? 48 : 72}px ${wide ? 48 : 76}px;background:#fff;color:#000;font:${wide ? 13 : 15}px/1.6 "Microsoft JhengHei","Noto Sans TC",sans-serif;box-sizing:border-box`;
-    const css = "#stage table{border-collapse:collapse;margin:8px 0;max-width:100%;width:auto}#stage td,#stage th{border:1px solid #444;padding:3px 6px;vertical-align:top;color:#000;font-weight:inherit}#stage img{max-width:100%;height:auto}#stage p{margin:0 0 8px}#stage h1,#stage h2,#stage h3{color:#000;letter-spacing:0}#stage h1{font-size:24px}#stage h2{font-size:18px;margin:16px 0 6px}#stage h3{font-size:17px}";
-    page.innerHTML = `<style>${css}</style>` + clean(html);
-    st.replaceChildren(page);
+    const W = wide ? 1123 : 794, H = wide ? 794 : 1123, px = wide ? 48 : 76, py = wide ? 48 : 72;
+    const [fr, d] = frame("table{border-collapse:collapse;margin:8px 0;max-width:100%;width:auto}td,th{border:1px solid #444;padding:3px 6px;vertical-align:top;color:#000;font-weight:inherit}img{max-width:100%;height:auto}p{margin:0 0 8px}h1{font-size:24px}h2{font-size:18px;margin:16px 0 6px}h3{font-size:17px}");
     try {
-      await document.fonts?.ready;
+      const page = d.createElement("div");
+      page.style.cssText = `width:${W}px;padding:${py}px ${px}px;background:#fff;color:#000;font:${wide ? 13 : 15}px/1.6 "Microsoft JhengHei","Noto Sans TC",sans-serif;box-sizing:border-box`;
+      page.innerHTML = clean(html); d.body.append(page);
+      await ready(d);
       // 表格比紙寬就照表格的寬度算，不要切掉
-      const w = Math.max(W, page.scrollWidth + (wide ? 48 : 76)); if (w > W) page.style.width = w + "px";
+      const w = Math.max(W, page.scrollWidth + px); if (w > W) { page.style.width = w + "px"; fr.style.width = Math.max(1400, w + 100) + "px"; }
       const s = Math.min(scale, 16000 / w, 32000 / page.offsetHeight);   // 瀏覽器的畫布有上限
-      const full = await window.html2canvas(page, { scale: s, backgroundColor: "#ffffff", logging: false, windowWidth: w + 100 });
-      return slice(full, Math.round(PH * w / W * s));
-    } finally { st.replaceChildren(); }
+      return paginate(page, await (await painter(d))(page, s), s, H * w / W, py, py);
+    } finally { fr.remove(); }
   }
   async function docxHtml(file) {
     await load("mammoth");
@@ -117,23 +161,149 @@ window.ZZDocs = (function () {
     const r = await m.convertToHtml({ arrayBuffer: await file.arrayBuffer() }, { convertImage: m.images.imgElement(img => img.read("base64").then(b => ({ src: `data:${img.contentType};base64,${b}` }))) });
     return r.value;
   }
+  // Word 的浮動圖片：先記下位置和文繞圖，用很大的位移當編號，排好版再照編號放
+  const MARK = 100000, num = v => parseFloat(v) || 0;
+  const toPt = v => { const n = num(v); return /in$/.test(v) ? n * 72 : /cm$/.test(v) ? n * 28.3465 : /mm$/.test(v) ? n * 2.83465 : /px$/.test(v) ? n * .75 : n; };
+  async function markFloats(buf) {
+    const zip = await window.JSZip.loadAsync(buf), specs = [];
+    const pages = +(/<Pages>(\d+)/.exec(await zip.file("docProps/app.xml")?.async("string") || "") || [])[1] || 0;
+    let changed = false;
+    for (const name of Object.keys(zip.files).filter(n => /^word\/(document|styles|header\d*|footer\d*)\.xml$/.test(n))) {
+      const x = new DOMParser().parseFromString(await zip.file(name).async("string"), "application/xml"), was = specs.length; let turned = false;
+      if (x.getElementsByTagName("parsererror").length) continue;
+      const kid = (n, t) => [...n.children].find(c => c.localName === t);
+      for (const q of x.getElementsByTagNameNS("*", "p")) {   // 段落最後多按的 Tab 看不見，留著卻會把字擠到下一行。有底線的是填空線，要留
+        const last = [...q.getElementsByTagNameNS("*", "r")].flatMap(r => [...r.children].filter(n => n.localName !== "rPr")).pop();
+        if (last && last.localName === "tab" && !last.parentNode.getElementsByTagNameNS("*", "u").length) { last.remove(); turned = true; }
+      }
+      for (const f of x.getElementsByTagNameNS("*", "rFonts")) for (const t of f.attributes) {   // 名稱帶括號的字型（像 華康中圓體(P)）要加引號，瀏覽器才認得
+        if (/^(ascii|eastAsia|hAnsi)$/.test(t.localName) && /[^\w\s\-\u0080-\uffff]/.test(t.value) && !/['"]/.test(t.value)) { t.value = t.value.split(";").map(n => `'${n.trim()}'`).join(", "); turned = true; }
+      }
+      for (const b of x.getElementsByTagNameNS("*", "bidi")) {   // 由右到左的段落，Word 的「靠右」畫出來是靠左
+        if ([...b.attributes].some(t => t.localName === "val" && /^(0|false|off)$/.test(t.value))) continue;
+        const jc = kid(b.parentNode, "jc"), k = jc && [...jc.attributes].find(t => t.localName === "val");
+        if (k && /^(right|left)$/.test(k.value)) { k.value = k.value === "right" ? "left" : "right"; turned = true; }
+      }
+      for (const a of [...x.getElementsByTagNameNS("*", "anchor")]) {
+        const wrap = [...a.children].find(c => /^wrap/.test(c.localName)), H = kid(a, "positionH"), V = kid(a, "positionV"), ext = kid(a, "extent");
+        if (!wrap || !H || !V || !ext || !a.getElementsByTagNameNS("*", "pic").length) continue;
+        const pos = n => ({ rel: n.getAttribute("relativeFrom") || "", at: kid(n, "align")?.textContent.trim() || "", off: num(kid(n, "posOffset")?.textContent) / 12700 });
+        const id = MARK + specs.length * 10;
+        specs.push({ wrap: wrap.localName, h: pos(H), v: pos(V), behind: a.getAttribute("behindDoc") === "1", w: ext.getAttribute("cx") / 12700, t: ext.getAttribute("cy") / 12700 });
+        for (const n of [H, V]) {
+          const o = x.createElementNS(n.namespaceURI, n.prefix ? n.prefix + ":posOffset" : "posOffset"); o.textContent = String(n === H ? id * 12700 : 0);
+          n.replaceChildren(o);
+        }
+        a.setAttribute("simplePos", "0");
+        wrap.replaceWith(x.createElementNS(wrap.namespaceURI, wrap.prefix ? wrap.prefix + ":wrapNone" : "wrapNone"));
+      }
+      for (const s of [...x.getElementsByTagNameNS("urn:schemas-microsoft-com:vml", "*")]) {   // 舊版 Word 的圖
+        const st = Object.fromEntries((s.getAttribute("style") || "").split(";").map(p => p.split(":").map(t => t.trim())).filter(p => p.length === 2));
+        if (st.position !== "absolute" || !kid(s, "imagedata")) continue;
+        const type = kid(s, "wrap")?.getAttribute("type") || "none", rel = k => (st[k] || "").replace("-area", "").replace("text", "paragraph");
+        const id = MARK + specs.length * 10, at = k => /^absolute$/.test(st[k] || "") ? "" : st[k] || "";
+        specs.push({ wrap: { square: "wrapSquare", tight: "wrapTight", through: "wrapThrough", topAndBottom: "wrapTopAndBottom" }[type] || "wrapNone",
+          h: { rel: rel("mso-position-horizontal-relative") || "column", at: at("mso-position-horizontal"), off: toPt(st["margin-left"]) + toPt(st.left) },
+          v: { rel: rel("mso-position-vertical-relative") || "paragraph", at: at("mso-position-vertical"), off: toPt(st["margin-top"]) + toPt(st.top) },
+          behind: num(st["z-index"]) < 0, w: toPt(st.width), t: toPt(st.height) });
+        s.setAttribute("style", `position:absolute;left:${id}pt;width:${toPt(st.width)}pt;height:${toPt(st.height)}pt`);
+      }
+      if (specs.length > was || turned) changed = true, zip.file(name, new XMLSerializer().serializeToString(x));
+    }
+    return [changed ? await zip.generateAsync({ type: "arraybuffer", compression: "STORE" }) : buf, specs, pages];
+  }
+  function placeFloats(d, specs) {
+    const PT = 96 / 72, all = [...d.querySelectorAll("[style*='left']")].filter(n => parseFloat(n.style.left) >= MARK - 1).map(el => ({ el, s: specs[Math.round((parseFloat(el.style.left) - MARK) / 10)] })).filter(o => o.s);
+    for (const { el } of all) el.style.display = "none";
+    for (const { el, s } of all) {
+      const sec = el.closest("section.docx"), p = el.closest("p"); if (!sec || !p) { el.style.cssText = ""; continue; }
+      const cs = d.defaultView.getComputedStyle(sec), R = sec.getBoundingClientRect(), box = p.parentElement.closest("td,th"), B = (box || p.parentElement).getBoundingClientRect(), P = p.getBoundingClientRect();
+      const pageH = (parseFloat(sec.style.minHeight) || 842) * PT, w = s.w * PT, h = s.t * PT, m = { l: num(cs.paddingLeft), r: num(cs.paddingRight), t: num(cs.paddingTop), b: num(cs.paddingBottom) };
+      const X = s.h.rel === "page" ? [0, R.width] : /margin/i.test(s.h.rel) ? [m.l, R.width - m.r] : [B.left - R.left, B.right - R.left];   // 橫向的起點和終點
+      const Y = s.v.rel === "page" ? [0, pageH] : /margin/i.test(s.v.rel) ? [m.t, pageH - m.b] : [P.top - R.top, P.top - R.top];
+      const put = (a, o, n) => o.at === "center" ? (a[0] + a[1] - n) / 2 : /right|bottom|outside/.test(o.at) ? a[1] - n : /left|top|inside/.test(o.at) ? a[0] : a[0] + o.off * PT;
+      const x = put(X, s.h, w), y = put(Y, s.v, h), size = `width:${w}px;height:${h}px;`;
+      if (s.wrap === "wrapNone" || s.behind) {
+        // 表格的格子裡用格子當起點，其他用整頁當起點
+        el.style.cssText = `${size}display:block;position:absolute;left:${x}px;top:${y}px;z-index:${s.behind ? -1 : 2}`;
+        continue;
+      }
+      let host = p;   // 圖片的位置在前面幾段，就搬到那一段，文字才會繞開
+      while (host.previousElementSibling?.nodeName === "P" && host.getBoundingClientRect().top - R.top > y + 2) host = host.previousElementSibling;
+      const L = B.left - R.left, dy = Math.max(0, y - (host.getBoundingClientRect().top - R.top)), g = 9 * PT;
+      if (s.wrap === "wrapTopAndBottom") el.style.cssText = `${size}display:block;position:static;clear:both;margin:${dy}px 0 0 ${x - L}px`;
+      else if (x + w / 2 > L + B.width / 2) el.style.cssText = `${size}display:block;position:static;float:right;margin:${dy}px ${L + B.width - x - w}px 0 ${g}px`;
+      else el.style.cssText = `${size}display:block;position:static;float:left;margin:${dy}px ${g}px 0 ${x - L}px`;
+      host.prepend(el);
+    }
+  }
   async function docxPages(file, scale) {
     let fr;
     try {
-      await load("jszip"); await load("docx"); await load("h2c");
-      fr = document.createElement("iframe");
-      fr.style.cssText = "position:fixed;left:-20000px;top:0;width:1400px;height:2000px;border:0"; fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
-      document.body.append(fr);
-      const fd = fr.contentDocument;
-      fd.open(); fd.write('<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;color:#000}</style></head><body></body></html>'); fd.close();
-      await window.docx.renderAsync(await file.arrayBuffer(), fd.body, fd.body, { inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: false, experimental: true, renderHeaders: true, renderFooters: true, useBase64URL: true });
-      await fd.fonts?.ready; await new Promise(r => setTimeout(r, 200));
-      const out = [];
-      for (const sec of fd.body.querySelectorAll("section.docx")) {
-        const H = (parseFloat(sec.style.minHeight) || 0) * 96 / 72 || sec.offsetWidth * 1.414;
-        const c = await window.html2canvas(sec, { scale, backgroundColor: "#ffffff", logging: false }), ph = Math.round(H * scale);
-        if (c.height <= ph * 1.05) out.push(c); else out.push(...slice(c, ph));
+      await load("jszip"); await load("docx");
+      let d; [fr, d] = frame();
+      let buf = await file.arrayBuffer(), specs = [], want = 0;
+      try { [buf, specs, want] = await markFloats(buf); } catch (e) { console.warn(e); }
+      await window.docx.renderAsync(buf, d.body, d.body, { inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: false, experimental: true, renderHeaders: true, renderFooters: true, useBase64URL: true });
+      // 行高：Word 的「單行」和「最小行高」要看字型大小，元件照段落的小字算，大字會疊在一起
+      const lh = (st, el) => {
+        const v = st.lineHeight, least = /^calc\(100% \+ ([\d.]+)(px|pt)\)/.exec(v);
+        if (least) {
+          const n = least[1] * (least[2] === "pt" ? 96 / 72 : 1), big = el ? Math.max(0, ...[...el.querySelectorAll("span")].map(x => num(d.defaultView.getComputedStyle(x).fontSize))) : 16;
+          st.lineHeight = n > big * 1.2 ? n + "px" : "normal";
+        } else if (/^[\d.]+$/.test(v)) st.lineHeight = +v === 1 ? "normal" : String(v * 1.15);
+      };
+      for (const sh of d.styleSheets) for (const r of sh.cssRules) if (r.style) lh(r.style);
+      d.querySelectorAll("p[style*='line-height']").forEach(p => lh(p.style, p));
+      d.querySelectorAll("tr").forEach(t => { t.style.textAlign = ""; });   // 這是整張表置中，不是文字置中
+      d.head.insertAdjacentHTML("beforeend", "<style>section.docx>article{display:flow-root}section.docx{text-autospace:normal}</style>");
+      d.querySelectorAll("img").forEach(i => {   // 裁切過的圖：放大的中心要跟著裁切位置走，不然會偏掉
+        const m = /rect\(([\d.]+)% ([\d.]+)% ([\d.]+)% ([\d.]+)%/.exec(i.style.clipPath); if (!m) return;
+        const [t, r, b, l] = [+m[1], 100 - m[2], 100 - m[3], +m[4]];
+        i.style.transformOrigin = `${l + r ? l / (l + r) * 100 : 50}% ${t + b ? t / (t + b) * 100 : 50}%`;
+      });
+      d.querySelectorAll("table[style*='float']").forEach(t => { if (t.style.float === "left" && num(t.style.marginLeft) < 20) t.style.marginLeft = "0"; });   // 這是跟文字的距離，不是往右移
+      const secs = [...d.body.querySelectorAll("section.docx")];   // 第一段設了「前面分頁」時，最前面會多一張白紙
+      while (secs.length > 1 && !secs[0].querySelector("img,svg,table") && !secs[0].textContent.trim()) secs.shift().remove();
+      // 照 Word 記下的欄寬排，不讓瀏覽器自己重新分配
+      d.querySelectorAll("table").forEach(t => {
+        const cols = [...t.querySelectorAll(":scope>colgroup>col")], c = cols.map(n => num(n.style.width)), was = c.reduce((a, b) => a + b, 0);
+        // 儲存格自己寫的寬度跟表格的欄寬不同時，Word 照儲存格的
+        const own = [], odd = [];
+        for (const r of t.rows) {
+          let x = 0;   // 上下合併時，被併掉的格子還在，只是藏起來，所以照順序數就對
+          for (const td of r.cells) {
+            const w = /pt$/.test(td.style.width) ? num(td.style.width) : 0;
+            if (td.colSpan === 1 && w > 0) { own[x] ??= w; if (Math.abs(own[x] - w) > 1) odd[x] = 1; }
+            x += td.colSpan;
+          }
+          if (x !== c.length) odd[0] = 1;
+        }
+        if (c.length && !odd.some(Boolean) && c.every((v, i) => own[i] > 0)) cols.forEach((n, i) => { c[i] = own[i]; n.style.width = own[i] + "pt"; });
+        const sum = c.reduce((a, b) => a + b, 0);
+        if (c.length && c.every(v => v > 0) && (!/pt$/.test(t.style.width) || Math.abs(num(t.style.width) - was) < was * .03 || Math.abs(num(t.style.width) - sum) < sum * .03)) { t.style.tableLayout = "fixed"; t.style.width = sum + "pt"; }
+      });
+      await ready(d);
+      d.querySelectorAll("td img,td svg").forEach(i => {   // 圖比格子寬就等比縮小
+        const box = i.parentElement, td = i.closest("td"), cs = d.defaultView.getComputedStyle(td), room = td.clientWidth - num(cs.paddingLeft) - num(cs.paddingRight), k = room / (i.offsetWidth || i.getBoundingClientRect().width);
+        if (!(k > .2 && k < 1) || Math.max(num(box.style.left), num(i.style.left)) >= MARK - 1) return;
+        for (const n of [i, box]) if (n.style.width && n.style.height) { n.style.width = num(n.style.width) * k + "pt"; n.style.height = num(n.style.height) * k + "pt"; }
+      });
+      if (specs.length) placeFloats(d, specs);
+      const parts = [], draw = await painter(d);
+      for (const sec of d.body.querySelectorAll("section.docx")) {
+        const cs = d.defaultView.getComputedStyle(sec), H = (parseFloat(sec.style.minHeight) || 0) * 96 / 72 || sec.offsetWidth * 1.414;
+        const s = Math.min(scale, 32000 / sec.offsetHeight);
+        parts.push([sec, await draw(sec, s), s, H, num(cs.paddingTop), num(cs.paddingBottom)]);
       }
+      const lay = k => parts.flatMap(([el, c, s, H, t, b]) => paginate(el, c, s, H * k, t, b).map(p => {
+        if (k === 1) return p;
+        const [q, x] = canvas(c.width, H * s), z = q.height / p.height; x.imageSmoothingQuality = "high";
+        x.drawImage(p, (q.width - p.width * z) / 2, 0, p.width * z, q.height); return q;
+      }));
+      let out = lay(1);
+      // 字型不同會比 Word 記下的頁數多，稍微縮小就放得下時，照 Word 的頁數
+      if (want && out.length > want) for (const k of [1.04, 1.08, 1.12]) { const t = lay(k); if (t.length <= want) { out = t; break; } }
       if (out.length) return out;
     } catch (e) { console.warn(e); } finally { if (fr) fr.remove(); }
     return htmlPages(await docxHtml(file), scale, false);

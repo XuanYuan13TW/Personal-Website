@@ -13,3 +13,6 @@ Mammoth                               BSD-2-Clause       https://github.com/mwil
 JSZip 3.10.1                          MIT                https://github.com/Stuk/jszip
 jsPDF 2.5.1                           MIT                https://github.com/parallax/jsPDF
 html2canvas 1.4.1                     MIT                https://html2canvas.hertzen.com
+pdf-lib                               MIT                https://github.com/Hopding/pdf-lib
+UPNG.js                               MIT                https://github.com/photopea/UPNG.js
+pako                                  MIT 和 Zlib        https://github.com/nodeca/pako

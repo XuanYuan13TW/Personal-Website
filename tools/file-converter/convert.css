@@ -36,3 +36,4 @@
 .lic { margin-top: 14px; }
 .lic a { color: var(--accent); }
 #stage { position: fixed; left: -12000px; top: 0; }
+.file .pic { display: block; max-width: min(100%, 420px); max-height: 240px; margin-top: 8px; }

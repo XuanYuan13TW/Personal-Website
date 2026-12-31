@@ -5,7 +5,7 @@ const info = JSON.parse(require("fs").readFileSync(TMP + "/links.json"));
   const b = await chromium.launch();
   const jobs = [];
   for (const [f, i] of Object.entries(info)) {
-    if (f === "index.html") continue;
+    if (f === "index.html" || f === "swordofjustice-infographics.html") continue; // 一圖流的 # 是篩選標籤，由「攻略_一圖流標籤」檢查
     const hs = [
       ...new Set(
         i.links

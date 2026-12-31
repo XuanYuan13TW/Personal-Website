@@ -8,7 +8,7 @@
     ["scan", "📷", "QR掃描", "tools/qr-code/index.html#scan"],
     ["notes", "📝", "隨手筆記", "tools/quick-notes/index.html"],
     ["calc", "🧮", "計算機", "tools/calculator/index.html"],
-    ["fileconv", "🔁", "檔案轉換", "tools/file-converter/index.html"],
+    ["fileconv", "🔁", "轉換壓縮", "tools/file-converter/index.html"],
     ["fuel", "⛽", "記錄加油", "tools/fuel/index.html"],
     ["net", "📶", "網路檢測", "tools/net-check/index.html"],
     ["apptime", "🖥️", "使用時間", "tools/app-time/index.html"],

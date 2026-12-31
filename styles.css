@@ -575,18 +575,6 @@ width: 100%;    /* 讓標題占滿整行 */
     z-index: 1;
 }
 
-.zoomed {
-    transform: scale(3);
-    position: relative;
-    z-index: 1000;
-    pointer-events: auto; /* 確保放大後的圖片仍然可以點擊 */
-}
-
-/* 當有圖片放大時，其他圖片變暗 */
-.zoomed ~ .zoomable {
-    opacity: 0.3;
-}
-
 /* 平面設計菜單圖片樣式：較大、響應式，滑鼠懸浮時放大 */
 .menu-image {
     width: 680px; /* 預設更大的顯示寬度 */

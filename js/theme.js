@@ -558,7 +558,6 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
     document.addEventListener("keydown", function (e) {
         var t = e.target;
-        if (e.key === "Escape") document.querySelectorAll("img.zoomed").forEach(function (i) { i.classList.remove("zoomed"); });
-        else if ((e.key === "Enter" || e.key === " ") && t.matches && t.matches(SEL)) { e.preventDefault(); t.click(); }
+        if ((e.key === "Enter" || e.key === " ") && t.matches && t.matches(SEL)) { e.preventDefault(); t.click(); }
     });
 })();
