@@ -131,13 +131,20 @@
         .toolkit-grid {
             display: flex;
             flex-wrap: wrap;
-            justify-content: center;
+            justify-content: flex-start;
             gap: 1.2rem;
             max-width: 1000px;
             width: 100%;
             margin: 0 auto;
             box-sizing: border-box;
             padding: 0 1rem;
+        }
+
+        /* 分類標題自己佔一整列 */
+        .tool-cat {
+            flex: 0 0 100%; margin: 0.8rem 0 0; padding-bottom: 0.5rem; text-align: left;
+            font-size: 1.1rem; font-weight: 700; letter-spacing: 0.12em; color: #F5DEB3;
+            border-bottom: 1px solid rgba(245, 222, 179, 0.25);
         }
 
         .toolkit-grid > .tool-card { box-sizing: border-box; flex: 0 1 calc((100% - 3.6rem) / 4); min-width: 200px; }
@@ -325,121 +332,113 @@
         </div>
 
         <div class="toolkit-grid" id="toolGrid">
-            <a href="tools/discord-text-format/index.html" class="tool-card" data-keywords="discord dc 文字格式 編輯器 粗體 斜體 文字編輯 字數 字元 行數 計算">
-                <span class="tool-icon">💬</span>
-                <div class="tool-card-title">文字計算/DC文字格式預覽</div>
-                <span class="tool-card-tag">文字編輯</span>
+            <h3 class="tool-cat">檔案和圖片</h3>
+            <a href="tools/file-converter-trial/index.html" class="tool-card" data-keywords="檔案 轉換 轉檔 文件 word excel pdf jpg png webp docx xlsx csv 圖片轉pdf pdf轉word 合併 影音 影片 音檔 音樂 聲音 壓縮 mp3 m4a wav flac ogg opus wma mp4 mov mkv webm avi wmv gif 動圖 縮小 變小 檔案太大 影片轉mp3 discord 剪輯 錄音 錄影 圖片 照片 批次">
+                <span class="tool-icon">🔁</span>
+                <div class="tool-card-title">轉換壓縮（文件．圖片．影音）</div>
+                <span class="tool-card-tag">檔案工具</span>
             </a>
-
-            <a href="tools/qr-code/index.html" class="tool-card" data-keywords="qr 碼 qrcode 產生 掃描 解析">
-                <span class="tool-icon">📱</span>
-                <div class="tool-card-title">QR CODE</div>
-                <span class="tool-card-tag">QR 碼</span>
+            <a href="tools/image-resizer/index.html" class="tool-card" data-keywords="圖片 壓縮 改尺寸 縮圖 批次 resize jpg webp png zip">
+                <span class="tool-icon">🗜️</span>
+                <div class="tool-card-title">圖片壓縮．改尺寸</div>
+                <span class="tool-card-tag">圖片編輯</span>
             </a>
-
-            <a href="tools/text-converter/index.html" class="tool-card" data-keywords="簡繁 轉換 全形 半形 中文 文字轉換">
-                <span class="tool-icon">🔄</span>
-                <div class="tool-card-title">簡繁．全形半形轉換器</div>
-                <span class="tool-card-tag">文字轉換</span>
+            <a href="tools/image-subtitle-card/index.html" class="tool-card" data-keywords="圖片 字卡 字幕 文字編輯 字型 粗體 斜體 底線 刪除線 邊框 陰影 顏色">
+                <span class="tool-icon">🖼️</span>
+                <div class="tool-card-title">給圖片上字幕/字卡</div>
+                <span class="tool-card-tag">圖片編輯</span>
             </a>
-
             <a href="tools/filename-chinese-convert/index.html" class="tool-card" data-keywords="檔名 檔案名稱 重新命名 簡繁 繁簡 批次 下載 zip 多檔">
                 <span class="tool-icon">📂</span>
                 <div class="tool-card-title">檔名簡繁轉換</div>
                 <span class="tool-card-tag">檔案工具</span>
             </a>
 
-            <a href="tools/file-converter-trial/index.html" class="tool-card" data-keywords="檔案 轉換 轉檔 文件 word excel pdf jpg png webp docx xlsx csv 圖片轉pdf pdf轉word 合併 影音 影片 音檔 音樂 聲音 壓縮 mp3 m4a wav flac ogg opus wma mp4 mov mkv webm avi wmv gif 動圖 縮小 變小 檔案太大 影片轉mp3 discord 剪輯 錄音 錄影 圖片 照片 批次">
-                <span class="tool-icon">🔁</span>
-                <div class="tool-card-title">轉換壓縮（文件．圖片．影音）</div>
-                <span class="tool-card-tag">檔案工具</span>
+            <h3 class="tool-cat">文字和筆記</h3>
+            <a href="tools/discord-text-format/index.html" class="tool-card" data-keywords="discord dc 文字格式 編輯器 粗體 斜體 文字編輯 字數 字元 行數 計算">
+                <span class="tool-icon">💬</span>
+                <div class="tool-card-title">文字計算/DC文字格式預覽</div>
+                <span class="tool-card-tag">文字編輯</span>
+            </a>
+            <a href="tools/text-converter/index.html" class="tool-card" data-keywords="簡繁 轉換 全形 半形 中文 文字轉換">
+                <span class="tool-icon">🔄</span>
+                <div class="tool-card-title">簡繁．全形半形轉換器</div>
+                <span class="tool-card-tag">文字轉換</span>
+            </a>
+            <a href="tools/quick-notes/index.html" class="tool-card" data-keywords="筆記 記事 便條 隨手 手寫 畫筆 備忘 memo note">
+                <span class="tool-icon">📝</span>
+                <div class="tool-card-title">隨手筆記</div>
+                <span class="tool-card-tag">記事工具</span>
+            </a>
+            <a href="tools/qr-code/index.html" class="tool-card" data-keywords="qr 碼 qrcode 產生 掃描 解析">
+                <span class="tool-icon">📱</span>
+                <div class="tool-card-title">QR CODE</div>
+                <span class="tool-card-tag">QR 碼</span>
             </a>
 
-            <a href="tools/image-subtitle-card/index.html" class="tool-card" data-keywords="圖片 字卡 字幕 文字編輯 字型 粗體 斜體 底線 刪除線 邊框 陰影 顏色">
-                <span class="tool-icon">🖼️</span>
-                <div class="tool-card-title">給圖片上字幕/字卡</div>
-                <span class="tool-card-tag">圖片編輯</span>
+            <h3 class="tool-cat">計算和日期</h3>
+            <a href="tools/calculator/index.html" class="tool-card" data-keywords="計算機 小算盤 算盤 科學 工程 程式設計 十六進位 二進位 繪圖 函數 單位 換算 長度 重量 溫度 面積 坪 日期 天數">
+                <span class="tool-icon">🧮</span>
+                <div class="tool-card-title">計算機</div>
+                <span class="tool-card-tag">生活計算</span>
             </a>
-
+            <a href="tools/currency-converter/index.html" class="tool-card" data-keywords="匯率 換算 外幣 台幣 日圓 美金 韓元 越南盾 出國 旅遊">
+                <span class="tool-icon">💱</span>
+                <div class="tool-card-title">匯率換算器</div>
+                <span class="tool-card-tag">生活計算</span>
+            </a>
+            <a href="tools/bill-splitter/index.html" class="tool-card" data-keywords="分帳 分攤 均分 聚餐 旅遊 團購 墊錢 計算">
+                <span class="tool-icon">🧾</span>
+                <div class="tool-card-title">分帳計算機</div>
+                <span class="tool-card-tag">生活計算</span>
+            </a>
             <a href="tools/workday-calculator/index.html" class="tool-card" data-keywords="工作天 工作日 計算 日期 國定假日 補假 上班日">
                 <span class="tool-icon">📅</span>
                 <div class="tool-card-title">工作天計算器</div>
                 <span class="tool-card-tag">日期計算</span>
             </a>
 
-            <a href="tools/calculator/index.html" class="tool-card" data-keywords="計算機 小算盤 算盤 科學 工程 程式設計 十六進位 二進位 繪圖 函數 單位 換算 長度 重量 溫度 面積 坪 日期 天數">
-                <span class="tool-icon">🧮</span>
-                <div class="tool-card-title">計算機</div>
-                <span class="tool-card-tag">生活計算</span>
-            </a>
-
-            <a href="tools/currency-converter/index.html" class="tool-card" data-keywords="匯率 換算 外幣 台幣 日圓 美金 韓元 越南盾 出國 旅遊">
-                <span class="tool-icon">💱</span>
-                <div class="tool-card-title">匯率換算器</div>
-                <span class="tool-card-tag">生活計算</span>
-            </a>
-
-            <a href="tools/bill-splitter/index.html" class="tool-card" data-keywords="分帳 分攤 均分 聚餐 旅遊 團購 墊錢 計算">
-                <span class="tool-icon">🧾</span>
-                <div class="tool-card-title">分帳計算機</div>
-                <span class="tool-card-tag">生活計算</span>
-            </a>
-
-            <a href="tools/image-resizer/index.html" class="tool-card" data-keywords="圖片 壓縮 改尺寸 縮圖 批次 resize jpg webp png zip">
-                <span class="tool-icon">🗜️</span>
-                <div class="tool-card-title">圖片壓縮．改尺寸</div>
-                <span class="tool-card-tag">圖片編輯</span>
-            </a>
-
+            <h3 class="tool-cat">顏色和桌布</h3>
             <a href="tools/color-picker/index.html" class="tool-card" data-keywords="色碼 取色 顏色 hex rgb hsl 配色 調色盤 設計">
                 <span class="tool-icon">🎨</span>
                 <div class="tool-card-title">色碼取色器</div>
                 <span class="tool-card-tag">設計工具</span>
             </a>
-
             <a href="tools/color-chart/index.html" class="tool-card" data-keywords="色碼表 色碼 顏色 hex rgb 色階 配色 css 色名 設計">
                 <span class="tool-icon">🌈</span>
                 <div class="tool-card-title">色碼表</div>
                 <span class="tool-card-tag">設計工具</span>
             </a>
-
-            <a href="tools/quick-notes/index.html" class="tool-card" data-keywords="筆記 記事 便條 隨手 手寫 畫筆 備忘 memo note">
-                <span class="tool-icon">📝</span>
-                <div class="tool-card-title">隨手筆記</div>
-                <span class="tool-card-tag">記事工具</span>
-            </a>
-
-            <a href="tools/alarm/index.html" class="tool-card" data-keywords="鬧鐘 起床 叫醒 貪睡 鈴聲 提醒 alarm 手機">
-                <span class="tool-icon">⏰</span>
-                <div class="tool-card-title">鬧鐘（僅支援手機）</div>
-                <span class="tool-card-tag">時間工具</span>
-            </a>
-
             <a href="tools/solid-wallpaper/index.html" class="tool-card" data-keywords="純色 桌布 背景 手機 電腦 wallpaper 色盤 色卡 顏色 莫蘭迪 馬卡龍 設計">
                 <span class="tool-icon">🖼️</span>
                 <div class="tool-card-title">純色桌布產生器</div>
                 <span class="tool-card-tag">設計工具</span>
             </a>
 
+            <h3 class="tool-cat">生活小工具</h3>
+            <a href="tools/alarm/index.html" class="tool-card" data-keywords="鬧鐘 起床 叫醒 貪睡 鈴聲 提醒 alarm 手機">
+                <span class="tool-icon">⏰</span>
+                <div class="tool-card-title">鬧鐘（僅支援手機）</div>
+                <span class="tool-card-tag">時間工具</span>
+            </a>
             <a href="tools/lucky-wheel/index.html" class="tool-card" data-keywords="抽籤 轉盤 隨機 分組 抽獎 輪盤 決定">
                 <span class="tool-icon">🎡</span>
                 <div class="tool-card-title">抽籤轉盤</div>
                 <span class="tool-card-tag">隨機抽選</span>
             </a>
 
+            <h3 class="tool-cat">下載程式</h3>
             <a href="downloads/十三震天響.exe" download class="tool-card" data-keywords="十三震天響 音效 音量 等化器 eq 杜比 dolby 低音 重低音 人聲 環繞 耳機 喇叭 腳步聲 遊戲 電影 聽歌 麥克風 混音 discord 直播 windows exe 下載 電腦">
                 <span class="tool-icon">🔊</span>
                 <div class="tool-card-title">十三震天響．電腦音效調整（Windows EXE）</div>
                 <span class="tool-card-tag">下載工具</span>
             </a>
-
             <a href="https://drive.google.com/file/d/1KxxwxZohakCglXXXWLKzE4jI_tCVShsO/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="手機 清理 垃圾 安卓 android apk 下載 無毒 安全">
                 <span class="tool-icon">📲</span>
                 <div class="tool-card-title">手機清理工具（Android APK）</div>
                 <span class="tool-card-tag">下載工具</span>
                 <span class="tool-card-safe">✅ 無毒．安全下載</span>
             </a>
-
             <a href="https://drive.google.com/file/d/1ewi7q0wAKFhs9aiIHZKpavGZJSFkYWTi/view?usp=sharing" target="_blank" rel="noopener" class="tool-card" data-keywords="電腦 垃圾 清理 windows exe 下載 無毒 安全">
                 <span class="tool-icon">🧹</span>
                 <div class="tool-card-title">電腦清理工具（Windows EXE）</div>
@@ -488,16 +487,18 @@
                 card.style.display = match ? '' : 'none';
                 if (match) visible++;
             });
-            document.querySelectorAll('.toolkit-section').forEach(sec => {
-                const any = [...sec.querySelectorAll('.tool-card')].some(c => c.style.display !== 'none');
-                sec.style.display = any ? '' : 'none';
+            // 這一類沒有符合的工具，標題也收起來
+            document.querySelectorAll('.tool-cat').forEach(h => {
+                let n = h.nextElementSibling, any = false;
+                for (; n && !n.matches('.tool-cat'); n = n.nextElementSibling) if (n.matches('.tool-card') && n.style.display !== 'none') any = true;
+                h.style.display = any ? '' : 'none';
             });
             document.getElementById('noResultMsg').style.display = visible === 0 ? 'block' : 'none';
         }
         // 從別頁按返回時，瀏覽器會留著搜尋的字，清單也要跟著篩
         addEventListener('pageshow', () => setTimeout(filterTools, 0));
     </script>
-<script src="js/tool-fav.js?v=20261227c"></script>
+<script src="js/tool-fav-trial.js?v=20261231a"></script>
 <script src="js/desktop-download.js?v=20261219e"></script>
 <script src="js/back-to-top.js"></script>
     <!-- 十三工具：由 scripts/fab.py 從首頁產生，不要直接改這裡 -->
@@ -507,18 +508,18 @@
             <button type="button" class="note-fab drive-fab" id="driveFab" aria-label="開啟藍牙+導航"><span aria-hidden="true">🚗</span><b id="driveTxt" style="font-weight:inherit">開啟藍牙+導航</b></button>
             <button type="button" class="note-fab drive-fab" id="navFab" aria-label="只開導航"><span aria-hidden="true">🧭</span>只開導航</button>
             <button type="button" class="note-fab drive-fab" id="btFab" aria-label="只開藍牙"><span aria-hidden="true">🎧</span>只開藍牙</button>
-            <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
-            <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
-            <a href="tools/calculator/index.html" class="note-fab" aria-label="計算機"><span aria-hidden="true">🧮</span>計算機</a>
-            <a href="tools/file-converter-trial/index.html" class="note-fab" aria-label="轉換壓縮"><span aria-hidden="true">🔁</span>轉換壓縮</a>
             <a href="tools/fuel/index.html" class="note-fab" aria-label="記錄加油"><span aria-hidden="true">⛽</span>記錄加油</a>
+            <a href="tools/quick-notes/index.html" class="note-fab" aria-label="隨手筆記"><span aria-hidden="true">📝</span>隨手筆記</a>
+            <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
+            <a href="tools/calculator/index.html" class="note-fab" aria-label="計算機"><span aria-hidden="true">🧮</span>計算機</a>
+            <a href="tools/qr-code/index.html#scan" class="note-fab qr-fab" aria-label="QR 掃描"><span aria-hidden="true">📷</span>QR 掃描</a>
+            <a href="tools/file-converter-trial/index.html" class="note-fab" aria-label="轉換壓縮"><span aria-hidden="true">🔁</span>轉換壓縮</a>
             <a href="tools/net-check/index.html" class="note-fab" aria-label="網路檢測"><span aria-hidden="true">📶</span>網路檢測</a>
             <a href="tools/app-time/index.html" class="note-fab exe-fab" hidden aria-label="程式使用時間"><span aria-hidden="true">🖥️</span>程式使用時間</a>
             <a href="tools/pc-monitor/index.html" class="note-fab exe-fab" hidden aria-label="電腦監控"><span aria-hidden="true">🌡️</span>電腦監控</a>
             <a href="tools/shutdown-timer/index.html" class="note-fab exe-fab" hidden aria-label="倒數關機"><span aria-hidden="true">🔌</span>倒數關機</a>
-            <a href="feedback.html" class="note-fab" aria-label="意見回饋"><span aria-hidden="true">💬</span>意見回饋</a>
             <a href="index.html#export" class="note-fab" aria-label="匯出／匯入設定檔"><span aria-hidden="true">💾</span>匯出設定</a>
-            <a href="tools/period-diary/index.html" class="note-fab" id="periodFab" style="display:none" aria-label="月經日記"><span aria-hidden="true">🌸</span>月經日記</a>
+            <a href="feedback.html" class="note-fab" aria-label="意見回饋"><span aria-hidden="true">💬</span>意見回饋</a>
         </div>
         <button type="button" class="fab-reload" id="reloadFab" hidden aria-label="重新整理並檢查更新" title="重新整理並檢查更新"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
         <button type="button" class="fab-main" id="fabMain" aria-label="展開十三工具" aria-expanded="false" aria-controls="fabItems"><span class="fab-txt" aria-hidden="true">十三<br>工具</span><span class="fab-x" aria-hidden="true">✕</span></button>
